@@ -1,0 +1,102 @@
+/* AMR Nexus Design Tokens — Light (neutral, calm) & Dark (deep navy, medical-grade) */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+
+  /* Text (WCAG AA verified against --bg-primary & --bg-secondary) */
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+
+  /* Borders */
+  --border-primary: #e2e8f0;
+  --border-secondary: #cbd5e1;
+
+  /* Radii */
+  --radius-card: 0.75rem;
+  --radius-btn: 0.5rem;
+  --radius-input: 0.5rem;
+
+  /* Accent */
+  --accent-teal: #0d9488;
+  --accent-teal-btn: #0f766e;
+  --accent-teal-hover: #115e59;
+  --accent-teal-text: #0f766e;
+  --accent-teal-surface: #f0fdfa;
+  --accent-teal-border: #99f6e4;
+  --accent-teal-fg: #ffffff;
+
+  /* Status tokens (WCAG AA text & borders) */
+  --status-critical-text: #b91c1c;
+  --status-critical-bg: #fef2f2;
+  --status-critical-border: #fecaca;
+
+  --status-warning-text: #92400e;
+  --status-warning-bg: #fffbeb;
+  --status-warning-border: #fde68a;
+
+  --status-success-text: #166534;
+  --status-success-bg: #f0fdf4;
+  --status-success-border: #bbf7d0;
+
+  --status-info-text: #0369a1;
+  --status-info-bg: #f0f9ff;
+  --status-info-border: #bae6fd;
+
+  /* Focus ring */
+  --focus-ring: #0d9488;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces (deep navy medical-grade) */
+  --bg-primary: #070d18;
+  --bg-secondary: #0d1626;
+  --bg-tertiary: #142238;
+  --bg-elevated: #111d31;
+  --bg-overlay: rgba(2, 6, 15, 0.75);
+
+  /* Text (WCAG AA verified against #070d18 & #0d1626) */
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Borders */
+  --border-primary: #1e2e4a;
+  --border-secondary: #2c4166;
+
+  /* Accent */
+  --accent-teal: #0d9488;
+  --accent-teal-btn: #0f766e;
+  --accent-teal-hover: #0d9488;
+  --accent-teal-text: #2dd4bf;
+  --accent-teal-surface: rgba(13, 148, 136, 0.16);
+  --accent-teal-border: rgba(45, 212, 191, 0.35);
+  --accent-teal-fg: #ffffff;
+
+  /* Status tokens (WCAG AA on dark surfaces) */
+  --status-critical-text: #fca5a5;
+  --status-critical-bg: rgba(185, 28, 28, 0.18);
+  --status-critical-border: rgba(248, 113, 113, 0.38);
+
+  --status-warning-text: #fcd34d;
+  --status-warning-bg: rgba(180, 83, 9, 0.18);
+  --status-warning-border: rgba(251, 191, 36, 0.38);
+
+  --status-success-text: #86efac;
+  --status-success-bg: rgba(21, 128, 61, 0.18);
+  --status-success-border: rgba(74, 222, 128, 0.36);
+
+  --status-info-text: #7dd3fc;
+  --status-info-bg: rgba(3, 105, 161, 0.2);
+  --status-info-border: rgba(56, 189, 248, 0.38);
+
+  --focus-ring: #2dd4bf;
+}

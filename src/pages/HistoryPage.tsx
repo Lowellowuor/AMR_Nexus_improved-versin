@@ -1,0 +1,550 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileDown, Send } from 'lucide-react';
+import { apiClient, isApiError } from '@/src/api/client';
+import { API_ENDPOINTS } from '@/src/api/endpoints';
+import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
+import {
+  Badge,
+  Button,
+  ConfidenceInterval,
+  CopyLinkButton,
+  DataTable,
+  type DataTableColumn,
+  DisclaimerBanner,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  FilterBar,
+  LoadingSkeleton,
+  Modal,
+  SourceBadge,
+  useToast,
+} from '@/src/design-system/primitives';
+import { useAuth } from '@/src/hooks/useAuth';
+import { useDebounce } from '@/src/hooks/useDebounce';
+import { exportClinicalPdf } from '@/src/lib/pdfExport';
+import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
+import { wilsonInterval } from '@/src/lib/stats';
+import type { LabQueueItem, PredictionRecord } from '@/src/types/amr';
+
+export function HistoryPage() {
+  const { user } = useAuth();
+  const isReadOnly = user?.role === 'viewer';
+  const { pushToast } = useToast();
+  const rqClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [search, setSearch] = useState('');
+  const [countyFilter, setCountyFilter] = useState(user?.county || '');
+  const [sectorFilter, setSectorFilter] = useState('');
+  const [mdrFilter, setMdrFilter] = useState<'all' | 'mdr' | 'non_mdr'>('all');
+
+  const [confirmOutcomeOpen, setConfirmOutcomeOpen] = useState(false);
+  const [confirmedMdrInput, setConfirmedMdrInput] = useState<'true' | 'false'>('true');
+  const [outcomeNotes, setOutcomeNotes] = useState('');
+
+  const debouncedSearch = useDebounce(search, 200);
+
+  const predictionsQuery = useQuery({
+    queryKey: queryKeys.predictions.list(),
+    queryFn: () => apiClient.get<{ items: PredictionRecord[] }>(API_ENDPOINTS.predictions.list),
+    staleTime: STALE_TIMES.predictions,
+  });
+
+  const allRows = useMemo(
+    () => predictionsQuery.data?.items ?? [],
+    [predictionsQuery.data?.items]
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return allRows.filter((row) => {
+      if (user?.county && row.county !== user.county) return false;
+      if (countyFilter && row.county !== countyFilter) return false;
+      if (sectorFilter && row.sector !== sectorFilter) return false;
+      if (mdrFilter === 'mdr' && !row.mdr_flag) return false;
+      if (mdrFilter === 'non_mdr' && row.mdr_flag) return false;
+      if (!q) return true;
+      return (
+        row.id.toLowerCase().includes(q) ||
+        row.patient_id_hash.toLowerCase().includes(q) ||
+        row.pathogen.toLowerCase().includes(q) ||
+        row.facility_name.toLowerCase().includes(q) ||
+        row.antibiotic_tested.toLowerCase().includes(q)
+      );
+    });
+  }, [allRows, debouncedSearch, countyFilter, sectorFilter, mdrFilter, user?.county]);
+
+  const selectedRecordId = searchParams.get('record');
+  const selectedRecord = useMemo(
+    () => allRows.find((r) => r.id === selectedRecordId) ?? null,
+    [allRows, selectedRecordId]
+  );
+
+  useEffect(() => {
+    if (!selectedRecord) return;
+    setConfirmedMdrInput(
+      selectedRecord.confirmed_mdr !== null && selectedRecord.confirmed_mdr !== undefined
+        ? selectedRecord.confirmed_mdr
+          ? 'true'
+          : 'false'
+        : selectedRecord.mdr_flag
+          ? 'true'
+          : 'false'
+    );
+    setOutcomeNotes(selectedRecord.outcome_notes ?? '');
+  }, [selectedRecord]);
+
+  const openRecord = (record: PredictionRecord) => {
+    setSearchParams({ record: record.id });
+    setConfirmedMdrInput(record.mdr_flag ? 'true' : 'false');
+    setOutcomeNotes(record.outcome_notes ?? '');
+  };
+
+  const closeRecord = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('record');
+    setSearchParams(next);
+  };
+
+  const mdrPositiveCount = filteredRows.filter((r) => r.mdr_flag).length;
+  const summaryCi = wilsonInterval(mdrPositiveCount, filteredRows.length);
+
+  const columns: DataTableColumn<PredictionRecord>[] = [
+    {
+      key: 'collection_date',
+      header: 'Date',
+      sortable: true,
+      sortValue: (r) => r.collection_date,
+      render: (r) => <span className="font-mono text-xs tabular-nums">{r.collection_date}</span>,
+    },
+    {
+      key: 'patient_id_hash',
+      header: 'Patient Hash',
+      sortable: true,
+      sortValue: (r) => r.patient_id_hash,
+      render: (r) => <span className="font-mono text-xs">{r.patient_id_hash}</span>,
+    },
+    {
+      key: 'pathogen',
+      header: 'Pathogen / Specimen',
+      sortable: true,
+      sortValue: (r) => r.pathogen,
+      render: (r) => (
+        <div>
+          <p className="font-medium italic text-xs">{r.pathogen}</p>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {r.specimen_type} · {r.antibiotic_tested} ({r.sir_result})
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'county',
+      header: 'County / Sector',
+      sortable: true,
+      sortValue: (r) => r.county,
+      render: (r) => (
+        <div className="text-xs">
+          <p>{r.county}</p>
+          <p className="text-[11px] text-[var(--text-muted)]">{r.sector}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'mdr_probability',
+      header: 'MDR Prob.',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.mdr_probability,
+      render: (r) => (
+        <div className="text-right">
+          <span className="font-mono font-semibold tabular-nums">
+            {(r.mdr_probability * 100).toFixed(0)}%
+          </span>
+          <p className="text-[11px] text-[var(--text-muted)]">{r.confidence_tier}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'source',
+      header: 'Source',
+      render: (r) => <SourceBadge source={r.source} fallbackUsed={r.fallback_used} />,
+    },
+    {
+      key: 'lab_status',
+      header: 'Lab Outcome',
+      render: (r) => (
+        <Badge
+          preset="validation"
+          label={
+            r.lab_status === 'confirmed'
+              ? r.confirmed_mdr
+                ? 'Confirmed MDR'
+                : 'Confirmed Non-MDR'
+              : r.lab_status === 'in_queue'
+                ? 'In Lab Queue'
+                : 'Pending'
+          }
+        />
+      ),
+    },
+  ];
+
+  const confirmOutcomeMutation = useMutation({
+    mutationFn: ({ id, confirmedMdr, notes }: { id: string; confirmedMdr: boolean; notes: string }) =>
+      apiClient.post<PredictionRecord>(API_ENDPOINTS.predictions.outcome(id), {
+        confirmed_mdr: confirmedMdr,
+        outcome_notes: notes,
+      }),
+    onSuccess: () => {
+      setConfirmOutcomeOpen(false);
+      void rqClient.invalidateQueries({ queryKey: queryKeys.predictions.all });
+      void rqClient.invalidateQueries({ queryKey: queryKeys.labQueue.all });
+      void rqClient.invalidateQueries({ queryKey: queryKeys.cases.all });
+      void rqClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      pushToast({ title: 'Laboratory outcome confirmed and logged', tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({
+        title: isApiError(err) ? err.message : 'Unable to confirm laboratory outcome.',
+        tone: 'error',
+      });
+    },
+  });
+
+  const sendToLabMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<LabQueueItem>(API_ENDPOINTS.predictions.sendToLab(id)),
+    onSuccess: () => {
+      void rqClient.invalidateQueries({ queryKey: queryKeys.predictions.all });
+      void rqClient.invalidateQueries({ queryKey: queryKeys.labQueue.all });
+      pushToast({ title: 'Isolate sent to Lab Queue', tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({
+        title: isApiError(err) ? err.message : 'Unable to send isolate to lab queue.',
+        tone: 'error',
+      });
+    },
+  });
+
+  const handleConfirmOutcome = () => {
+    if (!selectedRecord) return;
+    confirmOutcomeMutation.mutate({
+      id: selectedRecord.id,
+      confirmedMdr: confirmedMdrInput === 'true',
+      notes: outcomeNotes,
+    });
+  };
+
+  const handleSendToLab = () => {
+    if (!selectedRecord) return;
+    sendToLabMutation.mutate(selectedRecord.id);
+  };
+
+  if (predictionsQuery.isLoading) {
+    return <LoadingSkeleton variant="table" count={5} />;
+  }
+
+  if (predictionsQuery.isError) {
+    return (
+      <ErrorState
+        message={
+          isApiError(predictionsQuery.error)
+            ? predictionsQuery.error.message
+            : 'Failed to load prediction history.'
+        }
+        onRetry={() => void predictionsQuery.refetch()}
+      />
+    );
+  }
+
+  const handleDownloadPdf = async () => {
+    if (!selectedRecord) return;
+    await exportClinicalPdf({
+      title: `Clinical Isolate Record (${selectedRecord.id})`,
+      subtitle: `Patient Hash: ${selectedRecord.patient_id_hash} · ${selectedRecord.facility_name}`,
+      filtersSummary: `County=${countyFilter || 'All'}, Sector=${sectorFilter || 'All'}`,
+      fallbackNotice: selectedRecord.fallback_used
+        ? 'RULE-BASED ESTIMATE (FALLBACK): Not generated by the primary ML model.'
+        : undefined,
+      sections: [
+        {
+          heading: 'Clinical Summary',
+          lines: [
+            `Collection Date: ${selectedRecord.collection_date} | Sector: ${selectedRecord.sector}`,
+            `Pathogen: ${selectedRecord.pathogen} | Specimen: ${selectedRecord.specimen_type}`,
+            `Antibiotic Tested: ${selectedRecord.antibiotic_tested} (${selectedRecord.antibiotic_class}) — Result: ${selectedRecord.sir_result}`,
+          ],
+        },
+        {
+          heading: 'Interpretation & Laboratory Confirmation',
+          lines: [
+            `Predicted MDR Probability: ${(selectedRecord.mdr_probability * 100).toFixed(1)}% (${selectedRecord.confidence_tier})`,
+            `Explanation: ${selectedRecord.shap_summary}`,
+            `Lab Status: ${selectedRecord.lab_status}${selectedRecord.outcome_notes ? ` — ${selectedRecord.outcome_notes}` : ''}`,
+          ],
+        },
+      ],
+      filename: `amr-record-${selectedRecord.id}.pdf`,
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Clinical Surveillance Log</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">Prediction History</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <span>Filtered MDR flag rate:</span>
+            <ConfidenceInterval
+              rate={summaryCi.rate}
+              low={summaryCi.low}
+              high={summaryCi.high}
+              n={summaryCi.n}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setMdrFilter('mdr');
+              setSectorFilter('Human');
+            }}
+          >
+            Saved preset: Human MDR+
+          </Button>
+          <CopyLinkButton />
+        </div>
+      </div>
+
+      <DisclaimerBanner />
+
+      <FilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search by ID, patient hash, pathogen, facility..."
+        hasActiveFilters={Boolean(search || countyFilter || sectorFilter || mdrFilter !== 'all')}
+        onReset={() => {
+          setSearch('');
+          setCountyFilter(user?.county || '');
+          setSectorFilter('');
+          setMdrFilter('all');
+        }}
+      >
+        {!user?.county && (
+          <select
+            aria-label="Filter by county"
+            value={countyFilter}
+            onChange={(e) => setCountyFilter(e.target.value)}
+            className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          >
+            <option value="">All Counties</option>
+            {KENYA_COUNTIES_LIST.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <select
+          aria-label="Filter by sector"
+          value={sectorFilter}
+          onChange={(e) => setSectorFilter(e.target.value)}
+          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+        >
+          <option value="">All Sectors</option>
+          <option value="Human">Human</option>
+          <option value="Animal">Animal</option>
+          <option value="Environment">Environment</option>
+        </select>
+
+        <select
+          aria-label="Filter by MDR flag"
+          value={mdrFilter}
+          onChange={(e) => setMdrFilter(e.target.value as 'all' | 'mdr' | 'non_mdr')}
+          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+        >
+          <option value="all">All Predictions</option>
+          <option value="mdr">MDR Flagged Only</option>
+          <option value="non_mdr">Non-MDR Only</option>
+        </select>
+      </FilterBar>
+
+      <DataTable
+        columns={columns}
+        rows={filteredRows}
+        rowKey={(r) => r.id}
+        onRowClick={openRecord}
+        enableDensityToggle
+        caption="Isolate MDR prediction history"
+        emptySlot={
+          <EmptyState
+            title="No predictions match these filters"
+            description="Clear one or more active filters or submit a new isolate on the Predict page."
+          />
+        }
+      />
+
+      {/* Deep-linked Record Drawer */}
+      <Drawer
+        isOpen={Boolean(selectedRecord)}
+        onClose={closeRecord}
+        title={selectedRecord ? `Isolate ${selectedRecord.id}` : 'Isolate Record'}
+        subtitle={
+          selectedRecord
+            ? `${selectedRecord.patient_id_hash} · ${selectedRecord.facility_name} (${selectedRecord.county})`
+            : undefined
+        }
+      >
+        {selectedRecord && (
+          <div className="space-y-5">
+            <DisclaimerBanner />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-display text-lg font-semibold tabular-nums">
+                  {(selectedRecord.mdr_probability * 100).toFixed(0)}% MDR
+                </span>
+                <Badge
+                  tone={selectedRecord.mdr_flag ? 'critical' : 'success'}
+                  label={selectedRecord.confidence_tier}
+                />
+              </div>
+              <SourceBadge
+                source={selectedRecord.source}
+                fallbackUsed={selectedRecord.fallback_used}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleDownloadPdf()}
+                leftIcon={<FileDown className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Download PDF
+              </Button>
+              {!isReadOnly && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={selectedRecord.lab_status !== 'pending'}
+                    onClick={handleSendToLab}
+                    leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    {selectedRecord.lab_status === 'pending' ? 'Send to lab' : `Status: ${selectedRecord.lab_status}`}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setConfirmOutcomeOpen(true)}
+                  >
+                    Confirm lab outcome
+                  </Button>
+                </>
+              )}
+              <CopyLinkButton />
+            </div>
+            {isReadOnly && (
+              <p className="text-xs text-[var(--text-muted)]">
+                Read-only viewer role: laboratory queue dispatch and outcome confirmation are restricted to clinician, analyst, and administrator accounts.
+              </p>
+            )}
+
+            <section className="p-3.5 rounded-[var(--radius-card)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1.5">
+              <h3 className="font-display text-sm font-semibold">Clinical & isolate summary</h3>
+              <p>
+                <strong>Pathogen:</strong> <span className="italic">{selectedRecord.pathogen}</span> ·{' '}
+                <strong>Specimen:</strong> {selectedRecord.specimen_type}
+              </p>
+              <p>
+                <strong>Susceptibility:</strong> {selectedRecord.antibiotic_tested} (
+                {selectedRecord.antibiotic_class}) = <strong>{selectedRecord.sir_result}</strong>
+              </p>
+              <p>
+                <strong>ESBL:</strong> {selectedRecord.esbl_flag ?? 'not recorded'} ·{' '}
+                <strong>Carbapenemase:</strong> {selectedRecord.carbapenemase_flag ?? 'not recorded'}
+              </p>
+              <p>
+                <strong>Explanation:</strong> {selectedRecord.shap_summary}
+              </p>
+            </section>
+
+            {selectedRecord.lab_status === 'confirmed' && (
+              <section className="p-3.5 rounded-[var(--radius-card)] bg-[var(--status-success-bg)] text-[var(--status-success-text)] border border-[var(--status-success-border)] text-xs space-y-1">
+                <p className="font-semibold">
+                  Laboratory confirmation recorded: {selectedRecord.confirmed_mdr ? 'MDR Confirmed' : 'Non-MDR Confirmed'}
+                </p>
+                {selectedRecord.outcome_notes && <p>{selectedRecord.outcome_notes}</p>}
+                {selectedRecord.confirmed_by && (
+                  <p className="opacity-85">
+                    Confirmed by {selectedRecord.confirmed_by} at {selectedRecord.confirmed_at}
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
+        )}
+      </Drawer>
+
+      {/* Audited Outcome Confirmation Modal */}
+      <Modal
+        isOpen={confirmOutcomeOpen}
+        onClose={() => setConfirmOutcomeOpen(false)}
+        title="Confirm laboratory outcome"
+        description="This action updates model performance statistics and is recorded in the security audit log."
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmOutcomeOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleConfirmOutcome}>
+              Confirm outcome
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div>
+            <label htmlFor="confirmed-mdr" className="block font-medium text-[var(--text-secondary)]">
+              Final laboratory MDR determination
+            </label>
+            <select
+              id="confirmed-mdr"
+              value={confirmedMdrInput}
+              onChange={(e) => setConfirmedMdrInput(e.target.value as 'true' | 'false')}
+              className="mt-1.5 w-full min-h-[38px] px-3 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            >
+              <option value="true">Confirmed Multidrug-Resistant (MDR)</option>
+              <option value="false">Confirmed Non-MDR</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="outcome-notes" className="block font-medium text-[var(--text-secondary)]">
+              Confirmation notes / susceptibility profile
+            </label>
+            <textarea
+              id="outcome-notes"
+              rows={3}
+              value={outcomeNotes}
+              onChange={(e) => setOutcomeNotes(e.target.value)}
+              placeholder="Optional confirmatory culture details..."
+              className="mt-1.5 w-full p-2.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            />
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

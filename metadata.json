@@ -1,0 +1,6 @@
+{
+  "name": "AMR Nexus",
+  "description": "National antimicrobial resistance surveillance and clinical decision-support platform for Kenya, supervised by the Ministry of Health.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

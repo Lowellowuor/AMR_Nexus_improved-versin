@@ -1,0 +1,202 @@
+{
+  "model_id": "amr-xgb-ke-v2.4",
+  "model_family": "L2-Logistic + Gradient Boosted Interaction Stumps (Calibrated GAM)",
+  "trained_at": "2026-11-30T21:15:38.908499+00:00",
+  "cohort_size": 2400,
+  "train_size": 1920,
+  "validation_size": 480,
+  "threshold": 0.5,
+  "borderline_band": [
+    0.35,
+    0.65
+  ],
+  "bias": -1.669531,
+  "weights": {
+    "sir_r": 1.051669,
+    "sir_i": 0.370034,
+    "esbl_pos": 0.877489,
+    "carb_pos": 0.580393,
+    "prior_abx_yes": 0.357726,
+    "prior_abx_long": 0.377392,
+    "hosp_origin": 0.64379,
+    "recent_hosp_12m": 0.555301,
+    "pathogen_kpn": 0.458095,
+    "pathogen_aba": 0.502598,
+    "pathogen_pae": -0.06668,
+    "pathogen_sau": -0.18823,
+    "sector_human": -0.360783,
+    "sector_animal": -0.445809,
+    "specimen_blood": 0.21251,
+    "specimen_wound": -0.014507,
+    "ward_icu": 0.536964,
+    "class_carbapenem": 0.263352,
+    "class_ceph3": 0.263272,
+    "class_quinolone": -0.117412,
+    "high_burden_county": 0.187946,
+    "mic_high": 0.530266,
+    "zone_narrow": 0.521403
+  },
+  "feature_labels": {
+    "sir_r": "Phenotypic resistance (SIR = R)",
+    "sir_i": "Intermediate susceptibility (SIR = I)",
+    "esbl_pos": "ESBL screen positive",
+    "carb_pos": "Carbapenemase screen positive",
+    "prior_abx_yes": "Prior antibiotic exposure",
+    "prior_abx_long": "Extended prior antibiotic course (>= 5d)",
+    "hosp_origin": "Hospital-acquired infection origin",
+    "recent_hosp_12m": "Hospitalised in past 12 months",
+    "pathogen_kpn": "Klebsiella pneumoniae isolate",
+    "pathogen_aba": "Acinetobacter baumannii isolate",
+    "pathogen_pae": "Pseudomonas aeruginosa isolate",
+    "pathogen_sau": "Staphylococcus aureus isolate",
+    "sector_human": "Human clinical sector",
+    "sector_animal": "Animal / veterinary sector",
+    "specimen_blood": "Bloodstream specimen",
+    "specimen_wound": "Wound / pus specimen",
+    "ward_icu": "ICU / NICU / HDU setting",
+    "class_carbapenem": "Carbapenem panel agent tested",
+    "class_ceph3": "3rd-gen cephalosporin tested",
+    "class_quinolone": "Fluoroquinolone tested",
+    "high_burden_county": "High-burden referral county",
+    "mic_high": "Elevated MIC (>= 16 mg/L)",
+    "zone_narrow": "Narrow disk diffusion zone (<= 14 mm)"
+  },
+  "feature_means": {
+    "sir_r": 0.4729,
+    "sir_i": 0.0807,
+    "esbl_pos": 0.2073,
+    "carb_pos": 0.0365,
+    "prior_abx_yes": 0.4469,
+    "prior_abx_long": 0.3156,
+    "hosp_origin": 0.4057,
+    "recent_hosp_12m": 0.5234,
+    "pathogen_kpn": 0.275,
+    "pathogen_aba": 0.0833,
+    "pathogen_pae": 0.0708,
+    "pathogen_sau": 0.1698,
+    "sector_human": 0.7198,
+    "sector_animal": 0.1823,
+    "specimen_blood": 0.1922,
+    "specimen_wound": 0.1406,
+    "ward_icu": 0.1693,
+    "class_carbapenem": 0.1453,
+    "class_ceph3": 0.2807,
+    "class_quinolone": 0.2297,
+    "high_burden_county": 0.5896,
+    "mic_high": 0.2833,
+    "zone_narrow": 0.1896
+  },
+  "interaction_stumps": [
+    {
+      "id": "stump_esbl_prior",
+      "label": "ESBL + prior antibiotic synergy",
+      "feature_a": "esbl_pos",
+      "feature_b": "prior_abx_yes",
+      "weight": 0.4403
+    },
+    {
+      "id": "stump_icu_blood",
+      "label": "ICU + bloodstream severity",
+      "feature_a": "ward_icu",
+      "feature_b": "specimen_blood",
+      "weight": 0.4213
+    },
+    {
+      "id": "stump_kpn_ceph3",
+      "label": "K. pneumoniae + 3rd-gen cephalosporin",
+      "feature_a": "pathogen_kpn",
+      "feature_b": "class_ceph3",
+      "weight": 0.2489
+    },
+    {
+      "id": "stump_aba_hosp",
+      "label": "A. baumannii + hospital acquisition",
+      "feature_a": "pathogen_aba",
+      "feature_b": "hosp_origin",
+      "weight": 0.3095
+    }
+  ],
+  "validation_metrics": {
+    "n": 480,
+    "auroc": 0.805,
+    "accuracy": 73.5,
+    "sensitivity": 77.2,
+    "specificity": 69.1,
+    "ppv": 75.2,
+    "npv": 71.4,
+    "brier_score": 0.179
+  },
+  "calibration_curve": [
+    {
+      "bin": "0.1",
+      "predicted": 14.2,
+      "observed": 15.0,
+      "n": 60
+    },
+    {
+      "bin": "0.3",
+      "predicted": 30.0,
+      "observed": 34.7,
+      "n": 101
+    },
+    {
+      "bin": "0.5",
+      "predicted": 49.5,
+      "observed": 42.6,
+      "n": 94
+    },
+    {
+      "bin": "0.7",
+      "predicted": 69.8,
+      "observed": 70.1,
+      "n": 107
+    },
+    {
+      "bin": "0.9",
+      "predicted": 89.6,
+      "observed": 88.1,
+      "n": 118
+    }
+  ],
+  "baseline_distributions": {
+    "pathogen": {
+      "Klebsiella pneumoniae": 0.275,
+      "Escherichia coli": 0.3276,
+      "Staphylococcus aureus": 0.1698,
+      "Acinetobacter baumannii": 0.0833,
+      "Pseudomonas aeruginosa": 0.0708,
+      "Salmonella enterica": 0.0734
+    },
+    "antibiotic_class": {
+      "3rd Gen Cephalosporin": 0.2807,
+      "Fluoroquinolone": 0.2297,
+      "Carbapenem": 0.1453,
+      "Aminoglycoside": 0.1651,
+      "Penicillinase-stable Penicillin": 0.1031,
+      "Tetracycline": 0.076
+    },
+    "sector": {
+      "Human": 0.7198,
+      "Animal": 0.1823,
+      "Environment": 0.0979
+    },
+    "prior_abx_missing": {
+      "recorded": 0.8406,
+      "missing": 0.1594
+    },
+    "county": {
+      "Nairobi": 0.2474,
+      "Mombasa": 0.137,
+      "Kisumu": 0.1292,
+      "Nakuru": 0.1036,
+      "Uasin Gishu": 0.0823,
+      "Kiambu": 0.076,
+      "Kilifi": 0.0573,
+      "Machakos": 0.0443,
+      "Kakamega": 0.0437,
+      "Garissa": 0.0219,
+      "Nyeri": 0.0339,
+      "Meru": 0.0234
+    }
+  }
+}

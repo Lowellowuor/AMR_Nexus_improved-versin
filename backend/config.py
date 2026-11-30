@@ -1,0 +1,122 @@
+"""
+Centralized, immutable configuration for the AMR Nexus Python backend.
+Reads strictly from server-side environment variables with safe development defaults
+and strict production guardrails (no hardcoded credentials or wildcard CORS).
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+ML_DIR = BASE_DIR / "ml"
+
+MODEL_ARTIFACT_PATH = ML_DIR / "model_artifact.json"
+MODEL_REGISTRY_PATH = ML_DIR / "registry.json"
+
+
+def _parse_bool(raw: str | None, default: bool) -> bool:
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_origins(raw: str | None, app_url: str | None) -> frozenset[str]:
+    origins: set[str] = set()
+    default_origins = "http://localhost:3000,http://127.0.0.1:3000"
+    for item in (raw or default_origins).split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned != "*":
+            origins.add(cleaned)
+    if app_url and app_url.strip() and not app_url.strip().startswith("MY_"):
+        parsed = urlparse(app_url.strip())
+        if parsed.scheme in {"http", "https"} and parsed.netloc:
+            origins.add(f"{parsed.scheme}://{parsed.netloc}")
+    return frozenset(origins)
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_env: str
+    is_production: bool
+    host: str
+    port: int
+    db_path: Path
+    backup_dir: Path
+    db_backup_keep: int
+    jwt_secret: str
+    jwt_secret_ephemeral: bool
+    token_ttl_seconds: int
+    allowed_origins: frozenset[str]
+    seed_demo_data: bool
+    bootstrap_admin_email: str
+    bootstrap_admin_password: str
+    login_rate_limit_max: int
+    login_rate_limit_window_sec: int
+    max_body_bytes: int
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    smtp_password: str
+    smtp_from: str
+    smtp_use_tls: bool
+
+
+def load_settings() -> Settings:
+    raw_env = (os.environ.get("AMR_ENV") or os.environ.get("NODE_ENV") or "development").strip().lower()
+    app_env = "production" if raw_env in {"prod", "production"} else "development"
+    is_production = app_env == "production"
+
+    db_path = Path(os.environ.get("AMR_DB_PATH") or str(DATA_DIR / "amr_nexus.db"))
+    backup_dir = Path(os.environ.get("AMR_BACKUP_DIR") or str(DATA_DIR / "backups"))
+
+    env_secret = (os.environ.get("AMR_JWT_SECRET") or "").strip()
+    jwt_ephemeral = len(env_secret) < 16
+    jwt_secret = env_secret if not jwt_ephemeral else secrets.token_hex(32)
+
+    bootstrap_pw = (os.environ.get("AMR_BOOTSTRAP_ADMIN_PASSWORD") or "").strip()
+    bootstrap_email = (
+        os.environ.get("AMR_BOOTSTRAP_ADMIN_EMAIL") or "admin@health.go.ke"
+    ).strip().lower()
+
+    return Settings(
+        app_env=app_env,
+        is_production=is_production,
+        host=(os.environ.get("AMR_BACKEND_HOST") or "127.0.0.1").strip(),
+        port=int(os.environ.get("AMR_BACKEND_PORT") or "8001"),
+        db_path=db_path,
+        backup_dir=backup_dir,
+        db_backup_keep=max(1, int(os.environ.get("AMR_DB_BACKUP_KEEP") or "7")),
+        jwt_secret=jwt_secret,
+        jwt_secret_ephemeral=jwt_ephemeral,
+        token_ttl_seconds=max(300, int(os.environ.get("AMR_TOKEN_TTL_SECONDS") or str(8 * 3600))),
+        allowed_origins=_parse_origins(os.environ.get("AMR_ALLOWED_ORIGINS"), os.environ.get("APP_URL")),
+        seed_demo_data=_parse_bool(os.environ.get("AMR_SEED_DEMO_DATA"), default=not is_production),
+        bootstrap_admin_email=bootstrap_email,
+        bootstrap_admin_password=bootstrap_pw,
+        login_rate_limit_max=max(3, int(os.environ.get("AMR_LOGIN_RATE_LIMIT") or "8")),
+        login_rate_limit_window_sec=max(60, int(os.environ.get("AMR_LOGIN_WINDOW_SECONDS") or "300")),
+        max_body_bytes=2 * 1024 * 1024,
+        smtp_host=(os.environ.get("AMR_SMTP_HOST") or "").strip(),
+        smtp_port=int(os.environ.get("AMR_SMTP_PORT") or "587"),
+        smtp_user=(os.environ.get("AMR_SMTP_USER") or "").strip(),
+        smtp_password=(os.environ.get("AMR_SMTP_PASSWORD") or "").strip(),
+        smtp_from=(os.environ.get("AMR_SMTP_FROM") or "noreply@amrnexus.health.go.ke").strip(),
+        smtp_use_tls=_parse_bool(os.environ.get("AMR_SMTP_TLS"), default=True),
+    )
+
+
+SETTINGS = load_settings()
+
+# Backward-compatible module-level aliases
+DB_PATH = SETTINGS.db_path
+HOST = SETTINGS.host
+PORT = SETTINGS.port
+JWT_SECRET = SETTINGS.jwt_secret
+TOKEN_TTL_SECONDS = SETTINGS.token_ttl_seconds
+ALLOWED_ORIGINS = set(SETTINGS.allowed_origins)
