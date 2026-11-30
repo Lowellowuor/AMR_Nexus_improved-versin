@@ -3,56 +3,110 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { createFallbackApiHandler } from './serverFallback.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const PY_HOST = process.env.AMR_BACKEND_HOST || '127.0.0.1';
 const PY_PORT = process.env.AMR_BACKEND_PORT || '8001';
 const PY_BASE_URL = `http://${PY_HOST}:${PY_PORT}`;
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD =
+  process.env.NODE_ENV === 'production' ||
+  process.env.AMR_ENV === 'production' ||
+  Boolean(process.env.K_SERVICE);
+
+type BackendMode = 'starting' | 'python' | 'fallback';
 
 let pythonProc: ChildProcess | null = null;
+let backendMode: BackendMode = 'starting';
 let isShuttingDown = false;
+let fallbackHandler: ((req: Request, res: Response) => Promise<void>) | null = null;
 
-function startPythonBackend(): ChildProcess {
-  const child = spawn('python3', ['-m', 'backend.main'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      AMR_BACKEND_HOST: PY_HOST,
-      AMR_BACKEND_PORT: PY_PORT,
-      PYTHONUNBUFFERED: '1',
-    },
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
-
-  child.on('exit', (code, signal) => {
-    if (!isShuttingDown) {
-      console.error(`Python backend exited unexpectedly (code=${code}, signal=${signal})`);
-    }
-  });
-
-  return child;
+function getFallbackHandler() {
+  if (!fallbackHandler) {
+    fallbackHandler = createFallbackApiHandler();
+  }
+  return fallbackHandler;
 }
 
-async function waitForPythonReady(timeoutMs = 15000): Promise<void> {
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
+function startPythonBackend(): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (mode: BackendMode) => {
+      if (settled) return;
+      settled = true;
+      backendMode = mode;
+      resolve();
+    };
+
     try {
-      const res = await fetch(`${PY_BASE_URL}/health`, {
-        headers: { Accept: 'application/json' },
+      const child = spawn('python3', ['-m', 'backend.main'], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          AMR_BACKEND_HOST: PY_HOST,
+          AMR_BACKEND_PORT: PY_PORT,
+          PYTHONUNBUFFERED: '1',
+        },
+        stdio: ['ignore', 'inherit', 'inherit'],
       });
-      if (res.ok) {
-        const body = (await res.json()) as { status?: string; service?: string };
-        if (body?.status === 'ok' && body?.service === 'amr-nexus-python-api') {
-          return;
+      pythonProc = child;
+
+      child.on('error', (err) => {
+        console.warn(
+          `Python backend unavailable (${err.message}); switching to built-in Node.js API runtime.`,
+        );
+        pythonProc = null;
+        finish('fallback');
+      });
+
+      child.on('exit', (code, signal) => {
+        if (!isShuttingDown) {
+          console.warn(
+            `Python backend exited (code=${code}, signal=${signal}); using built-in Node.js API runtime.`,
+          );
+          pythonProc = null;
+          if (!settled) {
+            finish('fallback');
+          } else {
+            backendMode = 'fallback';
+          }
         }
-      }
-    } catch {
-      // Wait and retry
+      });
+
+      void (async () => {
+        const startedAt = Date.now();
+        while (!settled && Date.now() - startedAt < 12000) {
+          if (!pythonProc) {
+            finish('fallback');
+            return;
+          }
+          try {
+            const res = await fetch(`${PY_BASE_URL}/health`, {
+              headers: { Accept: 'application/json' },
+            });
+            if (res.ok) {
+              const body = (await res.json()) as { status?: string; service?: string };
+              if (body?.status === 'ok' && body?.service === 'amr-nexus-python-api') {
+                finish('python');
+                return;
+              }
+            }
+          } catch {
+            // Wait and retry
+          }
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        if (!settled) {
+          console.warn('Python backend readiness timed out; switching to built-in Node.js API runtime.');
+          finish('fallback');
+        }
+      })();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`Could not spawn Python backend (${msg}); using built-in Node.js API runtime.`);
+      finish('fallback');
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Python backend did not become ready on ${PY_BASE_URL} within ${timeoutMs}ms`);
+  });
 }
 
 function readRawBody(req: Request): Promise<Buffer | undefined> {
@@ -79,7 +133,50 @@ function readRawBody(req: Request): Promise<Buffer | undefined> {
   });
 }
 
-async function proxyToPython(req: Request, res: Response, _next: NextFunction): Promise<void> {
+async function handleApiRequest(
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+  bootPromise: Promise<void>,
+): Promise<void> {
+  if (backendMode === 'starting') {
+    if (req.path === '/health') {
+      res.status(200).json({
+        status: 'ok',
+        service: 'amr-nexus-gateway',
+        runtime: 'initializing',
+      });
+      return;
+    }
+    await Promise.race([
+      bootPromise,
+      new Promise((resolve) => setTimeout(resolve, 6000)),
+    ]);
+  }
+
+  if (backendMode === 'fallback' || !pythonProc) {
+    try {
+      const bodyBuffer = await readRawBody(req);
+      if (bodyBuffer && bodyBuffer.byteLength > 0) {
+        try {
+          req.body = JSON.parse(bodyBuffer.toString('utf-8')) as unknown;
+        } catch {
+          res.status(422).json({ detail: 'Malformed JSON request body.' });
+          return;
+        }
+      } else {
+        req.body = {};
+      }
+      await getFallbackHandler()(req, res);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Internal API error';
+      if (!res.headersSent) {
+        res.status(500).json({ detail: message });
+      }
+    }
+    return;
+  }
+
   try {
     const targetUrl = `${PY_BASE_URL}${req.originalUrl}`;
     const headers: Record<string, string> = {};
@@ -121,39 +218,52 @@ async function proxyToPython(req: Request, res: Response, _next: NextFunction): 
   }
 }
 
+async function mountFrontend(app: express.Express): Promise<void> {
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+
+  if (!IS_PROD) {
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+      return;
+    } catch (err) {
+      console.warn('Vite dev middleware unavailable; falling back to static dist/:', err);
+    }
+  }
+
+  app.use(express.static(distDir, { index: false }));
+  app.use((_req, res) => {
+    if (fs.existsSync(distIndex)) {
+      res.sendFile(distIndex);
+    } else {
+      res.status(404).send('Build output not found. Run npm run build.');
+    }
+  });
+}
+
 async function bootstrap(): Promise<void> {
-  pythonProc = startPythonBackend();
-  await waitForPythonReady();
+  const bootPromise = startPythonBackend();
 
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
-  app.all('/health', (req, res, next) => void proxyToPython(req, res, next));
-  app.all('/ready', (req, res, next) => void proxyToPython(req, res, next));
-  app.use('/api', (req, res, next) => void proxyToPython(req, res, next));
+  app.all('/health', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
+  app.all('/ready', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
+  app.use('/api', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
 
-  if (!IS_PROD) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir, { index: false }));
-    app.use((_req, res) => {
-      const indexHtml = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send('Build output not found. Run npm run build.');
-      }
-    });
-  }
+  await mountFrontend(app);
 
+  // Bind PORT immediately so Cloud Run startup probes succeed without waiting on Python initialization.
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`AMR Nexus gateway listening on http://0.0.0.0:${PORT} -> Python API ${PY_BASE_URL}`);
+    console.log(
+      `AMR Nexus gateway listening on http://0.0.0.0:${PORT} (prod=${IS_PROD}, mode=${backendMode})`,
+    );
   });
 
   const shutdown = () => {

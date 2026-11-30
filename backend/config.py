@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,6 +19,25 @@ ML_DIR = BASE_DIR / "ml"
 
 MODEL_ARTIFACT_PATH = ML_DIR / "model_artifact.json"
 MODEL_REGISTRY_PATH = ML_DIR / "registry.json"
+
+
+def _is_writable_dir(directory: Path) -> bool:
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / f".write_probe_{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_storage_dir(preferred: Path, fallback_subdir: str) -> Path:
+    if _is_writable_dir(preferred):
+        return preferred
+    fallback = Path(tempfile.gettempdir()) / "amr_nexus" / fallback_subdir
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
 
 
 def _parse_bool(raw: str | None, default: bool) -> bool:
@@ -72,8 +92,18 @@ def load_settings() -> Settings:
     app_env = "production" if raw_env in {"prod", "production"} else "development"
     is_production = app_env == "production"
 
-    db_path = Path(os.environ.get("AMR_DB_PATH") or str(DATA_DIR / "amr_nexus.db"))
-    backup_dir = Path(os.environ.get("AMR_BACKUP_DIR") or str(DATA_DIR / "backups"))
+    raw_db_path = (os.environ.get("AMR_DB_PATH") or "").strip()
+    if raw_db_path:
+        db_path = Path(raw_db_path)
+    else:
+        default_db = DATA_DIR / "amr_nexus.db"
+        if _is_writable_dir(DATA_DIR) and (not default_db.exists() or os.access(default_db, os.W_OK)):
+            db_path = default_db
+        else:
+            db_path = _resolve_storage_dir(DATA_DIR, "data") / "amr_nexus.db"
+
+    raw_backup_dir = (os.environ.get("AMR_BACKUP_DIR") or "").strip()
+    backup_dir = Path(raw_backup_dir) if raw_backup_dir else _resolve_storage_dir(DATA_DIR / "backups", "backups")
 
     env_secret = (os.environ.get("AMR_JWT_SECRET") or "").strip()
     jwt_ephemeral = len(env_secret) < 16
