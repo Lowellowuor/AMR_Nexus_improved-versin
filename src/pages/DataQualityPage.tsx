@@ -1,11 +1,21 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, ClipboardPlus } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
-import { Card, ErrorState, Skeleton, StatCard } from '@/src/design-system/primitives';
+import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Skeleton,
+  StatCard,
+  useToast,
+} from '@/src/design-system/primitives';
+import { useAuth } from '@/src/hooks/useAuth';
 import { STALE_TIMES } from '@/src/lib/queryClient';
-import type { CountyMetric } from '@/src/types/amr';
+import type { CountyMetric, LabReadinessItem } from '@/src/types/amr';
 
 interface DataQualityResponse {
   overall_completeness: number;
@@ -18,13 +28,49 @@ interface DataQualityResponse {
     note: string;
   }>;
   counties: CountyMetric[];
+  lab_readiness?: LabReadinessItem[];
 }
 
 export function DataQualityPage() {
+  const { user } = useAuth();
+  const { pushToast } = useToast();
+  const rqClient = useQueryClient();
+
+  const [county, setCounty] = useState(user?.county || 'Nairobi');
+  const [facilityName, setFacilityName] = useState('County Referral Micro Lab');
+  const [status, setStatus] = useState<'operational' | 'low_stock' | 'stockout'>('operational');
+  const [cultureMediaOk, setCultureMediaOk] = useState(true);
+  const [missingAgentsText, setMissingAgentsText] = useState('');
+  const [notes, setNotes] = useState('');
+
   const query = useQuery({
     queryKey: ['analytics', 'data_quality'] as const,
     queryFn: () => apiClient.get<DataQualityResponse>(API_ENDPOINTS.analytics.dataQuality),
     staleTime: STALE_TIMES.analytics,
+  });
+
+  const readinessMutation = useMutation({
+    mutationFn: () =>
+      apiClient.post<LabReadinessItem>(API_ENDPOINTS.analytics.labReadiness, {
+        county,
+        facility_name: facilityName,
+        reporting_month: new Date().toISOString().slice(0, 7),
+        status,
+        culture_media_ok: cultureMediaOk,
+        missing_agents: missingAgentsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        notes: notes.trim() || null,
+      }),
+    onSuccess: () => {
+      void rqClient.invalidateQueries({ queryKey: ['analytics'] });
+      setNotes('');
+      pushToast({ title: 'Monthly lab reagent check-in saved', tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to save lab readiness check-in.', tone: 'error' });
+    },
   });
 
   if (query.isLoading) {
@@ -52,16 +98,17 @@ export function DataQualityPage() {
   }
 
   const data = query.data;
+  const readinessList = data.lab_readiness ?? [];
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-medium text-[var(--accent-teal-text)]">Surveillance Hygiene</p>
+        <p className="text-xs font-medium text-[var(--accent-teal-text)]">Surveillance Hygiene &amp; Reagent Readiness</p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-          Data Quality & Completeness
+          Data Quality &amp; Lab Diagnostic Capacity
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Field-level and county-level completeness and validity metrics across ingested records.
+          Field-level completeness paired with monthly AST disk &amp; reagent stockout tracking to distinguish true zero resistance from diagnostic blind spots.
         </p>
       </div>
 
@@ -69,16 +116,17 @@ export function DataQualityPage() {
         <StatCard label="Overall field completeness" value={`${data.overall_completeness.toFixed(1)}%`} n={data.total_n} />
         <StatCard label="Empty sir_result share" value={`${data.empty_sir_pct.toFixed(1)}%`} n={data.total_n} subtitle="Target: 0.0% (mandatory field)" />
         <StatCard
-          label="Counties >= 90% complete"
-          value={`${data.counties.filter((c) => c.completeness_rate >= 90).length} / ${data.counties.length}`}
+          label="Active stockout / low-stock labs"
+          value={readinessList.filter((r) => r.status !== 'operational').length}
+          subtitle={`Out of ${readinessList.length} reporting site(s)`}
         />
       </div>
 
       <div className="flex items-start gap-2.5 p-3.5 rounded-[var(--radius-card)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs">
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
         <span>
-          <strong>Empty sir_result alert:</strong> {data.empty_sir_pct.toFixed(1)}% of legacy bulk-import rows lacked a valid
-          S/I/R determination and are quarantined until laboratory verification.
+          <strong>Diagnostic Denominator Guardrail:</strong> Counties reporting 0% carbapenem resistance during reagent stockouts are flagged as{' '}
+          <em>Diagnostic Blind Spots</em> in Hotspots until disk/media supplies resume.
         </span>
       </div>
 
@@ -111,6 +159,144 @@ export function DataQualityPage() {
                 </span>
               </div>
             ))}
+          </div>
+        </Card>
+      </div>
+
+      {/* Lab Reagent & Diagnostic Capacity Check-In */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <Card padding="md" className="lg:col-span-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <ClipboardPlus className="h-4 w-4 text-[var(--accent-teal-text)]" aria-hidden="true" />
+            <h2 className="font-display text-base font-semibold">Monthly Lab Reagent Check-In</h2>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[var(--text-secondary)] mb-1">County</label>
+                <select
+                  disabled={Boolean(user?.county)}
+                  value={county}
+                  onChange={(e) => setCounty(e.target.value)}
+                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                >
+                  {KENYA_COUNTIES_LIST.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[var(--text-secondary)] mb-1">Reagent Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as typeof status)}
+                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                >
+                  <option value="operational">Operational (Full AST Panel)</option>
+                  <option value="low_stock">Low Stock (Partial Panel)</option>
+                  <option value="stockout">Stockout (Diagnostic Blind Spot)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[var(--text-secondary)] mb-1">Facility / Lab Name</label>
+              <input
+                type="text"
+                value={facilityName}
+                onChange={(e) => setFacilityName(e.target.value)}
+                className="w-full min-h-[38px] px-3 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[var(--text-secondary)] mb-1">Out-of-stock Disks / VITEK Cards (comma-separated)</label>
+              <input
+                type="text"
+                placeholder="e.g., Meropenem, Cefoxitin"
+                value={missingAgentsText}
+                onChange={(e) => setMissingAgentsText(e.target.value)}
+                className="w-full min-h-[38px] px-3 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cultureMediaOk}
+                onChange={(e) => setCultureMediaOk(e.target.checked)}
+                className="accent-[var(--accent-teal)]"
+              />
+              <span>Blood culture bottles &amp; Mueller-Hinton agar in stock</span>
+            </label>
+
+            <div>
+              <label className="block text-[var(--text-secondary)] mb-1">Notes</label>
+              <input
+                type="text"
+                placeholder="Supply chain ETA or KEMSA requisition ID..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full min-h-[38px] px-3 py-1.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              />
+            </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              loading={readinessMutation.isPending}
+              onClick={() => readinessMutation.mutate()}
+            >
+              Submit Lab Readiness Status
+            </Button>
+          </div>
+        </Card>
+
+        <Card padding="md" className="lg:col-span-7 space-y-3">
+          <h2 className="font-display text-base font-semibold">Facility Reagent &amp; Stockout Register</h2>
+          <div className="divide-y divide-[var(--border-primary)] text-xs">
+            {readinessList.map((item) => (
+              <div key={item.id} className="py-2.5 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold">
+                    {item.facility_name} ({item.county})
+                  </p>
+                  <p className="text-[var(--text-muted)]">
+                    Month: {item.reporting_month} · Culture media:{' '}
+                    {item.culture_media_ok ? 'Available' : 'Depleted'}
+                    {item.missing_agents.length > 0 && ` · Missing: ${item.missing_agents.join(', ')}`}
+                  </p>
+                  {item.notes && <p className="mt-0.5 text-[var(--text-secondary)]">{item.notes}</p>}
+                </div>
+                <Badge
+                  tone={
+                    item.status === 'operational'
+                      ? 'success'
+                      : item.status === 'low_stock'
+                      ? 'warning'
+                      : 'critical'
+                  }
+                  label={
+                    item.status === 'operational' ? (
+                      'Operational'
+                    ) : item.status === 'low_stock' ? (
+                      'Low Stock'
+                    ) : (
+                      'Blind Spot (Stockout)'
+                    )
+                  }
+                />
+              </div>
+            ))}
+            {readinessList.length === 0 && (
+              <p className="py-4 text-[var(--text-muted)] flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[var(--status-success-text)]" aria-hidden="true" />
+                <span>No lab reagent check-ins logged yet for the current cycle.</span>
+              </p>
+            )}
           </div>
         </Card>
       </div>

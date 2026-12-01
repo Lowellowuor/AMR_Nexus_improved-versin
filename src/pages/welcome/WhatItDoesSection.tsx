@@ -1,16 +1,5 @@
 import React from 'react';
-import { BellRing, BrainCircuit, FileSpreadsheet, Map, Microscope, ShieldCheck } from 'lucide-react';
-import { Card } from '@/src/design-system/primitives';
-import { WELCOME_CONTENT, type CapabilityItem } from '@/src/pages/welcome/content';
-
-const CAPABILITY_ICONS: Record<CapabilityItem['iconKey'], React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
-  map: Map,
-  brain: BrainCircuit,
-  bell: BellRing,
-  microscope: Microscope,
-  file: FileSpreadsheet,
-  shield: ShieldCheck,
-};
+import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
 export function WhatItDoesSection() {
   return (
@@ -21,29 +10,41 @@ export function WhatItDoesSection() {
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16">
         <div className="max-w-2xl">
-          <h2 id="what-it-does-heading" className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+          <h2
+            id="what-it-does-heading"
+            className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)] [text-wrap:balance]"
+          >
             {WELCOME_CONTENT.whatItDoes.heading}
           </h2>
-          <p className="mt-2 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+          <p className="mt-2.5 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
             {WELCOME_CONTENT.whatItDoes.subheading}
           </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {WELCOME_CONTENT.whatItDoes.items.map((item) => {
-            const Icon = CAPABILITY_ICONS[item.iconKey];
-            return (
-              <Card key={item.id} padding="lg" className="flex flex-col">
-                <Icon className="h-5 w-5 text-[var(--accent-teal-text)] shrink-0" aria-hidden />
-                <h3 className="mt-3.5 font-display text-base font-semibold text-[var(--text-primary)]">
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {WELCOME_CONTENT.whatItDoes.items.map((item) => (
+            <article
+              key={item.id}
+              className={`p-6 rounded-[var(--radius-card)] bg-[var(--bg-primary)] border border-[var(--border-primary)] flex flex-col justify-between ${
+                item.spanWide ? 'lg:col-span-2' : 'lg:col-span-1'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  <span className="font-mono tabular-nums text-[var(--accent-teal-text)] mr-2">
+                    {item.index}.
+                  </span>
+                  <span>{item.meta}</span>
+                </p>
+                <h3 className="mt-2.5 font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
                   {item.title}
                 </h3>
-                <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+                <p className="mt-2.5 text-sm text-[var(--text-secondary)] leading-relaxed max-w-[68ch]">
                   {item.description}
                 </p>
-              </Card>
-            );
-          })}
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>

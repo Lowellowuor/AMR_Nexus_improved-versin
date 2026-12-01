@@ -34,6 +34,7 @@ const bootstrapSchema = z
       .regex(/[0-9]/, 'Include at least one number.')
       .regex(/[^A-Za-z0-9]/, 'Include at least one symbol.'),
     confirm_password: z.string().min(1, 'Confirm administrator password.'),
+    bootstrap_token: z.string().optional(),
   })
   .refine((data) => data.password === data.confirm_password, {
     path: ['confirm_password'],
@@ -131,6 +132,7 @@ export function LoginPage() {
   });
 
   const needsSetup = Boolean(bootstrapQuery.data?.needs_setup);
+  const requiresBootstrapToken = Boolean(bootstrapQuery.data?.requires_token);
 
   const {
     register: registerLogin,
@@ -147,7 +149,7 @@ export function LoginPage() {
     formState: { errors: bootstrapErrors, isSubmitting: isBootstrapSubmitting },
   } = useForm<BootstrapFormValues>({
     resolver: zodResolver(bootstrapSchema),
-    defaultValues: { full_name: '', email: '', password: '', confirm_password: '' },
+    defaultValues: { full_name: '', email: '', password: '', confirm_password: '', bootstrap_token: '' },
   });
 
   const activeRoleSpec = useMemo(() => getRoleAccessSpec(selectedRole), [selectedRole]);
@@ -194,6 +196,7 @@ export function LoginPage() {
         email: values.email,
         full_name: values.full_name,
         password: values.password,
+        bootstrap_token: values.bootstrap_token?.trim() || undefined,
       });
       navigate('/dashboard', { replace: true });
     } catch (error) {
@@ -350,6 +353,22 @@ export function LoginPage() {
                           </p>
                         )}
                       </div>
+
+                      {requiresBootstrapToken && (
+                        <div>
+                          <label htmlFor="setup-token" className="block text-xs font-medium text-[var(--text-secondary)]">
+                            Bootstrap setup token
+                          </label>
+                          <input
+                            id="setup-token"
+                            type="password"
+                            autoComplete="off"
+                            placeholder="Enter AMR_BOOTSTRAP_TOKEN"
+                            {...registerBootstrap('bootstrap_token')}
+                            className="mt-1.5 w-full min-h-[40px] px-3 py-2 text-sm font-mono bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                          />
+                        </div>
+                      )}
 
                       <Button type="submit" variant="primary" size="lg" loading={isBootstrapSubmitting} className="w-full">
                         Create administrator &amp; sign in

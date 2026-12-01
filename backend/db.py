@@ -294,9 +294,37 @@ CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_events(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_events(actor_email, timestamp DESC);
 """
 
+STANDOUT_AMR_SQL = """
+CREATE TABLE IF NOT EXISTS lab_readiness (
+    id TEXT PRIMARY KEY,
+    county TEXT NOT NULL,
+    facility_name TEXT NOT NULL,
+    reporting_month TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('operational', 'low_stock', 'stockout')),
+    culture_media_ok INTEGER NOT NULL DEFAULT 1,
+    missing_agents_json TEXT NOT NULL DEFAULT '[]',
+    notes TEXT,
+    updated_by TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS interop_sync_log (
+    id TEXT PRIMARY KEY,
+    system TEXT NOT NULL,
+    period TEXT,
+    records_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    actor_email TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_lab_readiness_county ON lab_readiness(county, reporting_month DESC);
+"""
+
 MIGRATIONS: list[tuple[str, str]] = [
     ("001_initial_schema", INITIAL_SCHEMA_SQL),
     ("002_performance_indexes", INDEXES_SQL),
+    ("003_standout_amr_features", STANDOUT_AMR_SQL),
 ]
 
 
@@ -474,6 +502,38 @@ def run_migrations(conn: sqlite3.Connection) -> None:
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                 (version, now),
             )
+        # Ensure additive AST, Magiorakos/BPPL 2024, origin, eligibility & idempotency columns exist
+        pred_cols = {row[1] for row in conn.execute("PRAGMA table_info(predictions)").fetchall()}
+        additive_pred_cols = [
+            ("ast_flags_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("breakpoint_standard", "TEXT"),
+            ("breakpoint_version", "TEXT"),
+            ("interpreted_at", "TEXT"),
+            ("admission_date", "TEXT"),
+            ("isolate_eligibility", "TEXT NOT NULL DEFAULT 'diagnostic'"),
+            ("resistance_profile", "TEXT"),
+            ("priority_phenotypes_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("idempotency_key", "TEXT"),
+        ]
+        for col_name, col_def in additive_pred_cols:
+            if col_name not in pred_cols:
+                conn.execute(f"ALTER TABLE predictions ADD COLUMN {col_name} {col_def}")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_idempotency ON predictions(idempotency_key) WHERE idempotency_key IS NOT NULL"
+        )
+
+        alert_cols = {row[1] for row in conn.execute("PRAGMA table_info(alerts)").fetchall()}
+        if "closure_reason" not in alert_cols:
+            conn.execute("ALTER TABLE alerts ADD COLUMN closure_reason TEXT")
+
+        glass_cols = {row[1] for row in conn.execute("PRAGMA table_info(glass_mappings)").fetchall()}
+        for col_name, col_def in [
+            ("terminology_system", "TEXT"),
+            ("version", "TEXT"),
+            ("approved_at", "TEXT"),
+        ]:
+            if col_name not in glass_cols:
+                conn.execute(f"ALTER TABLE glass_mappings ADD COLUMN {col_name} {col_def}")
         conn.execute("COMMIT")
     except Exception:
         try:
@@ -858,19 +918,32 @@ def seed_reference_data(conn: sqlite3.Connection) -> None:
             pathogens,
         )
         conn.executemany(
-            "INSERT INTO root_cause_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            """
+            INSERT INTO root_cause_drivers (
+                id, name, description, mdr_with_count, total_with,
+                mdr_without_count, total_without, missing_count
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
             drivers,
         )
 
         glass = [
-            ("gm_1", "pathogen", "Klebsiella pneumoniae", "KPN", "Klebsiella pneumoniae (GLASS-BLOOD/URINE)", 1),
-            ("gm_2", "pathogen", "Escherichia coli", "ECO", "Escherichia coli (GLASS-BLOOD/URINE)", 1),
-            ("gm_3", "pathogen", "Staphylococcus aureus", "SAU", "Staphylococcus aureus (GLASS-BLOOD)", 1),
-            ("gm_4", "antibiotic", "Ceftriaxone", "CRO", "Ceftriaxone (WHO Watch)", 1),
-            ("gm_5", "antibiotic", "Meropenem", "MEM", "Meropenem (WHO Watch)", 1),
-            ("gm_6", "specimen", "Milk (Mastitis)", None, None, 0),
+            ("gm_1", "pathogen", "Klebsiella pneumoniae", "KPN", "Klebsiella pneumoniae (GLASS-BLOOD/URINE)", 1, "SNOMED CT", "2026.1", now),
+            ("gm_2", "pathogen", "Escherichia coli", "ECO", "Escherichia coli (GLASS-BLOOD/URINE)", 1, "SNOMED CT", "2026.1", now),
+            ("gm_3", "pathogen", "Staphylococcus aureus", "SAU", "Staphylococcus aureus (GLASS-BLOOD)", 1, "SNOMED CT", "2026.1", now),
+            ("gm_4", "antibiotic", "Ceftriaxone", "CRO", "Ceftriaxone (WHO Watch)", 1, "WHO ATC / LOINC", "2026.1", now),
+            ("gm_5", "antibiotic", "Meropenem", "MEM", "Meropenem (WHO Watch)", 1, "WHO ATC / LOINC", "2026.1", now),
+            ("gm_6", "specimen", "Milk (Mastitis)", None, None, 0, "SNOMED CT", "2026.1", None),
         ]
-        conn.executemany("INSERT INTO glass_mappings VALUES (?, ?, ?, ?, ?, ?)", glass)
+        conn.executemany(
+            """
+            INSERT INTO glass_mappings (
+                id, source_field, local_value, glass_code, glass_label, mapped,
+                terminology_system, version, approved_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            glass,
+        )
 
         quiet = "22:00–06:00 EAT (Critical bypasses quiet hours)"
         notif_prefs = [
@@ -880,7 +953,13 @@ def seed_reference_data(conn: sqlite3.Connection) -> None:
             ("viewer", 0, 0, 1, 0, "High+", "Critical", "Off", "Off", quiet, 24, "system", now),
         ]
         conn.executemany(
-            "INSERT INTO notification_preferences VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            """
+            INSERT INTO notification_preferences (
+                role, email_enabled, sms_enabled, in_app_enabled, desktop_enabled,
+                min_in_app_severity, min_email_severity, min_sms_severity, min_desktop_severity,
+                quiet_hours, escalation_hours, updated_by, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
             notif_prefs,
         )
         conn.execute("COMMIT")
@@ -890,6 +969,36 @@ def seed_reference_data(conn: sqlite3.Connection) -> None:
         except sqlite3.Error:
             pass
         raise
+
+    # Seed baseline lab_readiness separately so existing DBs upgrading to migration 003 receive rows
+    if conn.execute("SELECT COUNT(*) FROM lab_readiness").fetchone()[0] == 0:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+        demo = SETTINGS.seed_demo_data
+        readiness_rows = [
+            ("lr_nrb", "Nairobi", "Kenyatta National Hospital Micro Lab", month, "operational", 1, json.dumps([]), "Full VITEK 2 & disk panel operational.", "system", now),
+            ("lr_mba", "Mombasa", "Coast General Teaching & Referral", month, "operational", 1, json.dumps([]), "Routine blood & urine AST operational.", "system", now),
+            ("lr_ksm", "Kisumu", "Jaramogi Oginga Odinga TRH", month, "low_stock" if demo else "operational", 1, json.dumps(["Meropenem"] if demo else []), "Low Meropenem 10ug disk reserve; replenishment requested." if demo else "Operational.", "system", now),
+            ("lr_grs", "Garissa", "Garissa County Referral Lab", month, "stockout" if demo else "operational", 0 if demo else 1, json.dumps(["Meropenem", "Ceftriaxone"] if demo else []), "Cephalosporin & carbapenem disk stockout — 0% resistance reflects untested blind spot." if demo else "Operational.", "system", now),
+            ("lr_nyr", "Nyeri", "Nyeri County Referral Lab", month, "operational", 1, json.dumps([]), "Routine AST panel active.", "system", now),
+        ]
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.executemany(
+                """
+                INSERT INTO lab_readiness (
+                    id, county, facility_name, reporting_month, status, culture_media_ok,
+                    missing_agents_json, notes, updated_by, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                readiness_rows,
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
 
 
 def seed_demo_surveillance(conn: sqlite3.Connection) -> None:
@@ -1143,7 +1252,7 @@ def seed_demo_surveillance(conn: sqlite3.Connection) -> None:
         )
 
         conn.execute(
-            "INSERT INTO driver_annotations VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO driver_annotations (id, driver_id, author, text, created_at) VALUES (?, ?, ?, ?, ?)",
             ("ann_1", "drv_prior_abx", "MoH Surveillance Epidemiology Unit", "Strongest modifiable driver across both ICU and outpatient urinary cohorts; Watch-class dispensing audits underway.", "2026-11-24T10:00:00Z"),
         )
 
@@ -1155,10 +1264,21 @@ def seed_demo_surveillance(conn: sqlite3.Connection) -> None:
             ("site_dandora_ww", "Dandora Wastewater Sentinel Station", "Wastewater Sentinel", "Nairobi", "Environment", -1.249, 36.898, 1, 68, "2026-11-23T16:12:00Z"),
             ("site_kiambu_ab", "Thika Livestock Abattoir Sentinel", "Livestock Abattoir", "Kiambu", "Animal", -1.0332, 37.0693, 1, 76, "2026-11-25T15:40:00Z"),
         ]
-        conn.executemany("INSERT INTO sampling_sites VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", sites)
+        conn.executemany(
+            """
+            INSERT INTO sampling_sites (
+                id, name, site_type, county, sector, latitude, longitude, active, isolates_90d, last_submission_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            sites,
+        )
 
         conn.execute(
-            "INSERT INTO notification_log VALUES (?, ?, ?, ?, ?, ?, ?)",
+            """
+            INSERT INTO notification_log (
+                id, channel, recipient_role, subject, message, status, sent_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
             ("nlog_1", "in_app", "analyst", "Kisumu NICU Critical Cluster", "Carbapenem-resistant A. baumannii alert alt_001 escalated.", "delivered", "2026-11-28T07:15:00Z"),
         )
         conn.execute("COMMIT")

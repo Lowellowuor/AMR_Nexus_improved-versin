@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, RefreshCw } from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -26,6 +26,7 @@ import {
 import { useAuth } from '@/src/hooks/useAuth';
 import { getChartTheme } from '@/src/lib/chartTheme';
 import { STALE_TIMES } from '@/src/lib/queryClient';
+import type { ChallengerComparison } from '@/src/types/amr';
 
 interface ModelCardResponse {
   model_id: string;
@@ -35,9 +36,17 @@ interface ModelCardResponse {
   borderline_zone: number[];
   training_samples: number;
   validation_samples: number;
+  reporting_standard?: string;
+  model_scope?: string;
+  verification_bias_note?: string;
   validation_metrics: {
     n: number;
     auroc: number;
+    auroc_ci_low?: number;
+    auroc_ci_high?: number;
+    calibration_slope?: number;
+    calibration_intercept?: number;
+    net_benefit?: number;
     accuracy: number;
     sensitivity: number;
     specificity: number;
@@ -45,6 +54,14 @@ interface ModelCardResponse {
     npv: number;
     brier_score: number;
   };
+  subgroup_metrics?: Array<{
+    group: string;
+    n: number;
+    auroc: number;
+    sensitivity: number;
+    specificity: number;
+    brier_score?: number;
+  }>;
   intended_use: string;
 }
 
@@ -118,14 +135,34 @@ export function ModelCardPage() {
     staleTime: STALE_TIMES.analytics,
   });
 
+  const challengerQuery = useQuery({
+    queryKey: ['ml', 'challenger'] as const,
+    queryFn: () => apiClient.get<ChallengerComparison>(API_ENDPOINTS.ml.challenger),
+    staleTime: STALE_TIMES.analytics,
+  });
+
   const retrainMutation = useMutation({
     mutationFn: () => apiClient.post<{ status: string; model_id: string }>(API_ENDPOINTS.ml.retrain),
     onSuccess: (res) => {
       void rqClient.invalidateQueries({ queryKey: ['ml'] });
-      pushToast({ title: `Model ${res.model_id} retrained and calibrated`, tone: 'success' });
+      pushToast({ title: `Candidate Challenger model ${res.model_id} trained`, tone: 'success' });
     },
     onError: (err) => {
-      pushToast({ title: isApiError(err) ? err.message : 'Unable to retrain model.', tone: 'error' });
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to train challenger model.', tone: 'error' });
+    },
+  });
+
+  const promoteMutation = useMutation({
+    mutationFn: (modelId?: string) =>
+      apiClient.post<{ status: string; active_model_id: string }>(API_ENDPOINTS.ml.promote, {
+        model_id: modelId,
+      }),
+    onSuccess: (res) => {
+      void rqClient.invalidateQueries({ queryKey: ['ml'] });
+      pushToast({ title: `Promoted ${res.active_model_id} to active Champion`, tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to promote challenger model.', tone: 'error' });
     },
   });
 
@@ -147,21 +184,25 @@ export function ModelCardPage() {
   const registry = registryQuery.data?.items ?? [];
   const calibrationBins = calQuery.data?.bins ?? [];
   const driftDimensions = driftQuery.data?.dimensions ?? [];
+  const challenger = challengerQuery.data;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">ML Governance</p>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">
+            ML Governance · {card.reporting_standard || 'TRIPOD+AI (BMJ 2024) & PROBAST+AI'}
+          </p>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
             Model Card & Live Model Health
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Active {card.architecture} metadata, live performance from lab-confirmed outcomes, calibration, and 5-dimension PSI drift monitoring.
+            Active {card.architecture} ({card.model_scope === 'empiric_pre_ast' ? 'Pre-AST Empiric Risk' : 'Decision Support'}), calibration, subgroup equity, and 5-dimension PSI drift monitoring.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info" label={`Active Model: ${card.model_id}`} />
+          {card.model_scope && <Badge tone="neutral" label={`Scope: ${card.model_scope}`} />}
           {user?.role === 'admin' && (
             <Button
               variant="secondary"
@@ -170,7 +211,7 @@ export function ModelCardPage() {
               onClick={() => retrainMutation.mutate()}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              Retrain & calibrate
+              Train Challenger
             </Button>
           )}
         </div>
@@ -179,16 +220,30 @@ export function ModelCardPage() {
       {/* Model Card Metadata */}
       <Card padding="md" className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
         <div>
-          <p className="text-[var(--text-muted)]">Intended Use</p>
+          <p className="text-[var(--text-muted)]">Intended Use (Pre-AST Empiric Only)</p>
           <p className="mt-1 text-[var(--text-primary)]">{card.intended_use}</p>
           <p className="mt-1 text-[11px] font-mono text-[var(--text-muted)]">
-            Trained on n={card.training_samples} · Holdout n={card.validation_samples} (AUROC {card.validation_metrics.auroc})
+            Train n={card.training_samples} · Holdout n={card.validation_samples} · AUROC {card.validation_metrics.auroc}
+            {card.validation_metrics.auroc_ci_low != null && card.validation_metrics.auroc_ci_high != null
+              ? ` [${card.validation_metrics.auroc_ci_low}–${card.validation_metrics.auroc_ci_high}]`
+              : ''}
           </p>
         </div>
         <div>
-          <p className="text-[var(--text-muted)]">Threshold & Fallback Policy</p>
+          <p className="text-[var(--text-muted)]">Calibration & Decision-Curve Utility</p>
           <p className="mt-1 text-[var(--text-primary)]">
-            MDR Flag threshold = {card.threshold.toFixed(2)}; Borderline zone = {card.borderline_zone[0]}–{card.borderline_zone[1]}. Deterministic rule-based fallback activates automatically if ML scoring is unavailable.
+            Threshold = {card.threshold.toFixed(2)} (Borderline {card.borderline_zone[0]}–{card.borderline_zone[1]}).
+            {card.validation_metrics.calibration_slope != null && (
+              <>
+                {' '}Slope = <span className="font-mono">{card.validation_metrics.calibration_slope.toFixed(2)}</span>,
+                Intercept = <span className="font-mono">{(card.validation_metrics.calibration_intercept ?? 0).toFixed(2)}</span>.
+              </>
+            )}
+            {card.validation_metrics.net_benefit != null && (
+              <>
+                {' '}Net benefit = <span className="font-mono">{card.validation_metrics.net_benefit.toFixed(3)}</span>.
+              </>
+            )}
           </p>
         </div>
         <div>
@@ -200,6 +255,15 @@ export function ModelCardPage() {
           </p>
         </div>
       </Card>
+
+      {card.verification_bias_note && (
+        <div
+          role="note"
+          className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)]"
+        >
+          <strong>Verification &amp; Spectrum Bias Note:</strong> {card.verification_bias_note}
+        </div>
+      )}
 
       {/* Live Confirmed Outcome Metrics */}
       {!metrics ? (
@@ -270,6 +334,155 @@ export function ModelCardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Subgroup Equity & Performance Table (TRIPOD+AI) */}
+      {card.subgroup_metrics && card.subgroup_metrics.length > 0 && (
+        <Card padding="md" className="space-y-3">
+          <div>
+            <h2 className="font-display text-base font-semibold">
+              TRIPOD+AI Subgroup Fairness &amp; Performance Audit
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Stratified holdout discrimination across age (&lt;5 vs &ge;5), One Health sectors, and key priority pathogens.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="py-2 pr-3 font-medium">Subgroup</th>
+                  <th className="py-2 px-3 font-medium text-right">Holdout n</th>
+                  <th className="py-2 px-3 font-medium text-right">AUROC</th>
+                  <th className="py-2 px-3 font-medium text-right">Sensitivity %</th>
+                  <th className="py-2 pl-3 font-medium text-right">Specificity %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {card.subgroup_metrics.map((sg) => (
+                  <tr key={sg.group}>
+                    <td className="py-2 pr-3 font-medium">{sg.group}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.auroc.toFixed(3)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.sensitivity.toFixed(1)}%</td>
+                    <td className="py-2 pl-3 text-right font-mono tabular-nums">{sg.specificity.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Champion vs Challenger Closed-Loop Retraining */}
+      <Card padding="lg" className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-semibold">
+              Champion vs. Challenger Closed-Loop Retraining
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Trains a candidate model incorporating lab-confirmed Kenyan isolates (weighted 3x) alongside the baseline cohort for holdout comparison prior to promotion.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              tone="neutral"
+              label={`Confirmed Kenyan isolates used: ${challenger?.local_confirmed_used ?? 0}`}
+            />
+            {user?.role === 'admin' && challenger?.has_challenger && challenger.challenger && (
+              <Button
+                variant="primary"
+                size="sm"
+                loading={promoteMutation.isPending}
+                onClick={() => promoteMutation.mutate(challenger.challenger?.model_id)}
+                leftIcon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Promote Challenger to Active
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!challenger?.has_challenger || !challenger.challenger ? (
+          <EmptyState
+            title="No candidate Challenger trained yet"
+            description="Admins can click Train Challenger above to evaluate a newly calibrated candidate incorporating verified Kenyan laboratory outcomes."
+          />
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge
+                tone={(challenger.delta_auroc ?? 0) >= 0 ? 'success' : 'warning'}
+                label={`AUROC delta: ${(challenger.delta_auroc ?? 0) >= 0 ? '+' : ''}${((challenger.delta_auroc ?? 0) * 100).toFixed(2)} pp`}
+              />
+              <Badge
+                tone={(challenger.delta_brier ?? 0) <= 0 ? 'success' : 'warning'}
+                label={`Brier delta: ${(challenger.delta_brier ?? 0) >= 0 ? '+' : ''}${(challenger.delta_brier ?? 0).toFixed(4)}`}
+                icon={<ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+              />
+              {challenger.promotion_gate && (
+                <>
+                  <Badge
+                    tone={challenger.promotion_gate.passed ? 'success' : 'critical'}
+                    label={`Promotion Gate: ${challenger.promotion_gate.passed ? 'PASSED' : 'BLOCKED'}`}
+                  />
+                  <Badge
+                    tone={challenger.promotion_gate.checks.calibration_slope_ok ? 'success' : 'warning'}
+                    label={`Slope 0.8–1.2: ${challenger.promotion_gate.checks.calibration_slope_ok ? 'OK' : 'Fail'}`}
+                  />
+                  <Badge
+                    tone={challenger.promotion_gate.checks.auroc_non_inferior ? 'success' : 'warning'}
+                    label={`AUROC >= -0.01: ${challenger.promotion_gate.checks.auroc_non_inferior ? 'OK' : 'Fail'}`}
+                  />
+                  <Badge
+                    tone={challenger.promotion_gate.checks.brier_acceptable ? 'success' : 'warning'}
+                    label={`Brier <= +0.01: ${challenger.promotion_gate.checks.brier_acceptable ? 'OK' : 'Fail'}`}
+                  />
+                </>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                    <th className="py-2 pr-3 font-medium">Holdout Metric</th>
+                    <th className="py-2 px-3 font-medium text-right">
+                      Champion ({challenger.champion.model_id})
+                    </th>
+                    <th className="py-2 pl-3 font-medium text-right">
+                      Challenger ({challenger.challenger.model_id})
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-primary)]">
+                  {[
+                    { key: 'auroc', label: 'AUROC', fmt: (v: number) => v.toFixed(4) },
+                    { key: 'brier_score', label: 'Brier Score (lower is better)', fmt: (v: number) => v.toFixed(4) },
+                    { key: 'accuracy', label: 'Accuracy %', fmt: (v: number) => `${v.toFixed(1)}%` },
+                    { key: 'sensitivity', label: 'Sensitivity %', fmt: (v: number) => `${v.toFixed(1)}%` },
+                    { key: 'specificity', label: 'Specificity %', fmt: (v: number) => `${v.toFixed(1)}%` },
+                  ].map((row) => {
+                    const champVal = challenger.champion.metrics?.[row.key];
+                    const chalVal = challenger.challenger?.metrics?.[row.key];
+                    return (
+                      <tr key={row.key}>
+                        <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">{row.label}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                          {typeof champVal === 'number' ? row.fmt(champVal) : '—'}
+                        </td>
+                        <td className="py-2 pl-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                          {typeof chalVal === 'number' ? row.fmt(chalVal) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

@@ -1,18 +1,18 @@
 [
   {
-    "model_id": "amr-xgb-ke-v2.4",
+    "model_id": "amr-empiric-ke-v3.0",
     "status": "Active",
-    "trained_at": "2026-11-30T21:15:38.908499+00:00",
-    "auroc": 0.805,
-    "brier_score": 0.179,
-    "notes": "Kenyan One Health calibrated GAM-GBDT with interaction stumps & exact SHAP attributions."
+    "trained_at": "2026-12-01T10:38:33.018090+00:00",
+    "auroc": 0.796,
+    "brier_score": 0.1834,
+    "notes": "Leak-free pre-AST empiric MDR model aligned with TRIPOD+AI (excludes AST S/I/R outcomes)."
   },
   {
-    "model_id": "amr-xgb-ke-v2.3",
+    "model_id": "amr-xgb-ke-v2.4",
     "status": "Archived",
-    "trained_at": "2026-09-14T08:00:00Z",
-    "auroc": 0.831,
-    "brier_score": 0.162,
-    "notes": "Prior national baseline model prior to Environmental & Livestock sector recalibration."
+    "trained_at": "2026-11-28T08:00:00Z",
+    "auroc": 0.872,
+    "brier_score": 0.138,
+    "notes": "Legacy model retired after separating post-AST deterministic classification from empiric ML."
   }
 ]

@@ -97,8 +97,11 @@ export function PathogenExplorerPage() {
             </h1>
             <Badge
               tone={pathogen.who_priority === 'Critical' ? 'critical' : 'warning'}
-              label={`WHO Priority: ${pathogen.who_priority}`}
+              label={`WHO BPPL 2024: ${pathogen.who_priority}`}
             />
+            {pathogen.who_bppl_2024_phenotype && (
+              <Badge tone="info" label={pathogen.who_bppl_2024_phenotype} />
+            )}
           </div>
           <div className="mt-1.5">
             <ConfidenceInterval rate={mdrCi.rate} low={mdrCi.low} high={mdrCi.high} n={mdrCi.n} />

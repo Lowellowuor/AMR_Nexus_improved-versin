@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient, configureApiClient } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { queryClient } from '@/src/lib/queryClient';
+import { clearOfflineQueue } from '@/src/lib/offlineQueue';
 import type {
   AuthUser,
   BootstrapAdminRequest,
@@ -149,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setSessionMessage(null);
     queryClient.clear();
+    void clearOfflineQueue();
     navigate('/login', { replace: true });
   }, [navigate]);
 
@@ -162,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(null);
       setUser(null);
       queryClient.clear();
+      void clearOfflineQueue();
       navigate('/login', { replace: true });
     }
   }, [navigate]);

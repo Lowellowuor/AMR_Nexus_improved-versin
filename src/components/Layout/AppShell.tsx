@@ -15,19 +15,21 @@ import {
   Settings,
   Shield,
   Sun,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { apiClient } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { NAV_GROUPS, NAV_ITEMS } from '@/src/config/navigation';
 import { useTheme } from '@/src/design-system/ThemeProvider';
-import { IconButton, useToast } from '@/src/design-system/primitives';
+import { ErrorState, IconButton, useToast } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { useKeyboardShortcuts } from '@/src/hooks/useKeyboardShortcuts';
-import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
+import { STANDARDS_IN_FORCE } from '@/src/lib/standards';
+import type { StandardsRegistry } from '@/src/types/amr';
 import { KeyboardShortcutsModal } from '@/src/components/Layout/KeyboardShortcutsModal';
+import { OfflineIndicator } from '@/src/components/pwa/OfflineIndicator';
+import { PWAInstallButton } from '@/src/components/pwa/PWAInstallButton';
 
 interface AlertsStatsResponse {
   unread_count?: number;
@@ -35,11 +37,43 @@ interface AlertsStatsResponse {
   critical_count?: number;
 }
 
+class RouteErrorBoundary extends React.Component<
+  { children: React.ReactNode; routeKey: string },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode; routeKey: string }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidUpdate(prevProps: { routeKey: string }) {
+    if (prevProps.routeKey !== this.props.routeKey && this.state.error) {
+      this.setState({ error: null });
+    }
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <ErrorState
+          title="Unable to render this surveillance view"
+          message={this.state.error.message || 'An unexpected display error occurred.'}
+          onRetry={() => this.setState({ error: null })}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function AppShell() {
   const { user, logout, logoutAll, isAuthenticated } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { pushToast } = useToast();
-  const { isOnline, lastOnlineAt } = useOnlineStatus();
   const location = useLocation();
   const navigate = useNavigate();
   const rqClient = useQueryClient();
@@ -78,6 +112,14 @@ export function AppShell() {
     staleTime: STALE_TIMES.alerts,
   });
 
+  const standardsQuery = useQuery({
+    queryKey: ['system', 'standards'],
+    queryFn: () => apiClient.get<StandardsRegistry>(API_ENDPOINTS.system.standards),
+    enabled: isAuthenticated,
+    staleTime: STALE_TIMES.analytics,
+  });
+
+  const standards = standardsQuery.data ?? STANDARDS_IN_FORCE;
   const unreadAlertsCount =
     alertsStatsQuery.data?.unread_count ?? alertsStatsQuery.data?.open_count ?? 0;
 
@@ -330,6 +372,8 @@ export function AppShell() {
 
           {/* Right actions */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <PWAInstallButton compact />
+
             <IconButton
               aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts (?)"
@@ -439,26 +483,48 @@ export function AppShell() {
           </div>
         </header>
 
-        {!isOnline && (
-          <div
-            role="status"
-            className="px-4 lg:px-6 py-2 bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-b border-[var(--status-warning-border)] flex items-center justify-between gap-3 text-xs"
-          >
-            <span className="inline-flex items-center gap-2 font-medium">
-              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>You are currently offline. Showing last available cached data.</span>
-            </span>
-            {lastOnlineAt && (
-              <span className="font-mono tabular-nums shrink-0">
-                Data as of {lastOnlineAt.toLocaleTimeString()}
-              </span>
-            )}
-          </div>
-        )}
+        <OfflineIndicator />
 
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
-          <Outlet />
+          <RouteErrorBoundary routeKey={location.pathname}>
+            <Outlet />
+          </RouteErrorBoundary>
         </main>
+
+        <footer className="border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 lg:px-6 py-2.5 text-[11px] text-[var(--text-muted)]">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-medium text-[var(--text-secondary)]">Standards in force:</span>
+              <span>{standards.clsi_m100}</span>
+              <span>· {standards.eucast}</span>
+              <span>· {standards.clsi_m39}</span>
+              <span>· {standards.who_bppl}</span>
+              <span>· {standards.who_aware}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+              {standards.data_as_of && (
+                <span>Data as of {standards.data_as_of.slice(0, 16).replace('T', ' ')} UTC</span>
+              )}
+              {typeof standards.facilities_reporting === 'number' && (
+                <span>· {standards.facilities_reporting} reporting sites</span>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/modelling')}
+                className="text-[var(--accent-teal-text)] hover:underline cursor-pointer"
+              >
+                Model Card
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/privacy')}
+                className="text-[var(--accent-teal-text)] hover:underline cursor-pointer"
+              >
+                Privacy &amp; DPA
+              </button>
+            </div>
+          </div>
+        </footer>
       </div>
 
       <KeyboardShortcutsModal

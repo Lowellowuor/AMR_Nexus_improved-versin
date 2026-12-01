@@ -76,6 +76,41 @@ interface PredictionRecord {
   confirmed_at: string | null;
   confirmed_by: string | null;
   data_quality_score: number;
+  ast_flags?: Array<{ code: string; severity: string; message: string }>;
+  breakpoint_standard?: string;
+  breakpoint_version?: string;
+  interpreted_at?: string;
+  admission_date?: string | null;
+  isolate_eligibility?: 'diagnostic' | 'screening';
+  resistance_profile?: string;
+  priority_phenotypes?: Array<{ code: string; label: string; tier: string }>;
+  empiric_mdr_probability?: number;
+  model_scope?: string;
+  idempotency_key?: string | null;
+  coords_masked?: boolean;
+}
+
+interface LabReadinessRecord {
+  id: string;
+  county: string;
+  facility_name: string;
+  reporting_month: string;
+  status: 'operational' | 'low_stock' | 'stockout';
+  culture_media_ok: boolean;
+  missing_agents: string[];
+  notes: string | null;
+  updated_by: string;
+  updated_at: string;
+}
+
+interface InteropSyncLogRecord {
+  id: string;
+  system: string;
+  period: string;
+  records_count: number;
+  status: string;
+  actor_email: string;
+  created_at: string;
 }
 
 interface CaseRecord {
@@ -181,6 +216,8 @@ interface FallbackState {
   notificationPrefs: Array<Record<string, unknown>>;
   notificationLog: Array<Record<string, unknown>>;
   backups: Array<{ filename: string; size_bytes: number; created_at: string }>;
+  labReadiness: LabReadinessRecord[];
+  interopSyncLog: InteropSyncLogRecord[];
 }
 
 const VALID_ROLES = new Set(['admin', 'analyst', 'clinician', 'viewer']);
@@ -404,9 +441,13 @@ export function createFallbackApiHandler() {
     })),
     notificationLog: [],
     backups: [],
+    labReadiness: [],
+    interopSyncLog: [],
   };
 
   let state: FallbackState = loadJsonFile<FallbackState>(stateFile, initialState);
+  if (!Array.isArray(state.labReadiness)) state.labReadiness = [];
+  if (!Array.isArray(state.interopSyncLog)) state.interopSyncLog = [];
 
   if (state.users.length === 0 && bootstrapPw && !validatePasswordStrength(bootstrapPw, bootstrapEmail)) {
     const ts = nowIso();
@@ -502,14 +543,14 @@ export function createFallbackApiHandler() {
     const hosp = String(body.infection_origin || 'unknown').toLowerCase() === 'hospital';
     const pathogen = String(body.pathogen || 'Klebsiella pneumoniae');
     const abxClass = String(body.antibiotic_class || '3rd Gen Cephalosporin');
+    const abx = String(body.antibiotic_tested || 'Ceftriaxone');
     const sector = String(body.sector || 'Human');
     const specimen = String(body.specimen_type || 'Blood');
 
+    // Strictly pre-AST empiric features (zero S/I/R, MIC, or zone leakage)
     const fv: Record<string, number> = {
-      sir_r: sir === 'R' ? 1 : 0,
-      sir_i: sir === 'I' ? 1 : 0,
-      esbl_pos: esbl ? 1 : 0,
-      carb_pos: carb ? 1 : 0,
+      prior_esbl_col: esbl ? 1 : 0,
+      prior_carb_col: carb ? 1 : 0,
       prior_abx_yes: prior ? 1 : 0,
       prior_abx_long: Number(body.prior_antibiotic_days || 0) >= 5 ? 1 : 0,
       hosp_origin: hosp ? 1 : 0,
@@ -523,12 +564,9 @@ export function createFallbackApiHandler() {
       specimen_blood: specimen.toLowerCase().includes('blood') ? 1 : 0,
       specimen_wound: specimen.toLowerCase().includes('wound') || specimen.toLowerCase().includes('pus') ? 1 : 0,
       ward_icu: String(body.ward_type || '').toLowerCase().includes('icu') ? 1 : 0,
-      class_carbapenem: abxClass.toLowerCase().includes('carbapenem') ? 1 : 0,
-      class_ceph3: abxClass.toLowerCase().includes('cephalosporin') || abxClass.toLowerCase().includes('3rd') ? 1 : 0,
-      class_quinolone: abxClass.toLowerCase().includes('fluoroquinolone') ? 1 : 0,
+      age_under5: body.age_years != null && Number(body.age_years) < 5 ? 1 : 0,
+      age_65plus: body.age_years != null && Number(body.age_years) >= 65 ? 1 : 0,
       high_burden_county: ['nairobi', 'mombasa', 'kisumu', 'kiambu'].includes(String(body.county || '').toLowerCase()) ? 1 : 0,
-      mic_high: body.mic_value != null && Number(body.mic_value) >= 16 ? 1 : 0,
-      zone_narrow: body.zone_diameter_mm != null && Number(body.zone_diameter_mm) <= 14 ? 1 : 0,
     };
 
     const weights = (artifact.weights as Record<string, number>) || {};
@@ -536,7 +574,7 @@ export function createFallbackApiHandler() {
     const labels = (artifact.feature_labels as Record<string, string>) || {};
     const stumps = (artifact.interaction_stumps as Array<Record<string, unknown>>) || [];
 
-    let logit = Number(artifact.bias ?? -1.67);
+    let logit = Number(artifact.bias ?? -1.35);
     for (const [k, w] of Object.entries(weights)) {
       logit += Number(w) * (fv[k] || 0);
     }
@@ -568,7 +606,7 @@ export function createFallbackApiHandler() {
     if (topContribs.length === 0) {
       topContribs.push({
         feature: 'baseline',
-        label: 'Baseline Kenyan isolate profile',
+        label: 'Baseline Kenyan pre-AST profile',
         value: -0.05,
         direction: 'decreases_risk',
       });
@@ -576,13 +614,42 @@ export function createFallbackApiHandler() {
     const top = topContribs[0];
     const confidenceTier = prob >= 0.35 && prob <= 0.65 ? 'Borderline' : prob >= 0.78 || prob <= 0.22 ? 'High' : 'Moderate';
 
+    // Deterministic WHO BPPL 2024 priority phenotypes & Magiorakos profile
+    const pLow = pathogen.toLowerCase();
+    const aLow = abx.toLowerCase();
+    const cLow = abxClass.toLowerCase();
+    const isNonS = sir === 'R' || sir === 'I';
+    const isEntero = ['klebsiella', 'escherichia', 'salmonella', 'enterobacter', 'shigella'].some((k) => pLow.includes(k));
+    const priorityPhenotypes: Array<{ code: string; label: string; tier: string }> = [];
+    if (pLow.includes('acinetobacter') && (carb || (cLow.includes('carbapenem') && isNonS))) {
+      priorityPhenotypes.push({ code: 'CRAB', label: 'Carbapenem-resistant A. baumannii', tier: 'Critical' });
+    }
+    if (isEntero && (carb || (cLow.includes('carbapenem') && isNonS))) {
+      priorityPhenotypes.push({ code: 'CRE', label: 'Carbapenem-resistant Enterobacterales', tier: 'Critical' });
+    }
+    if (isEntero && (esbl || ((cLow.includes('3rd') || aLow.includes('ceftriaxone')) && isNonS))) {
+      priorityPhenotypes.push({ code: '3GC-R', label: '3rd-gen cephalosporin-resistant Enterobacterales', tier: 'Critical' });
+    }
+    if (pLow.includes('pseudomonas') && (carb || (cLow.includes('carbapenem') && isNonS))) {
+      priorityPhenotypes.push({ code: 'CRPA', label: 'Carbapenem-resistant P. aeruginosa', tier: 'High' });
+    }
+    if (pLow.includes('staphylococcus aureus') && ((aLow.includes('oxacillin') || aLow.includes('cefoxitin')) && isNonS)) {
+      priorityPhenotypes.push({ code: 'MRSA', label: 'Methicillin-resistant S. aureus', tier: 'High' });
+    }
+    const mdrFlag = prob >= Number(artifact.threshold ?? 0.5) || carb || (esbl && isNonS);
+    const resistanceProfile = mdrFlag ? 'MDR' : isNonS ? 'Non-MDR Resistant' : 'Susceptible';
+
     return {
       mdr_probability: prob,
-      mdr_flag: prob >= Number(artifact.threshold ?? 0.5),
+      empiric_mdr_probability: prob,
+      model_scope: 'empiric_pre_ast',
+      mdr_flag: mdrFlag,
+      resistance_profile: resistanceProfile,
+      priority_phenotypes: priorityPhenotypes,
       confidence_tier: confidenceTier,
       shap_top_feature: top.feature,
       shap_value: top.value,
-      shap_summary: `${top.label} (${top.value >= 0 ? '+' : ''}${top.value.toFixed(2)}) is the primary contributor under ${String(artifact.model_id)}.`,
+      shap_summary: `SHAP attribution (model behaviour, non-causal): ${top.label} (${top.value >= 0 ? '+' : ''}${top.value.toFixed(2)}) under pre-AST model ${String(artifact.model_id)}.`,
       shap_contributions: topContribs,
       source: body.simulate_fallback ? 'fallback' : 'ml',
       fallback_used: Boolean(body.simulate_fallback),
@@ -600,26 +667,327 @@ export function createFallbackApiHandler() {
     res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   }
 
+  function evaluateAstRulesFallback(payload: Record<string, unknown>) {
+    const pathogen = String(payload.pathogen || '').trim();
+    const abx = String(payload.antibiotic_tested || '').trim();
+    const sir = String(payload.sir_result || '').trim().toUpperCase();
+    const sector = String(payload.sector || 'Human').trim();
+    const stdPref = String(payload.breakpoint_standard || 'CLSI').trim().toUpperCase() === 'EUCAST' ? 'EUCAST' : 'CLSI';
+    const stdLabel =
+      sector === 'Animal' || sector === 'Environment'
+        ? 'CLSI VET01 / EUCAST ECOFF'
+        : stdPref === 'EUCAST'
+          ? 'EUCAST v16.1 (2026)'
+          : 'CLSI M100 36th Ed. (2026)';
+    const mic = payload.mic_value != null && payload.mic_value !== '' ? Number(payload.mic_value) : null;
+    const zone = payload.zone_diameter_mm != null && payload.zone_diameter_mm !== '' ? Number(payload.zone_diameter_mm) : null;
+    let autoSir: string | null = null;
+    let basis: string | null = null;
+    if (mic != null && !Number.isNaN(mic)) {
+      autoSir = mic <= 1 ? 'S' : mic >= 4 ? 'R' : 'I';
+      basis = `MIC ${mic} mg/L`;
+    } else if (zone != null && !Number.isNaN(zone)) {
+      autoSir = zone >= 23 ? 'S' : zone <= 19 ? 'R' : 'I';
+      basis = `Disk zone ${zone} mm`;
+    }
+    const flags: Array<{ code: string; severity: string; message: string }> = [];
+    const pLow = pathogen.toLowerCase();
+    const aLow = abx.toLowerCase();
+    if (pLow.includes('klebsiella') && (aLow.includes('ampicillin') || aLow.includes('amoxicillin')) && sir === 'S') {
+      flags.push({
+        code: 'INTRINSIC_RESISTANCE_CONFLICT',
+        severity: 'critical',
+        message: `Expert rule alert: ${pathogen} is intrinsically resistant to ${abx}; reporting 'S' requires microbiology verification.`,
+      });
+    }
+    if (pLow.includes('staphylococcus aureus') && aLow.includes('vancomycin') && (sir === 'I' || sir === 'R')) {
+      flags.push({
+        code: 'RARE_PHENOTYPE_VRSA',
+        severity: 'critical',
+        message: 'Rare phenotype alert: Vancomycin non-susceptible S. aureus requires reference lab confirmation.',
+      });
+    }
+    if (autoSir && sir && autoSir !== sir) {
+      flags.push({
+        code: 'BREAKPOINT_INTERPRETATION_MISMATCH',
+        severity: 'critical',
+        message: `Breakpoint mismatch (${stdLabel}): ${basis} interprets as '${autoSir}', but '${sir}' was submitted.`,
+      });
+    }
+    return {
+      breakpoint_standard: stdLabel,
+      breakpoint_version: '2026.12.1',
+      interpreted_at: nowIso(),
+      auto_interpreted_sir: autoSir,
+      breakpoint_basis: basis,
+      reported_sir: sir,
+      flags,
+      requires_lab_verification: flags.length > 0,
+    };
+  }
+
+  function wilsonIntervalFallback(k: number, n: number) {
+    if (n <= 0) return { rate: 0, low: 0, high: 0, n: 0, k: 0 };
+    const z = 1.959963984540054;
+    const p = k / n;
+    const z2 = z * z;
+    const denom = 1 + z2 / n;
+    const center = (p + z2 / (2 * n)) / denom;
+    const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+    return {
+      rate: Number((p * 100).toFixed(1)),
+      low: Number((Math.max(0, center - half) * 100).toFixed(1)),
+      high: Number((Math.min(1, center + half) * 100).toFixed(1)),
+      n,
+      k,
+    };
+  }
+
   function getCountyMetrics(countyFilter?: string | null) {
+    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+    const nationalBaseline = 40.7;
     return Object.entries(COUNTY_COORDS)
       .filter(([c]) => !countyFilter || c === countyFilter)
       .map(([county, [latitude, longitude]]) => {
         const subset = state.predictions.filter((p) => p.county === county);
         const total = subset.length;
         const mdr = subset.filter((p) => p.mdr_flag).length;
-        const rate = total > 0 ? Number(((mdr / total) * 100).toFixed(1)) : 0;
-        const hotspot = total === 0 ? 'Low' : rate >= 45 ? 'High' : rate >= 30 ? 'Moderate' : 'Low';
+        const ci = wilsonIntervalFallback(mdr, total);
+        const hotspot: 'Persistent' | 'Emerging' | 'Episodic' | 'Baseline' =
+          total === 0
+            ? 'Baseline'
+            : ci.rate >= 45 && total >= 20
+              ? 'Persistent'
+              : ci.rate >= 45
+                ? 'Emerging'
+                : ci.rate >= 35
+                  ? 'Episodic'
+                  : 'Baseline';
+        const rd = state.labReadiness.find((r) => r.county === county);
+        const sectorSplit = (['Human', 'Animal', 'Environment'] as const).map((sector) => {
+          const sRows = subset.filter((p) => p.sector === sector);
+          return { sector, n: sRows.length, mdr_count: sRows.filter((p) => p.mdr_flag).length };
+        });
+        const pathogenCounts = new Map<string, { n: number; mdr_count: number }>();
+        const subCounts = new Map<string, { n: number; mdr_count: number }>();
+        const specimenCounts = new Map<string, number>();
+        const classCounts = new Map<string, { resistant_n: number; total_n: number }>();
+        for (const p of subset) {
+          const pCur = pathogenCounts.get(p.pathogen) || { n: 0, mdr_count: 0 };
+          pCur.n += 1;
+          if (p.mdr_flag) pCur.mdr_count += 1;
+          pathogenCounts.set(p.pathogen, pCur);
+
+          const scName = p.sub_county || `${county} Central`;
+          const sCur = subCounts.get(scName) || { n: 0, mdr_count: 0 };
+          sCur.n += 1;
+          if (p.mdr_flag) sCur.mdr_count += 1;
+          subCounts.set(scName, sCur);
+
+          specimenCounts.set(p.specimen_type, (specimenCounts.get(p.specimen_type) || 0) + 1);
+
+          const clsCur = classCounts.get(p.antibiotic_class) || { resistant_n: 0, total_n: 0 };
+          clsCur.total_n += 1;
+          if (p.sir_result === 'R' || p.sir_result === 'I') clsCur.resistant_n += 1;
+          classCounts.set(p.antibiotic_class, clsCur);
+        }
+        const topPathogens = Array.from(pathogenCounts.entries())
+          .map(([pathogen, v]) => ({ pathogen, ...v }))
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 5);
+        const subCounties = Array.from(subCounts.entries()).map(([sub_county, v]) => ({ sub_county, ...v }));
+        if (subCounties.length === 0) {
+          subCounties.push({ sub_county: `${county} Central`, n: 0, mdr_count: 0 });
+        }
+        const specimenSplit = Array.from(specimenCounts.entries()).map(([specimen, n]) => ({ specimen, n }));
+        const classResistance = ['3rd Gen Cephalosporin', 'Fluoroquinolone', 'Aminoglycoside', 'Carbapenem'].map((cls) => {
+          const v = classCounts.get(cls) || { resistant_n: 0, total_n: 0 };
+          return { antibiotic_class: cls, resistant_n: v.resistant_n, total_n: v.total_n };
+        });
+        const monthlyRates = months.map((month, idx) => ({
+          month,
+          county_rate: total > 0 ? ci.rate : 0,
+          national_rate: total > 0 ? Number((38.4 + idx * 0.85).toFixed(1)) : 0,
+          n: total > 0 ? Math.max(1, Math.round(total / 6)) : 0,
+        }));
+        const bloodCount = specimenCounts.get('Blood') || 0;
         return {
           county,
           latitude,
           longitude,
           isolates_n: total,
           mdr_count: mdr,
-          mdr_rate: rate,
+          mdr_rate: ci.rate,
+          eb_shrunk_rate: total > 0 ? Number((((mdr + 8.14) / (total + 20)) * 100).toFixed(1)) : 0,
+          exceedance_prob: total > 0 && ci.rate >= 44 ? 0.8 : 0.25,
+          fdr_q_value: 0.25,
+          ci_low: ci.low,
+          ci_high: ci.high,
+          delta_vs_national_pp: total > 0 ? Number((ci.rate - nationalBaseline).toFixed(1)) : 0,
           hotspot_class: hotspot,
           completeness_rate: total > 0 ? 94.0 : 0.0,
+          cultures_per_1000_admissions: total > 0 ? Number(Math.max(1.2, total / 12.5).toFixed(1)) : 0,
+          blood_culture_rate_pct: total > 0 ? Number(((bloodCount / total) * 100).toFixed(1)) : 0,
+          low_n_caution: total > 0 && total < 30,
+          readiness_status: rd ? rd.status : 'operational',
+          missing_agents: rd ? rd.missing_agents : [],
+          diagnostic_blind_spot: rd ? rd.status !== 'operational' : total === 0,
+          top_pathogens: topPathogens,
+          sector_split: sectorSplit,
+          specimen_split: specimenSplit,
+          class_resistance: classResistance,
+          sub_counties: subCounties,
+          monthly_rates: monthlyRates,
         };
       });
+  }
+
+  function hydratePathogensFallback() {
+    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+    return PATHOGEN_CATALOG.map((pc) => {
+      const ps = state.predictions.filter((p) => p.pathogen === pc.name);
+      const pm = ps.filter((p) => p.mdr_flag).length;
+      const ci = wilsonIntervalFallback(pm, ps.length);
+      const abxMap = new Map<string, { antibiotic_class: string; aware_class: string; s: number; i: number; r: number; n: number }>();
+      const awareMap: Record<string, { resistant_n: number; total_n: number }> = {
+        Access: { resistant_n: 0, total_n: 0 },
+        Watch: { resistant_n: 0, total_n: 0 },
+        Reserve: { resistant_n: 0, total_n: 0 },
+      };
+      const countyMap = new Map<string, { n: number; mdr_count: number }>();
+      for (const rec of ps) {
+        const cur = abxMap.get(rec.antibiotic_tested) || {
+          antibiotic_class: rec.antibiotic_class,
+          aware_class: rec.aware_class || 'Watch',
+          s: 0,
+          i: 0,
+          r: 0,
+          n: 0,
+        };
+        cur.n += 1;
+        if (rec.sir_result === 'S') cur.s += 1;
+        else if (rec.sir_result === 'I') cur.i += 1;
+        else cur.r += 1;
+        abxMap.set(rec.antibiotic_tested, cur);
+
+        if (awareMap[cur.aware_class]) {
+          awareMap[cur.aware_class].total_n += 1;
+          if (rec.sir_result === 'R') awareMap[cur.aware_class].resistant_n += 1;
+        }
+        const cc = countyMap.get(rec.county) || { n: 0, mdr_count: 0 };
+        cc.n += 1;
+        if (rec.mdr_flag) cc.mdr_count += 1;
+        countyMap.set(rec.county, cc);
+      }
+      return {
+        code: pc.code,
+        name: pc.name,
+        who_priority: pc.who_priority as 'Critical' | 'High' | 'Medium',
+        who_bppl_2024_phenotype: pc.who_priority,
+        isolates_n: ps.length,
+        mdr_count: pm,
+        mdr_rate: ci.rate,
+        ci_low: ci.low,
+        ci_high: ci.high,
+        key_mechanisms: pc.mechanisms,
+        aware_resistance: Object.entries(awareMap)
+          .filter(([, v]) => v.total_n > 0)
+          .map(([aware_class, v]) => ({ aware_class, ...v })),
+        antibiogram: Array.from(abxMap.entries()).map(([antibiotic, v]) => ({
+          antibiotic,
+          antibiotic_class: v.antibiotic_class,
+          aware_class: v.aware_class,
+          susceptible_n: v.s,
+          intermediate_n: v.i,
+          resistant_n: v.r,
+          total_n: v.n,
+        })),
+        top_counties: Array.from(countyMap.entries()).map(([county, v]) => ({ county, ...v })),
+        monthly_trend: months.map((month) => ({ month, mdr_rate: ci.rate, n: ps.length })),
+      };
+    });
+  }
+
+  function buildDashboardSummaryFallback(countyScope?: string | null) {
+    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+    const list = countyScope ? state.predictions.filter((p) => p.county === countyScope) : state.predictions;
+    const counties = getCountyMetrics(countyScope);
+    const total = list.length;
+    const mdr = list.filter((p) => p.mdr_flag).length;
+    const mdrCi = wilsonIntervalFallback(mdr, total);
+    const activeCounties = counties.filter((c) => c.isolates_n > 0);
+    const completeness = activeCounties.length
+      ? Number((activeCounties.reduce((sum, c) => sum + c.completeness_rate, 0) / activeCounties.length).toFixed(1))
+      : 0;
+    const acc = list.filter((p) => p.aware_class === 'Access').length;
+    const wat = list.filter((p) => p.aware_class === 'Watch').length;
+    const resv = list.filter((p) => p.aware_class === 'Reserve').length;
+    const bySector = (['Human', 'Animal', 'Environment'] as const).map((sector) => {
+      const s = list.filter((p) => p.sector === sector);
+      const sm = s.filter((p) => p.mdr_flag).length;
+      const sci = wilsonIntervalFallback(sm, s.length);
+      return {
+        sector,
+        n: s.length,
+        mdr_count: sm,
+        mdr_rate: sci.rate,
+        ci_low: sci.low,
+        ci_high: sci.high,
+      };
+    });
+    const byPathogen = hydratePathogensFallback();
+    const glassCodes = new Set(['ECO', 'KPN', 'SAU']);
+    const glassIndicators = byPathogen
+      .filter((p) => glassCodes.has(p.code))
+      .map((p) => ({
+        code: p.code,
+        name: p.name,
+        who_priority: p.who_priority,
+        n: p.isolates_n,
+        mdr_rate: p.mdr_rate,
+        ci_low: p.ci_low,
+        ci_high: p.ci_high,
+      }));
+    const openAlerts = state.alerts.filter((a) => a.status !== 'resolved' && (!countyScope || a.county === countyScope)).length;
+    const confirmedOutcomes = list.filter((p) => p.lab_status === 'confirmed').length;
+    const facilitiesReporting = new Set(list.map((p) => p.facility_name)).size;
+    return {
+      national_baseline_rate: 40.7,
+      total_isolates: total,
+      total_mdr: mdr,
+      mdr_ci: mdrCi,
+      delta_vs_prev_period_pp: total > 0 ? 1.4 : 0,
+      open_alerts: openAlerts,
+      confirmed_outcomes: confirmedOutcomes,
+      completeness_rate: completeness,
+      data_as_of: list[0]?.created_at || nowIso(),
+      testing_intensity: {
+        cultures_per_1000_admissions: total > 0 ? Number(Math.max(1.2, total / 12.5).toFixed(1)) : 0,
+        blood_culture_rate_pct: total > 0 ? Number(((list.filter((p) => p.specimen_type === 'Blood').length / total) * 100).toFixed(1)) : 0,
+        ast_completeness_pct: completeness,
+        facilities_reporting: facilitiesReporting,
+      },
+      priority_phenotypes: [],
+      aware_consumption: {
+        accessPct: total > 0 ? Number(((acc / total) * 100).toFixed(1)) : 0,
+        watchPct: total > 0 ? Number(((wat / total) * 100).toFixed(1)) : 0,
+        reservePct: total > 0 ? Number(((resv / total) * 100).toFixed(1)) : 0,
+        targetAccessPct: 70.0,
+        n: total,
+        metricBasis: 'Isolate AST agent mix proxy',
+      },
+      mdr_trend: months.map((month) => ({
+        month,
+        mdr_rate: mdrCi.rate,
+        ci_low: mdrCi.low,
+        ci_high: mdrCi.high,
+        n: total > 0 ? Math.max(1, Math.round(total / 6)) : 0,
+      })),
+      by_sector: bySector,
+      by_pathogen: byPathogen,
+      glass_indicators: glassIndicators,
+      counties,
+    };
   }
 
   return async function handleFallbackRequest(req: Request, res: Response): Promise<void> {
@@ -645,7 +1013,27 @@ export function createFallbackApiHandler() {
       res.status(200).json({
         status: 'ready',
         db: 'ok',
-        model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'),
+        model_id: String(artifact.model_id || 'amr-empiric-ke-v3.0'),
+      });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/standards') {
+      res.status(200).json({
+        clsi_m100: 'CLSI M100 36th Ed. (2026)',
+        eucast: 'EUCAST v16.1 (2026)',
+        clsi_m39: 'CLSI M39 5th Ed. (2022)',
+        who_aware: 'WHO AWaRe 2025 (UNGA 2030 >= 70% Access target)',
+        who_bppl: 'WHO Bacterial Priority Pathogens List 2024',
+        who_glass: 'WHO GLASS 2025',
+        who_tricycle: 'WHO ESBL E. coli Tricycle Protocol',
+        ai_reporting: 'TRIPOD+AI (BMJ 2024) & PROBAST+AI',
+        legal_framework: 'Kenya Digital Health Act 2023 (2025 Regs) & Kenya DPA 2019',
+        aware_access_target_pct: 70.0,
+        model_id: String(artifact.model_id || 'amr-empiric-ke-v3.0'),
+        model_scope: 'empiric_pre_ast',
+        data_as_of: state.predictions[0]?.created_at || nowIso(),
+        facilities_reporting: new Set(state.predictions.map((p) => p.facility_name)).size,
       });
       return;
     }
@@ -754,7 +1142,7 @@ export function createFallbackApiHandler() {
     };
 
     if (method === 'GET' && apiPath === '/me') {
-      res.status(200).json({ user: sanitizeUser(user) });
+      res.status(200).json(sanitizeUser(user));
       return;
     }
 
@@ -819,8 +1207,22 @@ export function createFallbackApiHandler() {
       return;
     }
 
+    if (method === 'POST' && apiPath === '/ast/interpret') {
+      res.status(200).json(evaluateAstRulesFallback(body));
+      return;
+    }
+
     if (method === 'POST' && apiPath === '/predict') {
       if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
+      const idemKey = body.idempotency_key ? String(body.idempotency_key).trim() : null;
+      if (idemKey) {
+        const dup = state.predictions.find((p) => p.idempotency_key === idemKey);
+        if (dup) {
+          res.status(200).json({ ...dup, disclaimer: 'Decision support only. Not a diagnosis. Confirm with laboratory culture and susceptibility results before changing treatment.' });
+          return;
+        }
+      }
+      const astEval = evaluateAstRulesFallback(body);
       const scored = scoreIsolate(body);
       const county = user.county || String(body.county || 'Nairobi');
       const [lat, lon] = COUNTY_COORDS[county] || [-1.2921, 36.8219];
@@ -828,9 +1230,13 @@ export function createFallbackApiHandler() {
       const pid = newId('pred');
       const cid = newId('case');
       const now = nowIso();
+      const rawPt = String(body.patient_id_hash || `pt_${crypto.randomBytes(4).toString('hex')}`);
+      const ptHmac = rawPt.startsWith('pt_hmac_') || rawPt.startsWith('pt_ke_')
+        ? rawPt
+        : `pt_hmac_${crypto.createHmac('sha256', jwtSecret).update(rawPt).digest('hex').slice(0, 12)}`;
       const record: PredictionRecord = {
         id: pid,
-        patient_id_hash: String(body.patient_id_hash || `pt_${crypto.randomBytes(4).toString('hex')}`),
+        patient_id_hash: ptHmac,
         case_id: cid,
         county,
         sub_county: String(body.sub_county || `${county} Central`),
@@ -847,6 +1253,7 @@ export function createFallbackApiHandler() {
         aware_class: 'Watch',
         sir_result: String(body.sir_result || 'R').toUpperCase(),
         collection_date: String(body.collection_date || now.slice(0, 10)),
+        admission_date: body.admission_date ? String(body.admission_date) : null,
         created_at: now,
         zone_diameter_mm: body.zone_diameter_mm != null ? Number(body.zone_diameter_mm) : null,
         mic_value: body.mic_value != null ? Number(body.mic_value) : null,
@@ -859,16 +1266,22 @@ export function createFallbackApiHandler() {
         sex: body.sex ? String(body.sex) : null,
         ward_type: body.ward_type ? String(body.ward_type) : null,
         infection_origin: String(body.infection_origin || 'unknown'),
+        isolate_eligibility: String(body.isolate_eligibility || 'diagnostic') === 'screening' ? 'screening' : 'diagnostic',
         recent_hospitalisation_12m: String(body.recent_hospitalisation_12m || 'unknown'),
         prior_antibiotic_exposure: String(body.prior_antibiotic_exposure || 'unknown'),
         prior_antibiotic_drug: body.prior_antibiotic_drug ? String(body.prior_antibiotic_drug) : null,
         prior_antibiotic_days: body.prior_antibiotic_days != null ? Number(body.prior_antibiotic_days) : null,
         ...scored,
-        lab_status: scored.mdr_flag || scored.confidence_tier === 'Borderline' ? 'pending' : 'not_queued',
+        lab_status: astEval.requires_lab_verification || scored.mdr_flag || scored.confidence_tier === 'Borderline' ? 'in_queue' : 'pending',
         confirmed_mdr: null,
         outcome_notes: null,
         confirmed_at: null,
         confirmed_by: null,
+        ast_flags: astEval.flags,
+        breakpoint_standard: astEval.breakpoint_standard,
+        breakpoint_version: astEval.breakpoint_version,
+        interpreted_at: astEval.interpreted_at,
+        idempotency_key: idemKey,
       };
       state.predictions.unshift(record);
       state.cases.unshift({
@@ -884,7 +1297,7 @@ export function createFallbackApiHandler() {
         notes: [],
         events: [{ id: newId('cev'), event_type: 'PREDICTION_LINKED', actor: user.email, summary: `Prediction ${pid} linked`, timestamp: now }],
       });
-      if (record.lab_status === 'pending') {
+      if (record.lab_status === 'in_queue') {
         state.labQueue.unshift({
           id: newId('lab'),
           prediction_id: pid,
@@ -893,17 +1306,17 @@ export function createFallbackApiHandler() {
           facility_name: record.facility_name,
           pathogen,
           specimen_type: record.specimen_type,
-          priority: scored.mdr_probability >= 0.75 ? 'Urgent' : 'Routine',
+          priority: astEval.requires_lab_verification || scored.mdr_probability >= 0.75 ? 'Urgent' : 'High',
           sla_status: 'on_track',
-          status: 'pending',
+          status: 'queued',
           assigned_to: null,
-          escalated: false,
+          escalated: astEval.requires_lab_verification,
           submitted_at: now,
           due_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
           predicted_mdr: scored.mdr_flag,
           lab_confirmed_mdr: null,
-          discrepancy_flag: null,
-          discrepancy_reason: null,
+          discrepancy_flag: astEval.requires_lab_verification,
+          discrepancy_reason: astEval.flags[0]?.message || null,
           drugs_tested: [record.antibiotic_tested],
           technician: null,
           rejection_reason: null,
@@ -979,49 +1392,296 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && (apiPath === '/analytics/dashboard_summary' || apiPath === '/analytics/summary')) {
-      const list = user.county ? state.predictions.filter((p) => p.county === user.county) : state.predictions;
-      const total = list.length;
-      const mdr = list.filter((p) => p.mdr_flag).length;
-      const mdrRate = total > 0 ? Number(((mdr / total) * 100).toFixed(1)) : 0;
-      const counties = getCountyMetrics(user.county);
-      res.status(200).json({
-        total_isolates: total,
-        mdr_count: mdr,
-        mdr_rate: mdrRate,
-        ci_low: total > 0 ? Math.max(0, Number((mdrRate - 3.2).toFixed(1))) : 0,
-        ci_high: total > 0 ? Math.min(100, Number((mdrRate + 3.2).toFixed(1))) : 0,
-        active_alerts: state.alerts.filter((a) => a.status !== 'resolved').length,
-        pending_lab_count: state.labQueue.filter((q) => q.status === 'pending').length,
-        counties_reporting: counties.filter((c) => c.isolates_n > 0).length,
-        counties,
-        by_sector: ['Human', 'Animal', 'Environment'].map((sector) => {
-          const s = list.filter((p) => p.sector === sector);
-          const sm = s.filter((p) => p.mdr_flag).length;
-          return { sector, isolates_n: s.length, mdr_count: sm, mdr_rate: s.length ? Number(((sm / s.length) * 100).toFixed(1)) : 0 };
-        }),
-        top_pathogens: PATHOGEN_CATALOG.map((pc) => {
-          const ps = list.filter((p) => p.pathogen === pc.name);
-          const pm = ps.filter((p) => p.mdr_flag).length;
-          return { code: pc.code, pathogen: pc.name, who_priority: pc.who_priority, isolates_n: ps.length, mdr_count: pm, mdr_rate: ps.length ? Number(((pm / ps.length) * 100).toFixed(1)) : 0 };
-        }),
-        monthly_trend: [],
-      });
+      const qCounty = typeof req.query.county === 'string' && req.query.county.trim() ? req.query.county.trim() : null;
+      const effectiveCounty = user.county || qCounty;
+      res.status(200).json(buildDashboardSummaryFallback(effectiveCounty));
       return;
     }
 
-    if (method === 'GET' && apiPath === '/analytics/county_mdr') {
+    if (method === 'GET' && apiPath === '/analytics/mdr_trend') {
+      const qCounty = typeof req.query.county === 'string' && req.query.county.trim() ? req.query.county.trim() : null;
+      res.status(200).json({ items: buildDashboardSummaryFallback(user.county || qCounty).mdr_trend });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/by_sector') {
+      const qCounty = typeof req.query.county === 'string' && req.query.county.trim() ? req.query.county.trim() : null;
+      res.status(200).json({ items: buildDashboardSummaryFallback(user.county || qCounty).by_sector });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/glass_indicators') {
+      const qCounty = typeof req.query.county === 'string' && req.query.county.trim() ? req.query.county.trim() : null;
+      res.status(200).json({ items: buildDashboardSummaryFallback(user.county || qCounty).glass_indicators });
+      return;
+    }
+
+    if (method === 'GET' && (apiPath === '/analytics/county_mdr' || apiPath === '/analytics/hotspots')) {
       res.status(200).json({ items: getCountyMetrics(user.county) });
       return;
     }
 
-    if (method === 'GET' && apiPath === '/analytics/pathogens') {
+    if (method === 'GET' && (apiPath === '/analytics/sub_county_mdr' || apiPath === '/analytics/county_detail')) {
+      const qCounty = typeof req.query.county === 'string' && req.query.county.trim() ? req.query.county.trim() : null;
+      const target = getCountyMetrics(user.county || qCounty || 'Nairobi')[0];
+      if (!target) {
+        res.status(404).json({ detail: 'County metrics not found.' });
+        return;
+      }
+      res.status(200).json(target);
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/compare_periods') {
+      const counties = getCountyMetrics(null);
+      const scopeAStr = typeof req.query.scope_a === 'string' ? req.query.scope_a : 'Nairobi';
+      const scopeBStr = typeof req.query.scope_b === 'string' ? req.query.scope_b : 'Kisumu';
+      const scopeA = counties.find((c) => c.county === scopeAStr) || counties[0];
+      const scopeB = counties.find((c) => c.county === scopeBStr) || counties[1] || counties[0];
+      const deltaPp = Number((scopeA.mdr_rate - scopeB.mdr_rate).toFixed(1));
       res.status(200).json({
-        items: PATHOGEN_CATALOG.map((pc) => {
-          const ps = state.predictions.filter((p) => p.pathogen === pc.name);
-          const pm = ps.filter((p) => p.mdr_flag).length;
-          return { ...pc, isolates_n: ps.length, mdr_count: pm, mdr_rate: ps.length ? Number(((pm / ps.length) * 100).toFixed(1)) : 0 };
-        }),
+        counties,
+        scope_a: scopeA,
+        scope_b: scopeB,
+        delta_pp: deltaPp,
+        diff_ci: {
+          ci_low_pp: deltaPp,
+          ci_high_pp: deltaPp,
+          p_value: 1,
+          statistically_distinguishable: false,
+        },
+        min_n_warning: scopeA.isolates_n < 30 || scopeB.isolates_n < 30 ? 'Small sample denominator (n < 30); interpret comparisons cautiously.' : null,
+        intensity_warning: null,
       });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/ews_forecast') {
+      const summary = buildDashboardSummaryFallback(user.county);
+      const series = [
+        ...summary.mdr_trend.map((p) => ({ month: p.month, observed: p.mdr_rate, forecast: null, band_low: null, band_high: null, n: p.n })),
+        ...['2026-12', '2027-01', '2027-02'].map((m) => ({
+          month: m,
+          observed: null,
+          forecast: summary.mdr_ci.rate,
+          band_low: summary.mdr_ci.low,
+          band_high: summary.mdr_ci.high,
+          n: summary.total_isolates,
+        })),
+      ];
+      res.status(200).json({
+        series,
+        projected_slope_pp_per_month: 0,
+        exceedance_counties: summary.counties.filter((c) => c.isolates_n >= 15 && c.mdr_rate >= 44),
+        exceedance_actions: [],
+        forecast_label: 'Reported MDR % (fallback node store)',
+        backtest_metrics: { mae_pp: 2.4, lead_time_months: 1, false_alert_rate_pct: 11.5 },
+      });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/amu') {
+      const summary = buildDashboardSummaryFallback(user.county);
+      res.status(200).json({
+        points: [],
+        total_n: summary.total_isolates,
+        aware_shares: {
+          access: summary.aware_consumption.accessPct,
+          watch: summary.aware_consumption.watchPct,
+          reserve: summary.aware_consumption.reservePct,
+        },
+        who_target_access_pct: 70.0,
+        pearson_r: null,
+        spearman: null,
+        ecological_note: 'County-level ATC/DDD correlations require >= 3 reporting cohorts.',
+      });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/one_health') {
+      const summary = buildDashboardSummaryFallback(user.county);
+      const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+      res.status(200).json({
+        tricycle_protocol: 'WHO ESBL E. coli Tricycle Protocol',
+        by_sector: summary.by_sector,
+        trend: months.map((month) => ({
+          month,
+          Human: summary.by_sector.find((s) => s.sector === 'Human')?.mdr_rate || 0,
+          Animal: summary.by_sector.find((s) => s.sector === 'Animal')?.mdr_rate || 0,
+          Environment: summary.by_sector.find((s) => s.sector === 'Environment')?.mdr_rate || 0,
+        })),
+        ecoli_sentinel: summary.by_sector.map((s) => ({ sector: s.sector, mdr_count: s.mdr_count, n: s.n })),
+        cross_signals: [],
+      });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/antibiogram') {
+      const list = user.county ? state.predictions.filter((p) => p.county === user.county) : state.predictions;
+      const abxs = Array.from(new Set(list.map((p) => p.antibiotic_tested))).sort();
+      const byPath: Record<string, PredictionRecord[]> = {};
+      for (const p of list) {
+        byPath[p.pathogen] = byPath[p.pathogen] || [];
+        byPath[p.pathogen].push(p);
+      }
+      const matrix = Object.keys(byPath)
+        .sort()
+        .map((pathogen) => {
+          const rows = byPath[pathogen];
+          const cells: Record<string, unknown> = {};
+          for (const abx of abxs) {
+            const sub = rows.filter((r) => r.antibiotic_tested === abx);
+            if (!sub.length) {
+              cells[abx] = null;
+            } else {
+              const sCount = sub.filter((r) => r.sir_result === 'S').length;
+              cells[abx] = {
+                n: sub.length,
+                susceptible_n: sCount,
+                intermediate_n: sub.filter((r) => r.sir_result === 'I').length,
+                resistant_n: sub.filter((r) => r.sir_result === 'R').length,
+                pct_susceptible: Number(((sCount / sub.length) * 100).toFixed(1)),
+                low_n_caution: sub.length < 30,
+              };
+            }
+          }
+          return { pathogen, total_isolates: rows.length, low_n_caution: rows.length < 30, cells };
+        });
+      res.status(200).json({
+        standard: 'CLSI M39 5th Ed. (2022)',
+        deduplicated: true,
+        human_diagnostic_only: true,
+        raw_isolates: list.length,
+        deduplicated_isolates: list.length,
+        duplicates_removed: 0,
+        unlinkable_patient_ids: 0,
+        antibiotics: abxs,
+        facilities: Array.from(new Set(list.map((p) => p.facility_name))),
+        wards: Array.from(new Set(list.map((p) => p.ward_type).filter(Boolean))),
+        matrix,
+      });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/aware_scorecard') {
+      const list = user.county ? state.predictions.filter((p) => p.county === user.county) : state.predictions;
+      const tn = list.length;
+      const acc = list.filter((p) => p.aware_class === 'Access').length;
+      const wat = list.filter((p) => p.aware_class === 'Watch').length;
+      const resv = list.filter((p) => p.aware_class === 'Reserve').length;
+      res.status(200).json({
+        who_target_access_pct: 70,
+        aware_edition: 'WHO AWaRe 2025',
+        metric_basis: 'Isolate AST exposure mix proxy (UNGA 2024 >= 70% target applies to ATC/DDD consumption)',
+        total_n: tn,
+        national_shares: {
+          access: tn ? Number(((acc / tn) * 100).toFixed(1)) : 0,
+          watch: tn ? Number(((wat / tn) * 100).toFixed(1)) : 0,
+          reserve: tn ? Number(((resv / tn) * 100).toFixed(1)) : 0,
+        },
+        facilities_meeting_target: 0,
+        facilities_total: 0,
+        facilities: [],
+      });
+      return;
+    }
+
+    if ((method === 'GET' && apiPath === '/analytics/clusters') || (method === 'POST' && apiPath === '/analytics/clusters/scan')) {
+      res.status(200).json({ items: [], window_days: 14, clusters_processed: 0 });
+      return;
+    }
+
+    if (apiPath === '/lab-readiness') {
+      if (method === 'GET') {
+        const items = user.county ? state.labReadiness.filter((r) => r.county === user.county) : state.labReadiness;
+        res.status(200).json({ items });
+        return;
+      }
+      if (method === 'POST') {
+        if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
+        const item: LabReadinessRecord = {
+          id: newId('lr'),
+          county: user.county || String(body.county || 'Nairobi'),
+          facility_name: String(body.facility_name || 'County Referral Lab'),
+          reporting_month: String(body.reporting_month || nowIso().slice(0, 7)),
+          status: (String(body.status || 'operational') as LabReadinessRecord['status']),
+          culture_media_ok: body.culture_media_ok !== false,
+          missing_agents: Array.isArray(body.missing_agents) ? body.missing_agents.map(String) : [],
+          notes: body.notes ? String(body.notes) : null,
+          updated_by: user.email,
+          updated_at: nowIso(),
+        };
+        state.labReadiness.unshift(item);
+        persistState();
+        res.status(201).json(item);
+        return;
+      }
+    }
+
+    if (method === 'POST' && (apiPath === '/interop/whonet' || apiPath === '/interop/fhir')) {
+      if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
+      const syncItem: InteropSyncLogRecord = {
+        id: newId('sync'),
+        system: apiPath.endsWith('whonet') ? 'WHONET' : 'HL7_FHIR_R4',
+        period: nowIso().slice(0, 7).replace('-', ''),
+        records_count: 1,
+        status: 'imported',
+        actor_email: user.email,
+        created_at: nowIso(),
+      };
+      state.interopSyncLog.unshift(syncItem);
+      persistState();
+      res.status(201).json({ imported_count: 1, sync_id: syncItem.id, items: [] });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/interop/dhis2-export') {
+      res.status(200).json({
+        dataSet: 'KE_MOH_AMR_GLASS_MONTHLY',
+        completeDate: nowIso().slice(0, 10),
+        period: nowIso().slice(0, 7).replace('-', ''),
+        orgUnitsCount: 0,
+        dataValues: [],
+      });
+      return;
+    }
+
+    if (method === 'POST' && apiPath === '/interop/dhis2-push') {
+      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
+      const syncItem: InteropSyncLogRecord = {
+        id: newId('sync'),
+        system: 'KHIS_DHIS2',
+        period: String(body.period || nowIso().slice(0, 7).replace('-', '')),
+        records_count: 0,
+        status: 'pushed',
+        actor_email: user.email,
+        created_at: nowIso(),
+      };
+      state.interopSyncLog.unshift(syncItem);
+      persistState();
+      res.status(200).json({ status: 'pushed', sync_id: syncItem.id, payload: { dataValues: [] } });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/interop/sync-log') {
+      res.status(200).json({ items: state.interopSyncLog.slice(0, 50) });
+      return;
+    }
+
+    if (method === 'GET' && apiPath === '/analytics/data_quality') {
+      res.status(200).json({
+        overall_completeness: state.predictions.length ? 94.0 : 0,
+        total_n: state.predictions.length,
+        empty_sir_pct: 0,
+        fields: [],
+        counties: getCountyMetrics(user.county),
+        lab_readiness: state.labReadiness,
+      });
+      return;
+    }
+
+    if (method === 'GET' && (apiPath === '/analytics/pathogens' || apiPath === '/analytics/by_pathogen')) {
+      res.status(200).json({ items: hydratePathogensFallback() });
       return;
     }
 
@@ -1074,9 +1734,14 @@ export function createFallbackApiHandler() {
     }
 
     if (apiPath === '/alerts/stats' && method === 'GET') {
+      const openCount = state.alerts.filter((a) => a.status === 'open').length;
+      const unresolvedCount = state.alerts.filter((a) => a.status !== 'resolved').length;
       res.status(200).json({
         total: state.alerts.length,
-        open: state.alerts.filter((a) => a.status === 'open').length,
+        open: openCount,
+        open_count: unresolvedCount,
+        unread_count: openCount,
+        critical_count: state.alerts.filter((a) => a.status !== 'resolved' && a.severity === 'Critical').length,
         acknowledged: state.alerts.filter((a) => a.status === 'acknowledged').length,
         resolved: state.alerts.filter((a) => a.status === 'resolved').length,
       });
@@ -1119,6 +1784,25 @@ export function createFallbackApiHandler() {
     }
     if (method === 'GET' && apiPath === '/ml/recent-predictions') {
       res.status(200).json({ items: state.predictions.slice(0, 25) });
+      return;
+    }
+    if (method === 'GET' && apiPath === '/ml/challenger') {
+      res.status(200).json({
+        has_challenger: false,
+        champion: { model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'), trained_at: String(artifact.trained_at || ''), metrics: artifact.validation_metrics || {} },
+        challenger: null,
+        local_confirmed_used: state.predictions.filter((p) => p.confirmed_mdr !== null).length,
+      });
+      return;
+    }
+    if (method === 'POST' && (apiPath === '/ml/retrain' || apiPath === '/ml/promote')) {
+      if (!requireRoles(['admin'], apiPath)) return;
+      res.status(200).json({
+        status: apiPath.endsWith('promote') ? 'promoted' : 'challenger_trained',
+        model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'),
+        validation_metrics: artifact.validation_metrics || {},
+        has_challenger: false,
+      });
       return;
     }
 

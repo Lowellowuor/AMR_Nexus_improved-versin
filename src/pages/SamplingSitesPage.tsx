@@ -68,9 +68,14 @@ export function SamplingSitesPage() {
       sortable: true,
       sortValue: (s) => s.county,
       render: (s) => (
-        <span className="text-xs">
-          {s.county} · {s.sector}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span>
+            {s.county} · {s.sector}
+          </span>
+          {s.coords_masked && (
+            <Badge tone="neutral" label="~5.5 km grid" title="Coordinates geomasked (0.05°) for farm/viewer privacy" />
+          )}
+        </div>
       ),
     },
     {
@@ -82,10 +87,18 @@ export function SamplingSitesPage() {
       render: (s) => <span className="font-mono tabular-nums text-xs">n={s.isolates_90d}</span>,
     },
     {
-      key: 'active',
-      header: 'Activity',
+      key: 'eqa_status',
+      header: 'EQA / Activity',
       render: (s) => (
-        <Badge tone={s.active ? 'success' : 'neutral'} label={s.active ? 'Active' : 'Inactive'} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={s.active ? 'success' : 'neutral'} label={s.active ? 'Active' : 'Inactive'} />
+          {s.eqa_status && (
+            <Badge
+              tone={s.eqa_status.toLowerCase().includes('pass') ? 'info' : 'warning'}
+              label={`EQA: ${s.eqa_status}`}
+            />
+          )}
+        </div>
       ),
     },
   ];

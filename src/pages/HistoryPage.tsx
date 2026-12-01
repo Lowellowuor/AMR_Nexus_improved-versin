@@ -134,7 +134,15 @@ export function HistoryPage() {
       sortValue: (r) => r.pathogen,
       render: (r) => (
         <div>
-          <p className="font-medium italic text-xs">{r.pathogen}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="font-medium italic text-xs">{r.pathogen}</p>
+            {r.resistance_profile && r.resistance_profile !== 'Non-MDR' && (
+              <Badge tone="critical" label={r.resistance_profile} />
+            )}
+            {r.priority_phenotypes?.slice(0, 1).map((pp) => (
+              <Badge key={pp.code} tone={pp.tier === 'Critical' ? 'critical' : 'warning'} label={pp.code} />
+            ))}
+          </div>
           <p className="text-[11px] text-[var(--text-muted)]">
             {r.specimen_type} · {r.antibiotic_tested} ({r.sir_result})
           </p>
@@ -467,11 +475,30 @@ export function HistoryPage() {
               <p>
                 <strong>Pathogen:</strong> <span className="italic">{selectedRecord.pathogen}</span> ·{' '}
                 <strong>Specimen:</strong> {selectedRecord.specimen_type}
+                {selectedRecord.isolate_eligibility ? ` (${selectedRecord.isolate_eligibility})` : ''}
               </p>
               <p>
                 <strong>Susceptibility:</strong> {selectedRecord.antibiotic_tested} (
                 {selectedRecord.antibiotic_class}) = <strong>{selectedRecord.sir_result}</strong>
+                {selectedRecord.breakpoint_standard ? ` · ${selectedRecord.breakpoint_standard}` : ''}
               </p>
+              {(selectedRecord.resistance_profile || (selectedRecord.priority_phenotypes?.length ?? 0) > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {selectedRecord.resistance_profile && (
+                    <Badge
+                      tone={selectedRecord.resistance_profile === 'Non-MDR' ? 'success' : 'critical'}
+                      label={`Profile: ${selectedRecord.resistance_profile}`}
+                    />
+                  )}
+                  {selectedRecord.priority_phenotypes?.map((pp) => (
+                    <Badge
+                      key={pp.code}
+                      tone={pp.tier === 'Critical' ? 'critical' : 'warning'}
+                      label={`BPPL 2024: ${pp.code}`}
+                    />
+                  ))}
+                </div>
+              )}
               <p>
                 <strong>ESBL:</strong> {selectedRecord.esbl_flag ?? 'not recorded'} ·{' '}
                 <strong>Carbapenemase:</strong> {selectedRecord.carbapenemase_flag ?? 'not recorded'}

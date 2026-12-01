@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
@@ -14,60 +14,61 @@ export function HeroSection() {
     : WELCOME_CONTENT.hero.primaryCta;
 
   return (
-    <section aria-labelledby="hero-heading" className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6 pb-8 lg:pt-10 lg:pb-12">
-      <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-primary)] bg-[#070d18]">
-        {/* Hero Media (H1) */}
-        <div className="relative aspect-[16/9] w-full md:aspect-auto md:min-h-[460px] lg:min-h-[520px]">
-          <WelcomePicture
-            image={WELCOME_CONTENT.hero.image}
-            priority
-            className="w-full h-full md:absolute md:inset-0"
-          />
-          {/* Scrim ensures >= 10:1 text contrast over image in both light and dark themes */}
-          <div
-            aria-hidden="true"
-            className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#070d18]/95 via-[#070d18]/82 to-[#070d18]/30"
-          />
-          <div
-            aria-hidden="true"
-            className="md:hidden absolute inset-0 bg-gradient-to-t from-[#070d18] via-transparent to-transparent"
-          />
-        </div>
-
-        {/* Hero Copy (Overlay on tablet/desktop; solid dark slate panel below image on 375px mobile for zero clipping) */}
-        <div className="relative z-10 p-5 sm:p-8 md:p-12 md:absolute md:inset-y-0 md:left-0 md:flex md:flex-col md:justify-center md:max-w-2xl bg-[#070d18] md:bg-transparent">
-          <p className="text-xs font-medium text-[#5eead4]">
+    <section
+      aria-labelledby="hero-heading"
+      className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-8 lg:pt-14 lg:pb-10"
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-8 lg:gap-10">
+        <div className="lg:col-span-6 flex flex-col justify-center">
+          <p className="text-xs sm:text-sm font-medium text-[var(--accent-teal-text)]">
             {WELCOME_CONTENT.brand.supervisionLine}
           </p>
 
           <h1
             id="hero-heading"
-            className="mt-2.5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-white [text-wrap:balance]"
+            className="mt-3 font-display font-bold tracking-tight leading-[1.08] text-[var(--text-primary)] [text-wrap:balance] text-[clamp(2.25rem,4vw,3.5rem)]"
           >
             {WELCOME_CONTENT.hero.headline}
           </h1>
 
-          <p className="mt-4 text-sm sm:text-base text-[#e2e8f0] leading-relaxed max-w-xl">
+          <p className="mt-4 text-base text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
             {WELCOME_CONTENT.hero.subhead}
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link to={authHref}>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <Link to={authHref} className="shrink-0">
               <Button
                 variant="primary"
                 size="lg"
+                className="whitespace-nowrap shrink-0"
                 rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
               >
                 {authLabel}
               </Button>
             </Link>
             <a
-              href="#how-it-works"
-              className="min-h-[44px] px-5 py-2.5 inline-flex items-center gap-2 rounded-[var(--radius-btn)] border border-[#94a3b8]/50 bg-[#0d1626]/90 hover:bg-[#142238] text-sm font-medium text-white whitespace-nowrap shrink-0 transition-colors"
+              href="#safety-privacy"
+              className="min-h-[44px] px-4 py-2 inline-flex items-center text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent-teal-text)] hover:underline whitespace-nowrap shrink-0 transition-colors"
             >
-              <span>{WELCOME_CONTENT.hero.secondaryCta}</span>
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              {WELCOME_CONTENT.hero.secondaryCta}
             </a>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6">
+          <div className="relative aspect-[16/9] lg:aspect-auto lg:h-full lg:min-h-[440px] rounded-[var(--radius-card)] overflow-hidden border border-[var(--border-primary)] bg-[#070d18]">
+            <WelcomePicture
+              image={WELCOME_CONTENT.hero.image}
+              priority
+              className="absolute inset-0 w-full h-full"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#070d18]/90 via-[#070d18]/50 to-transparent"
+            />
+            <p className="absolute bottom-4 left-4 right-4 text-xs sm:text-sm font-medium text-[#f1f5f9]">
+              {WELCOME_CONTENT.hero.imageCaption}
+            </p>
           </div>
         </div>
       </div>

@@ -1,29 +1,31 @@
 import React from 'react';
-import { Globe2, Landmark, ShieldCheck } from 'lucide-react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
-
-const TRUST_ICONS = {
-  landmark: Landmark,
-  globe: Globe2,
-  shield: ShieldCheck,
-} as const;
 
 export function TrustStripSection() {
   return (
-    <section aria-label="Institutional supervision and standards" className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-10">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {WELCOME_CONTENT.trustStrip.map((item) => {
-          const Icon = TRUST_ICONS[item.iconKey];
-          return (
-            <div
-              key={item.id}
-              className="flex items-center gap-3 px-4 py-3.5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-sm font-medium text-[var(--text-primary)]"
-            >
-              <Icon className="h-4 w-4 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
-              <span>{item.label}</span>
+    <section
+      aria-label="Clinical and surveillance standards summary"
+      className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-10 lg:pb-12"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {WELCOME_CONTENT.benchmarks.map((item) => (
+          <div
+            key={item.id}
+            className="p-4 sm:p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-col justify-between"
+          >
+            <div>
+              <p className="font-mono tabular-nums text-sm font-semibold text-[var(--accent-teal-text)]">
+                {item.figure}
+              </p>
+              <h2 className="mt-1.5 font-display text-sm font-semibold text-[var(--text-primary)]">
+                {item.label}
+              </h2>
             </div>
-          );
-        })}
+            <p className="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed">
+              {item.detail}
+            </p>
+          </div>
+        ))}
       </div>
     </section>
   );

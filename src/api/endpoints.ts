@@ -1,4 +1,8 @@
 export const API_ENDPOINTS = {
+  system: {
+    standards: '/standards',
+    health: '/health',
+  },
   auth: {
     bootstrapStatus: '/auth/bootstrap-status',
     bootstrapAdmin: '/auth/bootstrap-admin',
@@ -13,6 +17,7 @@ export const API_ENDPOINTS = {
   predictions: {
     create: '/predict',
     bulk: '/predictions/bulk',
+    astInterpret: '/ast/interpret',
     list: '/predictions',
     stats: '/predictions/stats',
     confirmedStats: '/predictions/confirmed-stats',
@@ -42,6 +47,18 @@ export const API_ENDPOINTS = {
     amu: '/analytics/amu',
     samplingSites: '/analytics/sampling_sites',
     dataQuality: '/analytics/data_quality',
+    antibiogram: '/analytics/antibiogram',
+    awareScorecard: '/analytics/aware_scorecard',
+    clusters: '/analytics/clusters',
+    clustersScan: '/analytics/clusters/scan',
+    labReadiness: '/lab-readiness',
+  },
+  interop: {
+    whonet: '/interop/whonet',
+    fhir: '/interop/fhir',
+    dhis2Export: '/interop/dhis2-export',
+    dhis2Push: '/interop/dhis2-push',
+    syncLog: '/interop/sync-log',
   },
   cases: {
     list: '/cases',
@@ -86,7 +103,9 @@ export const API_ENDPOINTS = {
     calibration: '/ml/calibration',
     drift: '/ml/drift',
     recentPredictions: '/ml/recent-predictions',
+    challenger: '/ml/challenger',
     retrain: '/ml/retrain',
+    promote: '/ml/promote',
   },
   admin: {
     users: '/admin/users',

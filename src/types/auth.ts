@@ -30,6 +30,7 @@ export interface LoginResponse {
 
 export interface BootstrapStatusResponse {
   needs_setup: boolean;
+  requires_token?: boolean;
   env?: string;
 }
 
@@ -37,6 +38,7 @@ export interface BootstrapAdminRequest {
   email: string;
   full_name: string;
   password: string;
+  bootstrap_token?: string;
 }
 
 export interface ForceChangePasswordRequest {

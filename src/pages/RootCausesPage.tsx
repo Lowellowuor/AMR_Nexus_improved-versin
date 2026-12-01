@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
+  Badge,
   Button,
   Card,
   ConfidenceInterval,
@@ -117,9 +118,20 @@ export function RootCausesPage() {
                   <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{drv.description}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {drv.adjusted_or != null && (
+                    <Badge
+                      tone={drv.adjusted_or >= 1.2 ? 'warning' : 'info'}
+                      label={`MH aOR ${drv.adjusted_or.toFixed(2)}${
+                        drv.ci_low != null && drv.ci_high != null
+                          ? ` [${drv.ci_low.toFixed(2)}–${drv.ci_high.toFixed(2)}]`
+                          : ''
+                      }`}
+                    />
+                  )}
                   <DeltaPill deltaPp={deltaPp} contextLabel="with vs without" />
                   <span className="text-xs font-mono text-[var(--status-warning-text)]">
-                    not recorded: n={drv.missing_count.toLocaleString()}
+                    missing: n={drv.missing_count.toLocaleString()}
+                    {drv.missing_pct != null ? ` (${drv.missing_pct.toFixed(1)}%)` : ''}
                   </span>
                 </div>
               </div>
@@ -134,6 +146,10 @@ export function RootCausesPage() {
                   <ConfidenceInterval rate={ciWithout.rate} low={ciWithout.low} high={ciWithout.high} n={ciWithout.n} />
                 </div>
               </div>
+
+              {drv.confounding_note && (
+                <p className="text-[11px] text-[var(--text-muted)]">{drv.confounding_note}</p>
+              )}
 
               <div className="space-y-2 pt-2 border-t border-[var(--border-primary)]">
                 <p className="text-xs font-medium text-[var(--text-muted)]">Analyst annotations</p>

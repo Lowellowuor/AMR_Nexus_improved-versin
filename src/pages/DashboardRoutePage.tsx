@@ -55,7 +55,31 @@ interface DashboardSummaryResponse {
   open_alerts: number;
   confirmed_outcomes: number;
   completeness_rate: number;
-  aware_consumption: { accessPct: number; watchPct: number; reservePct: number; n: number };
+  aware_consumption: {
+    accessPct: number;
+    watchPct: number;
+    reservePct: number;
+    n: number;
+    targetAccessPct?: number;
+    metricBasis?: string;
+  };
+  testing_intensity?: {
+    cultures_per_1000_admissions: number;
+    blood_culture_rate_pct: number;
+    ast_completeness_pct?: number;
+    facilities_reporting: number;
+  };
+  data_as_of?: string;
+  priority_phenotypes?: Array<{
+    code: string;
+    label: string;
+    tier?: 'Critical' | 'High' | 'Medium';
+    who_tier?: 'Critical' | 'High' | 'Medium';
+    n?: number;
+    tested_n?: number;
+    pct?: number;
+    rate?: number;
+  }>;
   mdr_trend: Array<{ month: string; mdr_rate: number; ci_low: number; ci_high: number; n: number }>;
   by_sector: Array<{ sector: SectorType; n: number; mdr_count: number; mdr_rate: number; ci_low: number; ci_high: number }>;
   by_pathogen: PathogenProfile[];
@@ -166,7 +190,23 @@ export function DashboardRoutePage() {
   }
 
   const summary = summaryQuery.data;
-  const countyMetric = activeCountyScope ? summary.counties[0] ?? null : null;
+  const totalIsolates = summary.total_isolates ?? 0;
+  const mdrCi = summary.mdr_ci ?? { rate: 0, low: 0, high: 0, n: totalIsolates, k: summary.total_mdr ?? 0 };
+  const aware = summary.aware_consumption ?? {
+    accessPct: 0,
+    watchPct: 0,
+    reservePct: 0,
+    targetAccessPct: 70,
+    n: totalIsolates,
+    metricBasis: 'Isolate AST susceptibility exposure proxy',
+  };
+  const countiesList = summary.counties ?? [];
+  const glassIndicators = summary.glass_indicators ?? [];
+  const priorityPhenotypes = summary.priority_phenotypes ?? [];
+  const mdrTrend = summary.mdr_trend ?? [];
+  const bySector = summary.by_sector ?? [];
+  const nationalBaselineRate = summary.national_baseline_rate ?? 40.7;
+  const countyMetric = activeCountyScope ? countiesList[0] ?? null : null;
   const countyActions = actionsQuery.data?.items ?? [];
   const countySites = samplingSitesQuery.data?.items ?? [];
 
@@ -215,32 +255,40 @@ export function DashboardRoutePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Total isolates"
-          value={summary.total_isolates.toLocaleString()}
-          n={summary.total_isolates}
-          subtitle={`Data completeness: ${summary.completeness_rate}%`}
+          value={totalIsolates.toLocaleString()}
+          n={totalIsolates}
+          subtitle={`Completeness: ${summary.completeness_rate ?? 0}%${summary.data_as_of ? ` · As of ${summary.data_as_of.slice(0, 10)}` : ''}`}
         />
         <StatCard
           label="MDR prevalence"
-          value={`${summary.mdr_ci.rate.toFixed(1)}%`}
-          n={summary.total_isolates}
-          subtitle={`95% CI [${summary.mdr_ci.low.toFixed(1)}%–${summary.mdr_ci.high.toFixed(1)}%]`}
+          value={`${(mdrCi.rate ?? 0).toFixed(1)}%`}
+          n={totalIsolates}
+          subtitle={`95% CI [${(mdrCi.low ?? 0).toFixed(1)}%–${(mdrCi.high ?? 0).toFixed(1)}%]`}
           delta={{
             value: isCountyScoped && countyMetric
-              ? countyMetric.delta_vs_national_pp
-              : summary.delta_vs_prev_period_pp,
+              ? (countyMetric.delta_vs_national_pp ?? 0)
+              : (summary.delta_vs_prev_period_pp ?? 0),
             label: isCountyScoped ? 'vs national' : 'vs prior 6m',
             higherIsWorse: true,
           }}
         />
         <StatCard
-          label="Open surveillance alerts"
-          value={summary.open_alerts.toLocaleString()}
-          subtitle={`${countyAlerts.filter((a) => a.severity === 'Critical' && a.status !== 'resolved').length} critical open`}
+          label="Testing intensity"
+          value={
+            summary.testing_intensity
+              ? `${(summary.testing_intensity.cultures_per_1000_admissions ?? 0).toFixed(1)} / 1k`
+              : `${(summary.open_alerts ?? 0).toLocaleString()} alerts`
+          }
+          subtitle={
+            summary.testing_intensity
+              ? `Blood culture ${(summary.testing_intensity.blood_culture_rate_pct ?? 0).toFixed(1)}% · ${summary.testing_intensity.facilities_reporting ?? 0} sites`
+              : `${countyAlerts.filter((a) => a.severity === 'Critical' && a.status !== 'resolved').length} critical open`
+          }
         />
         <StatCard
           label="Confirmed lab outcomes"
-          value={summary.confirmed_outcomes.toLocaleString()}
-          subtitle={`AWaRe Reserve share: ${summary.aware_consumption.reservePct}%`}
+          value={(summary.confirmed_outcomes ?? 0).toLocaleString()}
+          subtitle={`Open alerts: ${summary.open_alerts ?? 0} · Reserve proxy: ${aware.reservePct ?? 0}%`}
         />
       </div>
 
@@ -263,44 +311,92 @@ export function DashboardRoutePage() {
       {/* NATIONAL VIEW */}
       {!isCountyScoped && (
         <>
-          {/* WHO GLASS Indicator Strip + AWaRe Consumption */}
+          {/* WHO GLASS Indicator Strip + WHO BPPL 2024 + AWaRe Isolate Exposure */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card padding="md" className="lg:col-span-2">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="font-display text-sm font-semibold">WHO GLASS Priority Pathogen Strip</h2>
-                <Link to="/pathogen-explorer" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-                  Open Pathogen Explorer
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {summary.glass_indicators.map((ind) => (
-                  <div
-                    key={ind.code}
-                    className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold italic truncate">{ind.name}</span>
-                      <Badge
-                        tone={ind.who_priority === 'Critical' ? 'critical' : 'warning'}
-                        label={ind.who_priority}
-                      />
+            <Card padding="md" className="lg:col-span-2 space-y-4">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2 className="font-display text-sm font-semibold">WHO GLASS Priority Pathogen Strip</h2>
+                  <Link to="/pathogen-explorer" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+                    Open Pathogen Explorer
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {glassIndicators.map((ind) => (
+                    <div
+                      key={ind.code}
+                      className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold italic truncate">{ind.name}</span>
+                        <Badge
+                          tone={ind.who_priority === 'Critical' ? 'critical' : 'warning'}
+                          label={ind.who_priority}
+                        />
+                      </div>
+                      <ConfidenceInterval rate={ind.mdr_rate ?? 0} low={ind.ci_low ?? 0} high={ind.ci_high ?? 0} n={ind.n ?? 0} />
                     </div>
-                    <ConfidenceInterval rate={ind.mdr_rate} low={ind.ci_low} high={ind.ci_high} n={ind.n} />
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
+
+              {priorityPhenotypes.length > 0 && (
+                <div className="pt-3 border-t border-[var(--border-primary)]">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      WHO BPPL 2024 Priority Phenotypes
+                    </h3>
+                    <span className="text-[11px] text-[var(--text-muted)]">CRPA reclassified to High tier (2024)</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {priorityPhenotypes.map((pp) => {
+                      const tier = pp.tier ?? pp.who_tier ?? 'High';
+                      const pct = pp.pct ?? pp.rate ?? 0;
+                      const count = pp.n ?? pp.tested_n ?? 0;
+                      return (
+                        <div
+                          key={pp.code}
+                          className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-mono font-semibold">{pp.code}</span>
+                            <Badge tone={tier === 'Critical' ? 'critical' : 'warning'} label={tier} />
+                          </div>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate" title={pp.label}>
+                            {pp.label}
+                          </p>
+                          <p className="font-mono tabular-nums font-medium">
+                            {pct.toFixed(1)}% <span className="text-[var(--text-muted)]">({count})</span>
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </Card>
 
             <Card padding="md">
-              <h2 className="font-display text-sm font-semibold">WHO AWaRe Isolate Mix</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-semibold">WHO AWaRe Isolate Mix</h2>
+                <Badge
+                  tone={
+                    (aware.accessPct ?? 0) >= (aware.targetAccessPct ?? 70)
+                      ? 'success'
+                      : 'warning'
+                  }
+                  label={`Target >= ${aware.targetAccessPct ?? 70}%`}
+                />
+              </div>
               <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
-                Tested antimicrobial distribution (n={summary.aware_consumption.n.toLocaleString()})
+                {aware.metricBasis || 'Isolate AST susceptibility exposure proxy'} (n=
+                {(aware.n ?? 0).toLocaleString()}) · distinct from ATC/DDD consumption
               </p>
               <div className="mt-4 space-y-2.5 text-xs">
                 {[
-                  { label: 'Access', pct: summary.aware_consumption.accessPct, color: 'bg-[var(--status-success-text)]' },
-                  { label: 'Watch', pct: summary.aware_consumption.watchPct, color: 'bg-[var(--status-warning-text)]' },
-                  { label: 'Reserve', pct: summary.aware_consumption.reservePct, color: 'bg-[var(--status-critical-text)]' },
+                  { label: 'Access', pct: aware.accessPct ?? 0, color: 'bg-[var(--status-success-text)]' },
+                  { label: 'Watch', pct: aware.watchPct ?? 0, color: 'bg-[var(--status-warning-text)]' },
+                  { label: 'Reserve', pct: aware.reservePct ?? 0, color: 'bg-[var(--status-critical-text)]' },
                 ].map((item) => (
                   <div key={item.label} className="space-y-1">
                     <div className="flex items-center justify-between">
@@ -313,6 +409,9 @@ export function DashboardRoutePage() {
                   </div>
                 ))}
               </div>
+              <p className="mt-3 text-[11px] text-[var(--text-muted)]">
+                UNGA 2024 AMR Political Declaration benchmark: &ge; 70% Access group share by 2030.
+              </p>
             </Card>
           </div>
 
@@ -326,11 +425,11 @@ export function DashboardRoutePage() {
                 </p>
               </div>
               <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                National baseline: {summary.national_baseline_rate.toFixed(1)}%
+                National baseline: {nationalBaselineRate.toFixed(1)}%
               </span>
             </div>
             <KenyaSurveillanceMap
-              counties={summary.counties}
+              counties={countiesList}
               selectedCounty={drawerCounty?.county}
               onSelectCounty={(c) => setDrawerCounty(c)}
             />
@@ -345,7 +444,7 @@ export function DashboardRoutePage() {
               </p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={summary.mdr_trend}>
+                  <AreaChart data={mdrTrend}>
                     <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
                     <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
                     <YAxis domain={[25, 55]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
@@ -378,7 +477,7 @@ export function DashboardRoutePage() {
               </p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={summary.by_sector}>
+                  <BarChart data={bySector}>
                     <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
                     <XAxis dataKey="sector" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
                     <YAxis domain={[0, 60]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />

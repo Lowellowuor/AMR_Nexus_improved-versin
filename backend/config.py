@@ -18,6 +18,7 @@ DATA_DIR = BASE_DIR / "data"
 ML_DIR = BASE_DIR / "ml"
 
 MODEL_ARTIFACT_PATH = ML_DIR / "model_artifact.json"
+CHALLENGER_ARTIFACT_PATH = ML_DIR / "challenger_artifact.json"
 MODEL_REGISTRY_PATH = ML_DIR / "registry.json"
 
 

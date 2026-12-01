@@ -1,0 +1,300 @@
+AMR Nexus — Expert Review and Improvement Roadmap
+Executive report: how each page should be improved to meet current medical and public-health standards.
+Date: 1 December 2026  |  Basis: the AMR Nexus feature inventory, checked against current WHO, CLSI, EUCAST, Kenyan and AI-reporting standards
+1. Executive summary
+AMR Nexus already has the breadth that most national AMR platforms lack. It combines surveillance, clinical decision support, a laboratory confirmation loop, alerting, One Health views and WHO GLASS-style reporting in one system, with offline field capture that suits Kenyan connectivity. Several design choices are right and should be kept: confidence intervals on rates, clear labelling of fallback predictions, a deterministic rule engine beside the machine-learning model, a feedback loop from laboratory confirmation, and an audit trail.
+The risk is not missing features. It is that several features, as described, would produce numbers that look authoritative but cannot be compared with GLASS, challenged by a microbiologist, or defended to the Data Protection Commissioner. A national surveillance platform is judged on four things: validity (are the numbers right and comparable?), actionability (does a signal lead to a response?), safety (can a clinician be misled?) and trust (privacy, governance, transparency). This review tests every page against those four.
+Headline conclusion: with ten targeted changes the platform can move from a strong prototype to a standards-grade system that is fit for a Ministry-supervised pilot and, later, for GLASS submission.
+1.1 The ten priorities
+#
+Priority
+Why it matters
+Pages most affected
+1
+Define “resistant” the way the standards do. Replace the single MDR flag with (a) MDR / XDR / PDR classification computed from the full susceptibility profile and (b) the WHO priority resistance phenotypes, such as carbapenem-resistant Acinetobacter baumannii, third-generation-cephalosporin-resistant Enterobacterales, carbapenem-resistant Enterobacterales and MRSA.
+GLASS and the WHO priority list are organised by pathogen–antibiotic combinations, not by a generic MDR label.
+Dashboard, Pathogen Explorer, Hotspots, Reports, Predict
+2
+Separate prediction from classification. When S/I/R results exist, MDR status is a calculation, not a prediction. Use machine learning only before the susceptibility result is available (empiric risk), with only the information known at that moment.
+Avoids information leakage and a misleading “accuracy”.
+Predict, History, Model Card
+3
+Show denominators and testing intensity everywhere. Add cultures per 1,000 admissions, blood-culture rate, completeness, and infection origin (community or hospital).
+Resistance among isolates reflects who gets cultured. WHO itself warns of sampling bias in the data it receives.
+Dashboard, Analytics, Hotspots, Compare, EWS
+4
+Update to current editions and record the version used. CLSI M100 36th edition, EUCAST v16.1, CLSI M39 5th edition, WHO AWaRe 2025, WHO Bacterial Priority Pathogens List 2024. Store raw MIC or zone values plus the standard and version applied.
+Interpretations change every year; results must be reproducible.
+Predict, Antibiogram, Bulk Import, Admin GLASS
+5
+Correct the AWaRe target and its meaning. The 2024 UN declaration set at least 70% Access use by 2030; the scorecard uses 60%. AWaRe measures antibiotic consumption, not isolates.
+Prevents a wrong benchmark being reported to the Ministry.
+AMU & Resistance, Dashboard
+6
+Make the statistics defensible. Handle small numbers (shrinkage, minimum n), multiple comparisons across 47 counties, confidence intervals on differences, case-mix adjustment, and replace county-level Pearson correlation with methods that respect ecological bias.
+Avoids false alarms, false reassurance and unfair county rankings.
+Hotspots, Compare, EWS, AMU, Root Causes
+7
+Govern the model like a clinical product. Report to TRIPOD+AI, validate externally and prospectively, check calibration and subgroups, correct for verification bias, and use pre-agreed promotion criteria.
+Most published AMR prediction models fail on exactly these points.
+Model Card, Lab Queue, Predict
+8
+Turn alerts into outbreak response. Refine ward-cluster rules (hospital-origin, background-aware, rare-phenotype triggers), add an investigation workspace, and measure alert precision and response time.
+A signal that no one acts on saves no lives.
+Alerts, Cases, Actions
+9
+Align One Health with WHO Tricycle and sector-appropriate methods. Use the Tricycle design for the ESBL E. coli indicator; do not compare human clinical breakpoints with animal or environmental data.
+Makes cross-sector comparisons valid and GLASS-compatible.
+One Health, Sampling Sites, Dashboard
+10
+Meet Kenya’s legal and security baseline. Digital Health Act certification and interoperability, Data Protection Act safeguards (keyed pseudonymisation, small-cell suppression, geomasking), multi-factor sign-in, tamper-evident audit and a completed DPIA.
+Without these the system cannot lawfully hold patient-level data at scale.
+Login, Privacy, Admin pages, Predict (GPS), Bulk Import
+1.2 What is already strong
+• Honest uncertainty: Wilson confidence intervals, low-sample (n < 30) cautions, and explicit fallback labelling.
+• A deterministic safety net: rule-based fallback and WHONET-style expert rules that catch impossible phenotypes before they pollute the data.
+• A closed loop: lab confirmation, discrepancy tracking and champion/challenger retraining with human promotion.
+• Operational realism: offline-first capture, a reagent stockout register and “diagnostic blind spot” flags address real Kenyan constraints.
+• Governance foundations: role-based access, immutable audit, data-subject workflows and pseudonymous patient identifiers.
+• Interoperability ambition: WHONET, HL7 FHIR and DHIS2 ingestion, plus a GLASS mapping table.
+1.3 How to read the priorities
+• P1: needed before real patient data are used at scale, or to stop a page from giving misleading output.
+• P2: needed within about six months for scientific credibility and operational value.
+• P3: valuable later; schedule once P1 and P2 are stable.
+2. Scope, method and confidence
+What was reviewed. The page-by-page feature inventory supplied by the AMR Nexus team (about 35 routes across shell, public, surveillance, clinical and laboratory, operations, and governance and administration), together with earlier project documents. What was not reviewed: source code, the live database, model files, real performance data, or the deployed system. Recommendations therefore concern design, scientific validity and governance. They are not a code audit, and any clinical content must be approved by the Ministry’s clinical and microbiology leads before use.
+How the standards were checked. Current guidance was looked up in December 2026 for the items marked Verified. Items marked Established practice are long-standing professional standards cited from expert knowledge and not re-fetched for this report; confirm their latest edition before adopting them in policy.
+2.1 Standards used as the yardstick
+Standard
+Position in December 2026
+Why it matters here
+Status
+WHO GLASS Global antibiotic resistance surveillance report 2025
+Published 13 Oct 2025. 104 countries reported for 2023; more than 23 million infections analysed. One in six laboratory-confirmed infections was resistant globally, one in five in the African Region. About half of countries did not report, and about half of reporters lacked systems for reliable data. WHO cautions about sampling bias.
+The benchmark and the reporting format. Defines comparability.
+Verified
+UN General Assembly political declaration on AMR (Sept 2024)
+Targets for 2030: 10% fewer AMR-associated deaths (baseline 4.95 million associated deaths in 2019); at least 70% of human antibiotic use from the Access group; 80% of countries able to test all GLASS pathogens; 90% of countries meeting WHO minimum IPC requirements; independent panel on evidence; Global Action Plan update due 2026.
+Sets the outcomes the platform should help Kenya measure.
+Verified
+WHO Bacterial Priority Pathogens List 2024
+24 pathogen–resistance combinations in 15 families. Critical: carbapenem-resistant A. baumannii, 3rd-generation-cephalosporin-resistant Enterobacterales, carbapenem-resistant Enterobacterales, rifampicin-resistant TB. High includes carbapenem-resistant P. aeruginosa (moved down from critical), MRSA, VRE, fluoroquinolone-resistant Salmonella and Shigella. Medium includes macrolide-resistant group A streptococci.
+Priority tiers belong to resistance phenotypes, not to organisms alone.
+Verified
+WHO AWaRe classification 2025
+Published 5 Sept 2025; updated every two years. The 2025 Essential Medicines List has 50 antibiotics, 10 of them Reserve.
+Basis for stewardship targets and empiric guidance.
+Verified
+CLSI M100, 36th edition
+Published 26 Jan 2026, replacing the 35th; corrections issued July 2026.
+Current CLSI breakpoints for interpretation.
+Verified
+EUCAST breakpoint tables
+Version 16.1 valid from 24 June 2026 (16.0 from 1 Jan 2026).
+Current EUCAST breakpoints and expert rules.
+Verified
+CLSI M39, 5th edition (2022)
+Cumulative antibiograms: diagnostic isolates only, final verified results, first isolate per patient per analysis period, at least 30 isolates per species, analysed at least annually, no selective reporting of supplemental drugs.
+The inventory cites the older “A4” edition.
+Verified
+GLASS data rules
+One isolate per patient per pathogen per specimen type per surveillance period (with age stratification); report by specimen, sex, age group and infection origin. Community origin = within the first two calendar days of admission; hospital origin = later.
+Defines deduplication and origin in the platform.
+Verified
+WHO Tricycle protocol
+ESBL-producing E. coli as one indicator across human (bloodstream infections; carriage in pregnant women), food chain (chicken caeca) and environment (river and wastewater), in the same time window and area. A GLASS module exists for the data.
+Defines the One Health panel.
+Verified
+TRIPOD+AI (BMJ 2024) and PROBAST+AI
+27-item reporting checklist and a bias-assessment tool for prediction models. A 2026 appraisal of AI in AMR found that validation, calibration and transparency, not accuracy, limit the field.
+Defines how the model should be reported and judged.
+Verified
+Kenya NAP-AMR 2023–2027
+Released Nov 2023. Reported barriers: funding, cross-sector collaboration, weak laboratory–clinical interface, erratic reagent supply, poor connectivity.
+Shapes workflows and requirements.
+Verified
+Kenya Digital Health Act 2023 and 2025 regulations
+In force since 2 Nov 2023. Regulations cover data exchange and health information management, including certification of digital health solutions and interoperability with the national health information system.
+Legal basis for operating and connecting the platform.
+Verified
+Kenya Data Protection Act 2019
+Health data are sensitive personal data; DPIA and ODPC registration are expected.
+Governs patient-level data.
+Established practice
+MDR / XDR / PDR definitions (Magiorakos et al., 2012); EUCAST expected resistant phenotypes; CLSI VET and EUCAST ECOFFs; WOAH ANIMUSE; WHO IPC core components; ATC/DDD
+Long-standing references for resistance definitions, intrinsic resistance, non-human interpretation, animal use reporting, infection control and consumption measurement.
+Fill the gaps the other standards leave.
+Established practice
+3. The problem the platform must solve
+The global picture. WHO’s 2025 GLASS report found that between 2018 and 2023 resistance rose in more than 40% of the pathogen–antibiotic combinations monitored, by 5–15% a year. Resistance is highest where health systems are weakest. Africa has the lowest data coverage, so the real burden is probably under-measured.
+Kenya. Kenya’s NAP-AMR 2023–2027 is a One Health plan led technically by the National Antimicrobial Stewardship Interagency Committee with county committees. Surveillance grew from 2 human-health sites in 2018 to 30 human, animal and environmental sites by 2025. Reported estimates for 2021 are about 6,670 deaths attributable to AMR and 28,500 associated with it. The plan’s reviewers point to weak financing, a weak laboratory–clinical interface, erratic reagent supply and poor connectivity. Donor support through the Fleming Fund has ended, which raises the stakes for a sustainable, nationally owned system.
+What “powerful” means. A platform solves AMR only if it changes decisions. Five decisions matter:
+1.  A clinician choosing empiric treatment before the culture result is back.
+2.  A laboratory confirming results, with quality control, and getting reagents.
+3.  An infection-prevention team responding to a ward cluster within hours.
+4.  A county or national stewardship committee deciding where to act and whether it worked.
+5.  The Ministry reporting to GLASS, the Quadripartite and the public, with numbers that survive scrutiny.
+Every recommendation below is aimed at making one of these five decisions faster, safer or better evidenced.
+4. Cross-cutting findings
+These twelve issues cut across many pages. Fixing them once, in shared services and shared components, is more efficient than fixing each page separately.
+4.1 What counts as resistant
+• Finding: the inventory uses a single “MDR” flag and an “MDR %” on most views, and a “WHO priority tier” on pathogens.
+• Standard: MDR, XDR and PDR are defined from non-susceptibility across antimicrobial categories (Magiorakos et al. 2012). GLASS reports resistance for specific pathogen–antibiotic–specimen combinations. The WHO priority list ranks resistance phenotypes (for example 3rd-generation-cephalosporin-resistant Enterobacterales), and moved carbapenem-resistant P. aeruginosa from critical to high in 2024.
+• Fix (P1): compute MDR/XDR/PDR from the full profile with a documented category list; add priority-phenotype flags (CRAB, 3GC-R Enterobacterales, CRE, MRSA, VRE, fluoroquinolone-resistant Salmonella and Shigella); tier by phenotype, not organism; keep the plain “resistant to drug X” view as the primary GLASS-compatible metric. Show which definition each chart uses.
+4.2 Prediction versus classification
+• Finding: the Predict page scores MDR probability on isolates that may already carry S/I/R results, and the model uses antibiotic_tested, antibiotic_class and test method as features.
+• Why it matters: if resistance results are available, MDR is computed, not predicted. Using the outcome or its near-neighbours as inputs inflates accuracy (information leakage). The clinically valuable question is: before the susceptibility result, how likely is resistance to the drugs I might start?
+• Fix (P1): build two clearly separate paths. (a) Classification: deterministic MDR/XDR/PDR and phenotype flags from entered results. (b) Empiric risk: a model that uses only information known at the time of the prescribing decision (syndrome, patient and exposure factors, setting, local antibiogram) and predicts resistance per drug or drug group, not one generic MDR label. Document each feature’s availability time.
+4.3 Denominators, sampling bias and infection origin
+• Finding: rates are shown with n and intervals, but the inventory does not show testing intensity, blood-culture use, or infection origin.
+• Standard: GLASS asks for stratification by specimen, sex, age group and origin, where origin is community within the first two calendar days of admission and hospital after that. WHO warns that sampling bias, where only sicker patients are cultured, can overstate prevalence. Reports from LMIC hospitals recommend adding blood-culture utilisation and, where possible, incidence per patients tested.
+• Fix (P1): derive origin automatically from admission and specimen dates; show cultures per 1,000 admissions, blood-culture rate, share of positive cultures with complete AST, and “percent tested” for each drug; add a “coverage” badge to every map and trend; never compare counties without showing testing intensity.
+4.4 Deduplication and isolate eligibility
+• Finding: the antibiogram deduplicates by patient_id_hash plus pathogen per 365 days; human, animal and environmental isolates share the same pipeline.
+• Standard: CLSI M39 includes diagnostic, final, verified isolates only, the first per patient per species per analysis period regardless of specimen or phenotype, and species with at least 30 isolates. GLASS adds specimen and age stratification.
+• Fix (P1): restrict human cumulative antibiograms to diagnostic clinical isolates (exclude screening, environmental and veterinary records); document the rule used for each report (M39 vs GLASS); warn when patient_id_hash is missing or unlinkable across facilities; show both raw and deduplicated counts (already planned).
+4.5 Standards versions, interpretation and non-human samples
+• Finding: the breakpoint engine applies “CLSI M100 / EUCAST” with live interpretation, but no edition is named; the inventory cites M39-A4.
+• Fix (P1): let each laboratory choose CLSI or EUCAST; apply the current edition (CLSI M100 36th, EUCAST v16.1); store raw MIC or zone, interpretation, standard, version and date; re-interpret historical values when editions change; handle CLSI “SDD” and EUCAST “I” correctly. For animal and environmental isolates use veterinary breakpoints (CLSI VET) or epidemiological cut-off values (EUCAST ECOFFs), and label them as such. Never mix them with human clinical breakpoints in one MDR percentage.
+4.6 Statistical methods
+• Finding: Wilson intervals are used well. Thresholds (for example 44% MDR for early warning), Pearson correlation on 47 counties, raw county rankings and unadjusted comparisons are weaker.
+• Fix (P1/P2):
+    ◦ Small areas: use empirical-Bayes or hierarchical (Bayesian) shrinkage or funnel plots so small counties are not over-ranked; suppress or hatch estimates below a minimum n.
+    ◦ Many comparisons: control the false discovery rate when flagging counties.
+    ◦ Differences: give confidence intervals for percentage-point differences, not only for each rate.
+    ◦ Case mix: standardise by age, sex, specimen type and origin before comparing places or periods.
+    ◦ Ecological analyses: replace Pearson r with rank correlation or mixed models, add lags, report intervals, and say clearly that associations are not causes.
+    ◦ Surveillance signals: prefer control-chart or scan-statistic methods (for example CUSUM, space-time scan) with baselines adjusted for testing volume.
+4.7 Model governance and validation
+• Finding: model health, calibration, drift and champion/challenger retraining exist; promotion is human. The inventory also shows a retraining weight of three times on verified Kenyan outcomes.
+• Standard: TRIPOD+AI (27 items) for reporting and PROBAST+AI for bias. A 2026 appraisal of AI in AMR found validation, calibration and transparency are the main weaknesses; an earlier review of ICU MDR models rated 87% at high risk of bias and few externally validated.
+• Fix (P1):
+    ◦ Write the model card to TRIPOD+AI: intended use, intended users, data sources and dates, handling of missing data, performance with intervals, and limitations.
+    ◦ Report discrimination and calibration (slope, intercept, Brier), decision-curve net benefit at the clinically chosen threshold, and subgroup results (age under 5, sex, county, sector, pathogen).
+    ◦ Verification bias: only isolates that reach lab confirmation have outcomes, and they are not a random sample. Estimate performance with inverse-probability weighting or a random verification sample, and do not up-weight confirmed cases without checking the bias this adds.
+    ◦ Run temporal, external and prospective silent-mode evaluation before clinical display; define promotion criteria in advance (for example calibration slope within 0.9–1.1 and no subgroup degradation) and require sign-off by a clinical safety lead; keep rollback.
+    ◦ Treat SHAP as a description of model behaviour, not of biological cause.
+4.8 From signal to action
+• Finding: alerts, cases, actions and lab queue exist as separate modules.
+• Fix (P1/P2): make a single chain visible and measured: signal → owner → acknowledgement → investigation → action → outcome. Record reason codes at closure; compute alert precision (how many alerts were true problems), time to acknowledgement and time to action; reduce alert fatigue by grouping duplicates and tuning thresholds from this feedback. Link actions to WHO IPC core components and stewardship interventions, then re-measure the ward or county at 30, 60 and 90 days.
+4.9 Data standards and interoperability
+• Finding: WHONET, HL7 FHIR R4 and DHIS2 are ingested; a GLASS mapping table exists.
+• Fix (P1/P2): version every mapping with an effective date and an approval step; use standard terminologies (SNOMED CT for organisms and specimens, LOINC for susceptibility tests, ATC for drugs); keep raw and mapped values; align with the Digital Health Agency’s interoperability layer and client registry; plan for certification of the platform as a digital health solution; push only aggregate data to KHIS/DHIS2 and only after human review.
+4.10 Privacy and security
+• Finding: names and IDs are excluded and records use a hashed patient key; GPS capture is available; clinical notes and free text exist on cases.
+• Fix (P1):
+    ◦ Generate patient_id_hash with a keyed hash (HMAC) whose secret is held by the data controller; unkeyed hashes of guessable identifiers can be reversed. Treat the result as personal data.
+    ◦ Suppress small cells (for example fewer than five) in dashboards and exports for non-clinical roles.
+    ◦ Geomask patient locations to sub-county or a coarse grid; collect exact GPS only for non-patient sites.
+    ◦ Scan free-text notes for identifiers and warn the author.
+    ◦ Add multi-factor authentication for all privileged roles; require re-authentication for sensitive actions; log every patient-record read; use tamper-evident audit storage.
+    ◦ Complete a DPIA and ODPC registration, and meet Digital Health Act certification requirements.
+4.11 Offline-first and low-connectivity safety
+• Finding: field capture queues records in the browser when offline and syncs later.
+• Fix (P1): bundle the exact breakpoint and rule tables (with version) so offline interpretation matches the server; use idempotency keys so retries never create duplicates; resolve edit conflicts explicitly; show per-record sync status; encrypt queued data at rest where the platform allows, and clear it on sign-out and after a timeout on shared devices; limit what can be done offline to low-risk capture.
+4.12 Evaluating the platform itself
+• Finding: no evaluation plan is described.
+• Fix (P2): define success measures before the pilot (see Section 8): data completeness, time to confirmation, alert response, model calibration, usability and, over time, outcomes such as appropriate empiric therapy. Use a pre-post or stepped rollout across counties, run usability testing with clinicians, laboratory staff and county officers, and publish methods using the relevant reporting guidelines.
+Continued in Section 5: page-by-page recommendations.
+5. Page-by-page review
+Each page lists what to change, tagged P1, P2 or P3, and the standard or reason behind it. Recommendations apply the cross-cutting findings in Section 4 to the specific page.
+5.1 Application shell and PWA
+Role-based navigation, search and shortcuts
+• P2 — Task-based home. Add a “Needs my attention” view by role: clinicians see unconfirmed results and borderline predictions; laboratory staff see queue items near breach; infection-prevention staff see open clusters; county officers see new signals and overdue actions. Navigation by topic alone makes people hunt for work.
+• P1 — Show the standards in force. Put an “About this data” panel in the footer: platform and model version, CLSI M100 edition, EUCAST version, AWaRe year, WHO priority list year, and the date of the last data sync.
+• P1 — Data freshness and coverage on every analytic page. Show “data as of” and the number of facilities that reported in the period, so a quiet map is not mistaken for a safe one.
+• P2 — Alert badge design. Separate critical from routine, show ownership (mine / my county), and offer a daily digest for low-severity items to limit alert fatigue.
+• P2 — Language and bandwidth. Offer Kiswahili for laboratory and field screens and a low-data mode; NAP-AMR reviews cite poor connectivity as a barrier.
+Offline-first PWA and installability
+• P1 — Define what works offline. Offline: draft capture and local validation. Online only: scoring that depends on server rules, lab confirmation, exports, and anything that changes shared records.
+• P1 — Queue integrity. Idempotency keys so a retry never duplicates an isolate; explicit conflict handling; per-record sync status; a visible “n records waiting” count (already planned).
+• P1 — Protect data on shared devices. Clear the queue on sign-out and after a timeout; encrypt at rest where the platform allows; never queue patient-identifying free text.
+• P1 — Offline rules parity. Bundle the exact breakpoint tables and expert rules, with version, so offline interpretation matches the server.
+Security and session controls
+• P1 — Multi-factor authentication for admin, analyst and clinician roles; step-up re-authentication for sensitive actions (export, role change, model promotion).
+• P2 — Session policy. Idle timeout appropriate to clinical use, device list with remote revoke, and a notice when a new device signs in.
+5.2 Public, onboarding and compliance pages
+/welcome — Landing page
+• P2 — Say what the platform is and is not. State that it supports decisions and does not replace laboratory confirmation or clinical judgement; link to the model card and the privacy notice.
+• P2 — Honest status. Show pilot status and the standards it follows (GLASS-aligned reporting, current CLSI and EUCAST editions) rather than broad compliance claims.
+• P3 — Access route. Explain how a county or laboratory requests an account and who approves it.
+/login — Sign-in and first-administrator bootstrap
+• P1 — Lock down bootstrap. The first-admin flow should work only when no user exists, require a one-time setup token or environment-level secret, and disable itself permanently afterwards. A public bootstrap page is a takeover risk on a fresh deployment.
+• P1 — Credential hygiene. Follow modern password guidance: long passphrases, breached-password checks, rate limiting and lockout with admin notification, and MFA enrolment at first login.
+• P2 — Role matrix clarity. Keep the role-permission overview, and add what each role can see at patient level versus aggregate level.
+/force-change-password
+• P2 — Invalidate all other sessions on change and record the event in the audit log.
+• P2 — Block weak and reused passwords and explain why in plain language.
+/privacy — Data protection notice
+• P1 — Make the notice specific. State the lawful basis, categories of data (health data are sensitive personal data), retention periods, who receives data (counties, Ministry, WHO in aggregate form only), and how patient_id_hash is produced and protected.
+• P1 — Name the legal framework fully. Cover the Data Protection Act 2019 and the Digital Health Act 2023 with its 2025 regulations; give the Data Protection Officer and ODPC contacts.
+• P2 — Version and date the notice, and keep a change log.
+5.3 Surveillance pages
+/dashboard — National view
+• P1 — Replace generic “MDR %” with pathogen–antibiotic indicators. In the GLASS priority strip show resistance for named combinations (for example 3rd-generation-cephalosporin-resistant E. coli, carbapenem-resistant K. pneumoniae, MRSA, carbapenem-resistant Acinetobacter) with n tested, percent tested and a 95% interval. Stratify by specimen, age group, sex and infection origin as GLASS does.
+• P1 — Fix “AWaRe isolate mix”. AWaRe classifies antibiotics for use monitoring. Show the Access / Watch / Reserve share of consumption (DDD or days of therapy) against the 70% Access target for 2030. If only isolates are available, rename the panel so it is not mistaken for use.
+• P1 — Testing intensity and coverage. Add cultures per 1,000 admissions, blood-culture rate and the share of facilities reporting. Hatch counties with too few isolates.
+• P1 — Choropleth honesty. Use shrinkage estimates or a funnel view so tiny denominators do not dominate the colour scale; avoid red-for-bad without a minimum n.
+• P2 — Temporal evolution. Use rolling windows with confidence bands and seasonal adjustment; flag only statistically credible changes.
+• P1 — One Health chart. Do not plot human, animal and environmental MDR on one axis unless definitions and breakpoints are harmonised; use the Tricycle ESBL E. coli indicator for cross-sector comparison.
+• P2 — Progress against targets. Add a small panel for NAP-AMR indicators and the UN 2030 targets (Access share, testing capacity, IPC minimum requirements).
+/dashboard — County-scoped view
+• P1 — Define “priority isolates”. Base it on explicit rules: priority phenotypes (carbapenemase producers, carbapenem-resistant Acinetobacter, pan-resistant isolates), unconfirmed critical results, and isolates in active clusters. Link each to the lab queue or infection-prevention action.
+• P1 — Reporting completeness by GLASS variable: age, sex, pathogen, origin, specimen, AST result and date, plus timeliness.
+• P2 — County vs national trend. Standardise by age, sex, specimen and origin before comparing, and show a confidence band for the difference.
+• P2 — Intervention tracker. Add a baseline, a target and an outcome measure for each intervention, and a before-and-after view.
+/analytics — Surveillance analytics
+• P1 — Move from class to drug. Resistance by antibiotic class hides clinically important differences. Provide pathogen × antibiotic × specimen views with n tested, percent tested and unknown-AST share.
+• P1 — Origin and demographics. Add community vs hospital origin and age-group strata as defaults, not options.
+• P2 — Adjusted analysis. Offer logistic or mixed models by facility for comparisons, with plain-language output.
+• P2 — Data-quality grade. Show a badge (for example A to D) from completeness, testing volume and consistency on every chart.
+• P2 — Export presets. GLASS-format CSV and a methods block that states deduplication rule, standard versions and filters used.
+/compare — Compare scopes and periods
+• P1 — Test the difference, not just the numbers. Show the interval for the percentage-point difference and a clear “difference not distinguishable from chance” label.
+• P1 — Minimum n and equal definitions. Block or warn when either side has few isolates, or when the groups use different deduplication or breakpoint rules.
+• P2 — Case-mix adjustment toggle, and a caution when testing intensity differs sharply between the two sides.
+/pathogen-explorer — Pathogen Explorer
+• P1 — Tier by phenotype. WHO’s Critical / High / Medium tiers apply to resistant phenotypes (for example carbapenem-resistant A. baumannii), not to the organism name. Show the phenotype and its tier, and cite the 2024 list.
+• P1 — Add mechanisms. ESBL, AmpC and carbapenemase types (for example NDM, OXA-48, KPC, VIM) from phenotypic or molecular tests, because they drive therapy and infection control.
+• P2 — Treatment options remaining. Show whether Access and Watch options remain, and how many Reserve agents are active.
+• P2 — Antibiogram heatmap rules. Apply CLSI M39 rules (see /antibiogram) and show n for each cell.
+• P3 — Notifiable and cross-programme links. Flag organisms that need immediate notification, and link to the national TB programme for rifampicin-resistant TB, which is a critical-priority phenotype on the WHO list.
+/antibiogram — CLSI cumulative antibiograms
+• P1 — Cite the current edition. CLSI M39 is in its 5th edition (2022); the inventory cites the 4th (A4).
+• P1 — Eligible isolates only. Include diagnostic, final, verified results; exclude screening, surveillance, environmental and veterinary isolates from human antibiograms.
+• P1 — Deduplication. First isolate per patient per species per analysis period regardless of specimen or phenotype; warn when patient_id_hash is absent or cannot link across facilities; show raw and deduplicated counts.
+• P1 — Show certainty. For every cell show % susceptible, n tested and a 95% interval; keep the < 30 caution, and allow multi-year pooling for low-volume organisms as M39 permits.
+• P1 — Interpret with the current standard. Re-interpret raw MIC or zone with the selected CLSI or EUCAST edition and show which was used.
+• P1 — No selective reporting. Do not include supplemental drugs tested only on resistant isolates.
+• P2 — Stratification and syndromic views. Urine, blood and ICU vs non-ICU, plus combination and syndromic antibiograms that feed the guidance page.
+• P2 — Move the AWaRe scorecard to the AMU page; it depends on consumption data, not isolates.
+/hotspots — Surveillance hotspots
+• P1 — Publish the classification rules. Persistent, Emerging, Episodic and Baseline need written definitions (window length, minimum n, change test), shown in a tooltip and the methods page.
+• P1 — Better methods. Use space-time scan statistics or hierarchical (Bayesian) small-area models, report the probability a county exceeds the national value, and control false discoveries across 47 counties.
+• P1 — Testing coverage index. The Diagnostic Blind Spot flag is valuable; make it quantitative (isolates tested per 1,000 admissions or per population) so low resistance in an under-tested county is never read as safe.
+• P2 — Drawer content. Add facilities driving the signal, recent cases, and one-click creation of an action or alert.
+/one-health — One Health surveillance
+• P1 — Follow the Tricycle design. WHO’s protocol uses ESBL-producing E. coli in human bloodstream infections, carriage in pregnant women, chicken caeca and river or wastewater, sampled in the same time window and area. Show sample sizes, collection dates and protocol compliance, and support upload to the GLASS One Health module.
+• P1 — Do not imply transmission from co-occurrence. Present cross-pillar signals as “shared phenotype in the same area and period”. Claims about transmission need genomic linkage (for example sequence type or plasmid evidence).
+• P1 — Sector-appropriate methods. Label human results (clinical breakpoints), animal results (veterinary breakpoints or ECOFFs) and environmental results (ECOFF or presence/absence) separately.
+• P2 — Add animal antimicrobial use (aligned with WOAH reporting) beside resistance.
+/ews-forecast — 90-day forecast
+• P1 — Justify the 44% threshold. Derive it from a documented rule (policy target or percentile of baseline), or replace it with a signal based on probability of exceeding a county baseline.
+• P1 — Prove it works. Back-test with rolling-origin evaluation against a simple baseline, and publish lead time, false-alert rate and error. Show prediction intervals and label the forecast as “reported MDR”, which changes with testing volume.
+• P2 — Adjust for testing volume and suppress forecasts for counties with too little data.
+• P2 — Pair every flag with a recommended next step and an owner.
+/root-causes — Contributing factors
+• P1 — Adjust for confounding. With-versus-without comparisons are confounded (for example ICU stay and prior antibiotics travel together). Report adjusted odds ratios or standardised differences with intervals, and state that results are associations.
+• P1 — Treat missing as unknown. Never count “not recorded” as “not exposed”; show missingness beside each factor and use multiple imputation or sensitivity analysis.
+• P2 — Define exposures (for example antibiotic in the last 90 days, hospital stay in the last 12 months, invasive device) and the comparison group, noting the limits of comparing resistant with susceptible cases of the same organism.
+• P3 — Structured annotations. Hypothesis, evidence level, action and review date, with version history.
+/amu-resistance — AMU and resistance
+• P1 — Use standard consumption measures. WHO ATC/DDD: DDD per 1,000 inhabitant-days for community and national data; DDD per 100 bed-days or per 100 admissions in hospitals. Document data sources and completeness.
+• P1 — Fix the target. At least 70% Access use by 2030; show the Reserve share and the AWaRe edition (2025).
+• P1 — Replace Pearson r on county data. Use rank correlation or mixed models, add time lags (use precedes resistance), show intervals, and caution that area-level associations do not prove individual-level cause.
+• P2 — Facility scorecard. Drive it from facility-level consumption, with a clear data-quality note and no ranking of facilities with very low volumes.
+• P3 — Animal-sector use.
+/sampling-sites — Sampling sites
+• P2 — Protocol adherence. Add the sampling frame, target sample size and period, and progress against them for Tricycle and other designs.
+• P2 — Site quality. Show laboratory EQA status, last QC date and coordinate quality.
+• P1 — Protect farm privacy. Mask exact coordinates of private farms in views shown to wide audiences.

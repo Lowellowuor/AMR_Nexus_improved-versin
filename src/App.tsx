@@ -23,6 +23,7 @@ const LabQueuePage = lazy(() => import('@/src/pages/LabQueuePage').then((m) => (
 const AnalyticsPage = lazy(() => import('@/src/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const ComparePage = lazy(() => import('@/src/pages/ComparePage').then((m) => ({ default: m.ComparePage })));
 const PathogenExplorerPage = lazy(() => import('@/src/pages/PathogenExplorerPage').then((m) => ({ default: m.PathogenExplorerPage })));
+const AntibiogramPage = lazy(() => import('@/src/pages/AntibiogramPage').then((m) => ({ default: m.AntibiogramPage })));
 const HotspotsPage = lazy(() => import('@/src/pages/HotspotsPage').then((m) => ({ default: m.HotspotsPage })));
 const EwsForecastPage = lazy(() => import('@/src/pages/EwsForecastPage').then((m) => ({ default: m.EwsForecastPage })));
 const AmuResistancePage = lazy(() => import('@/src/pages/AmuResistancePage').then((m) => ({ default: m.AmuResistancePage })));
@@ -128,6 +129,7 @@ export default function App() {
                     <Route path="/compare" element={<ComparePage />} />
                     <Route path="/compare-analytics" element={<ComparePage />} />
                     <Route path="/pathogen-explorer" element={<PathogenExplorerPage />} />
+                    <Route path="/antibiogram" element={<AntibiogramPage />} />
                     <Route path="/hotspots" element={<HotspotsPage />} />
                     <Route path="/ews-forecast" element={<EwsForecastPage />} />
                     <Route path="/amu-resistance" element={<AmuResistancePage />} />

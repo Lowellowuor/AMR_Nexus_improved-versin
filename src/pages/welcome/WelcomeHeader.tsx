@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
-import { useTheme } from '@/src/design-system/ThemeProvider';
-import { Button, IconButton } from '@/src/design-system/primitives';
+import { ArrowRight, Menu, X } from 'lucide-react';
+import { Button } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
@@ -35,7 +34,6 @@ export function WelcomeBrandMark() {
 }
 
 export function WelcomeHeader() {
-  const { theme, toggleTheme } = useTheme();
   const { isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -70,7 +68,8 @@ export function WelcomeHeader() {
       </a>
 
       <header className="sticky top-0 z-40 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 md:gap-8">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand wordmark */}
           <Link
             to="/welcome"
             className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0"
@@ -79,6 +78,7 @@ export function WelcomeHeader() {
             <span>{WELCOME_CONTENT.brand.name}</span>
           </Link>
 
+          {/* Zone 2: Primary navigation links */}
           <nav
             aria-label="Primary sections"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--text-secondary)]"
@@ -87,29 +87,20 @@ export function WelcomeHeader() {
               <a
                 key={item.href}
                 href={item.href}
-                className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0"
+                className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 transition-colors"
               >
                 {item.label}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <IconButton
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={toggleTheme}
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </IconButton>
-
-            <Link to={authHref} className="hidden sm:inline-flex">
+          {/* Zone 3: Single primary CTA on desktop + mobile toggle */}
+          <div className="flex items-center gap-3 shrink-0">
+            <Link to={authHref} className="hidden md:inline-flex shrink-0">
               <Button
                 variant="primary"
                 size="md"
+                className="whitespace-nowrap shrink-0"
                 rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
               >
                 {authLabel}
@@ -123,7 +114,7 @@ export function WelcomeHeader() {
               aria-expanded={mobileMenuOpen}
               aria-controls="welcome-mobile-nav"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[var(--radius-btn)] border border-[var(--border-secondary)] bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] cursor-pointer"
+              className="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-btn)] border border-[var(--border-secondary)] bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -146,7 +137,7 @@ export function WelcomeHeader() {
                 ref={idx === 0 ? firstMobileLinkRef : undefined}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 px-3 rounded-[var(--radius-btn)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
+                className="block py-2.5 px-3 rounded-[var(--radius-btn)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
               >
                 {item.label}
               </a>
@@ -155,7 +146,7 @@ export function WelcomeHeader() {
               <Link
                 to={authHref}
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full min-h-[44px] px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--accent-teal-btn)] text-white text-sm font-medium inline-flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--accent-teal-btn)] text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <span>{authLabel}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

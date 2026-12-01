@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import { Microscope } from 'lucide-react';
 import type { WelcomeImageSpec } from '@/src/pages/welcome/content';
 
 export interface WelcomePictureProps {
@@ -22,10 +22,10 @@ export function WelcomePicture({
       <div
         role="img"
         aria-label={image.alt}
-        className={`flex flex-col items-center justify-center gap-2 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0d1626] via-[#111d31] to-[#0b3b3c] text-[#e2e8f0] p-6 text-center ${className}`}
       >
-        <ImageOff className="h-6 w-6 text-[var(--text-muted)]" aria-hidden="true" />
-        <p className="text-xs max-w-xs">{image.alt}</p>
+        <Microscope className="h-7 w-7 text-[#5eead4]" aria-hidden="true" />
+        <p className="text-xs max-w-xs leading-relaxed">{image.alt}</p>
       </div>
     );
   }
@@ -38,8 +38,9 @@ export function WelcomePicture({
         alt={image.alt}
         width={image.width}
         height={image.height}
+        referrerPolicy="no-referrer"
         fetchPriority={priority ? 'high' : undefined}
-        loading={priority ? 'eager' : 'lazy'}
+        loading="eager"
         decoding={priority ? 'sync' : 'async'}
         onError={() => setFailed(true)}
         className={`block w-full h-full object-cover ${imgClassName}`}

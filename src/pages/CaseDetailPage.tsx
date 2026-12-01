@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, FileDown, GitMerge, Lock, Printer, Split } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, FileDown, GitMerge, Lock, Printer, Split } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/src/design-system/primitives';
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
+import { detectPotentialPii } from '@/src/lib/standards';
 import type { CaseRecord } from '@/src/types/amr';
 
 export function CaseDetailPage() {
@@ -28,6 +29,7 @@ export function CaseDetailPage() {
   const [mergeOpen, setMergeOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [mergeTargetId, setMergeTargetId] = useState('');
+  const notePiiWarnings = useMemo(() => detectPotentialPii(noteInput), [noteInput]);
 
   const caseQuery = useQuery({
     queryKey: queryKeys.cases.byId(id || ''),
@@ -317,9 +319,20 @@ export function CaseDetailPage() {
                 aria-label="Add append-only clinical note"
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
-                placeholder="Add immutable note..."
+                placeholder="Add immutable note (no names, phone numbers, or national IDs)..."
                 className="w-full p-2 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
               />
+              {notePiiWarnings.length > 0 && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-2 rounded bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] text-[11px]"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Potential PII ({notePiiWarnings.join(', ')}). Remove identifiers before appending under Kenya DPA 2019.
+                  </span>
+                </div>
+              )}
               <Button
                 variant="primary"
                 size="sm"

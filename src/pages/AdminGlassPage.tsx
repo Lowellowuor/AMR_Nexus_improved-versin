@@ -25,6 +25,8 @@ export function AdminGlassPage() {
   const [localValue, setLocalValue] = useState('');
   const [glassCode, setGlassCode] = useState('');
   const [glassLabel, setGlassLabel] = useState('');
+  const [terminologySystem, setTerminologySystem] = useState('SNOMED CT');
+  const [termVersion, setTermVersion] = useState('2026-09');
 
   const mappingsQuery = useQuery({
     queryKey: ['admin', 'glass-mappings'] as const,
@@ -38,6 +40,8 @@ export function AdminGlassPage() {
       local_value: string;
       glass_code: string | null;
       glass_label: string | null;
+      terminology_system: string;
+      version: string;
     }) => apiClient.post<GlassMapping>(API_ENDPOINTS.admin.glassMappings, payload),
     onSuccess: () => {
       setLocalValue('');
@@ -97,15 +101,26 @@ export function AdminGlassPage() {
       local_value: localValue.trim(),
       glass_code: glassCode.trim() || null,
       glass_label: glassLabel.trim() || null,
+      terminology_system: terminologySystem,
+      version: termVersion.trim() || '2026-09',
     });
   };
 
   const handleDownloadCsv = () => {
     const lines = [
       `# GLASS_COVERAGE_PCT=${coveragePct.toFixed(1)},MAPPED=${mappedCount},TOTAL=${mappings.length}`,
-      'source_field,local_value,glass_code,glass_label,mapped',
+      'source_field,local_value,glass_code,glass_label,terminology_system,version,approved_at,mapped',
       ...mappings.map((m) =>
-        [m.source_field, m.local_value, m.glass_code || '', m.glass_label || '', m.mapped].join(',')
+        [
+          m.source_field,
+          m.local_value,
+          m.glass_code || '',
+          m.glass_label || '',
+          m.terminology_system || 'WHO GLASS',
+          m.version || '',
+          m.approved_at || '',
+          m.mapped,
+        ].join(',')
       ),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -131,12 +146,18 @@ export function AdminGlassPage() {
     },
     {
       key: 'glass_code',
-      header: 'WHO GLASS Code & Label',
+      header: 'Code, Terminology & Approval',
       render: (m) =>
         m.mapped ? (
-          <span className="text-xs">
-            <code className="font-mono font-semibold">{m.glass_code}</code> · {m.glass_label}
-          </span>
+          <div className="text-xs space-y-0.5">
+            <div>
+              <code className="font-mono font-semibold">{m.glass_code}</code> · {m.glass_label}
+            </div>
+            <div className="text-[11px] font-mono text-[var(--text-muted)]">
+              {m.terminology_system || 'WHO GLASS'} {m.version ? `v${m.version}` : ''}
+              {m.approved_at ? ` · Approved ${m.approved_at.slice(0, 10)}` : ''}
+            </div>
+          </div>
         ) : (
           <Badge tone="warning" label="Unmapped" />
         ),
@@ -236,6 +257,21 @@ export function AdminGlassPage() {
           <div>
             <label htmlFor="gm-label" className="block font-medium">WHO GLASS label</label>
             <input id="gm-label" type="text" value={glassLabel} onChange={(e) => setGlassLabel(e.target.value)} className="mt-1 w-full min-h-[36px] px-2.5 bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="gm-system" className="block font-medium">Terminology System</label>
+              <select id="gm-system" value={terminologySystem} onChange={(e) => setTerminologySystem(e.target.value)} className="mt-1 w-full min-h-[36px] px-2.5 bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]">
+                <option value="SNOMED CT">SNOMED CT</option>
+                <option value="LOINC">LOINC</option>
+                <option value="WHO ATC">WHO ATC</option>
+                <option value="WHO GLASS">WHO GLASS</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="gm-version" className="block font-medium">Version</label>
+              <input id="gm-version" type="text" value={termVersion} onChange={(e) => setTermVersion(e.target.value)} className="mt-1 w-full min-h-[36px] px-2.5 font-mono bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]" />
+            </div>
           </div>
         </div>
       </Modal>

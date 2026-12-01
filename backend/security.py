@@ -214,3 +214,20 @@ class LoginRateLimiter:
     def clear(self, key: str) -> None:
         with self._lock:
             self._buckets.pop(key, None)
+
+
+def pseudonymize_patient_id(raw_identifier: str) -> str:
+    """
+    Keyed HMAC-SHA256 pseudonymisation using server secret so unkeyed hashes of
+    guessable national/hospital identifiers cannot be reversed by rainbow tables.
+    """
+    cleaned = raw_identifier.strip()
+    if cleaned.startswith("pt_hmac_"):
+        return cleaned
+    digest = hmac.new(
+        SETTINGS.jwt_secret.encode("utf-8"),
+        cleaned.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:12]
+    return f"pt_hmac_{digest}"
+

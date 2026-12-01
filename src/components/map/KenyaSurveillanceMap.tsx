@@ -74,9 +74,9 @@ export function KenyaSurveillanceMap({
   }, []);
 
   const displayCounties = useMemo(() => {
-    return counties.map((c) => {
-      const monthPoint = c.monthly_rates.find((m) => m.month === activeMonth);
-      const rate = showTimeSlider && monthPoint ? monthPoint.county_rate : c.mdr_rate;
+    return (counties ?? []).map((c) => {
+      const monthPoint = (c.monthly_rates ?? []).find((m) => m.month === activeMonth);
+      const rate = showTimeSlider && monthPoint ? (monthPoint.county_rate ?? 0) : (c.mdr_rate ?? 0);
       return { countyMetric: c, rate };
     });
   }, [counties, activeMonth, showTimeSlider]);
@@ -88,7 +88,7 @@ export function KenyaSurveillanceMap({
 
     for (const { countyMetric, rate } of displayCounties) {
       const isSelected = selectedCounty === countyMetric.county;
-      const radius = Math.max(9, Math.min(24, Math.sqrt(countyMetric.isolates_n) * 1.1));
+      const radius = Math.max(9, Math.min(24, Math.sqrt(countyMetric.isolates_n ?? 0) * 1.1));
       const color = colorForRate(rate);
 
       const marker = L.circleMarker([countyMetric.latitude, countyMetric.longitude], {
@@ -102,8 +102,8 @@ export function KenyaSurveillanceMap({
       marker.bindTooltip(
         `<div style="font-family: sans-serif; font-size: 12px;">
           <strong>${countyMetric.county}</strong><br/>
-          MDR: <strong>${rate.toFixed(1)}%</strong> (n=${countyMetric.isolates_n})<br/>
-          Hotspot: ${countyMetric.hotspot_class}
+          MDR: <strong>${rate.toFixed(1)}%</strong> (n=${countyMetric.isolates_n ?? 0})<br/>
+          Hotspot: ${countyMetric.hotspot_class ?? 'Baseline'}
         </div>`,
         { direction: 'top' }
       );

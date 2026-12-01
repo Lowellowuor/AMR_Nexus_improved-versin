@@ -1,42 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
+import { useTheme } from '@/src/design-system/ThemeProvider';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 import { WelcomeBrandMark } from '@/src/pages/welcome/WelcomeHeader';
 
 export function WelcomeFooter() {
-  const [operational, setOperational] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 2500);
-
-    // ASSUMED CONTRACT: optional unauthenticated GET /health returning 2xx JSON
-    fetch('/health', {
-      method: 'GET',
-      credentials: 'omit',
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    })
-      .then((res) => {
-        const contentType = res.headers.get('content-type') || '';
-        if (!cancelled && res.ok && contentType.includes('application/json')) {
-          setOperational(true);
-        }
-      })
-      .catch(() => {
-        // Hide status indicator silently when /health is absent or unreachable
-      })
-      .finally(() => {
-        window.clearTimeout(timer);
-      });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, []);
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <footer className="border-t border-[var(--border-primary)] bg-[var(--bg-secondary)]">
@@ -50,29 +20,47 @@ export function WelcomeFooter() {
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-sm">
               {WELCOME_CONTENT.brand.shortDescription}
             </p>
-            {operational && (
-              <p className="text-xs font-medium text-[var(--status-success-text)]">
-                System status: operational
-              </p>
-            )}
+            <p className="text-xs text-[var(--text-muted)]">
+              Decision support only · Confirm with CLSI/EUCAST culture and AST.
+            </p>
           </div>
 
           <div className="md:col-span-3 space-y-2.5 text-xs sm:text-sm">
             <h2 className="font-display text-xs font-semibold text-[var(--text-muted)]">
-              Navigation
+              Governance links
             </h2>
             <ul className="space-y-2">
               {WELCOME_CONTENT.footer.links.map((link) => (
                 <li key={link.to}>
                   <Link
                     to={link.to}
-                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline whitespace-nowrap"
                   >
                     {link.label}
                   </Link>
                 </li>
               ))}
             </ul>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                className="min-h-[40px] px-3 py-1.5 inline-flex items-center gap-2 rounded-[var(--radius-btn)] border border-[var(--border-secondary)] bg-[var(--bg-primary)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Light theme</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Dark theme</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="md:col-span-4 space-y-2.5 text-xs sm:text-sm">
@@ -97,7 +85,7 @@ export function WelcomeFooter() {
 
         <div className="mt-8 pt-6 border-t border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
           <p>{WELCOME_CONTENT.brand.copyrightLine}</p>
-          <p>Self-hosted public-health deployment · No third-party trackers</p>
+          <p>Kenya Digital Health Act 2023 · DPA 2019 · No third-party trackers</p>
         </div>
       </div>
     </footer>

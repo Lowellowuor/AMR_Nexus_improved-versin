@@ -20,7 +20,7 @@ import {
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
-import type { AlertItem } from '@/src/types/amr';
+import type { AlertItem, WardClusterItem } from '@/src/types/amr';
 
 export function AlertsPage() {
   const { user } = useAuth();
@@ -35,11 +35,46 @@ export function AlertsPage() {
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [activeAlertId, setActiveAlertId] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
+  const [closureReason, setClosureReason] = useState<
+    'confirmed_action' | 'false_positive' | 'duplicate' | 'resolved_other'
+  >('confirmed_action');
 
   const alertsQuery = useQuery({
     queryKey: queryKeys.alerts.list(),
     queryFn: () => apiClient.get<{ items: AlertItem[] }>(API_ENDPOINTS.alerts.list),
     staleTime: STALE_TIMES.alerts,
+  });
+
+  const alertStatsQuery = useQuery({
+    queryKey: ['alerts', 'stats'] as const,
+    queryFn: () =>
+      apiClient.get<{
+        precision_pct?: number | null;
+        median_ack_hours?: number | null;
+        median_resolve_hours?: number | null;
+      }>(API_ENDPOINTS.alerts.stats),
+    staleTime: STALE_TIMES.alerts,
+  });
+
+  const clustersQuery = useQuery({
+    queryKey: ['analytics', 'clusters'],
+    queryFn: () => apiClient.get<{ items: WardClusterItem[]; window_days: number }>(API_ENDPOINTS.analytics.clusters),
+    staleTime: STALE_TIMES.alerts,
+  });
+
+  const scanClustersMutation = useMutation({
+    mutationFn: () => apiClient.post<{ items: WardClusterItem[]; clusters_processed: number }>(API_ENDPOINTS.analytics.clustersScan),
+    onSuccess: (res) => {
+      invalidateAlerts();
+      void rqClient.invalidateQueries({ queryKey: ['cases'] });
+      pushToast({
+        title: `IPC cluster scan complete (${res.items.length} cluster(s) detected)`,
+        tone: res.items.length > 0 ? 'warning' : 'success',
+      });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Cluster scan failed.', tone: 'error' });
+    },
   });
 
   const allAlerts = useMemo(
@@ -138,11 +173,15 @@ export function AlertsPage() {
     alertActionMutation.mutate(
       {
         url: API_ENDPOINTS.alerts.resolve(alert.id),
-        body: { resolution_notes: resolutionNote.trim() || 'Resolved by surveillance team.' },
+        body: {
+          resolution_notes: resolutionNote.trim() || 'Resolved by surveillance team.',
+          closure_reason: closureReason,
+        },
       },
       {
         onSuccess: () => {
           setResolutionNote('');
+          setClosureReason('confirmed_action');
           setActiveAlertId(null);
           pushToast({ title: `Alert ${alert.id} marked resolved`, tone: 'success' });
         },
@@ -179,18 +218,75 @@ export function AlertsPage() {
             <span>Surveillance feed connected</span>
           </span>
           {!isReadOnly && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={simulateMutation.isPending}
-              onClick={() => simulateMutation.mutate()}
-              leftIcon={<Radio className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              Simulate live critical alert
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={scanClustersMutation.isPending}
+                onClick={() => scanClustersMutation.mutate()}
+              >
+                Scan IPC Ward Clusters
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={simulateMutation.isPending}
+                onClick={() => simulateMutation.mutate()}
+                leftIcon={<Radio className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Simulate live critical alert
+              </Button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Nosocomial IPC Ward Clusters Panel */}
+      {(clustersQuery.data?.items.length ?? 0) > 0 && (
+        <Card padding="md" className="space-y-3 border-[var(--status-critical-border)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold">
+                Detected Nosocomial Ward Clusters (14-Day Rolling Window)
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                &ge; 2 distinct patients in the same facility ward sharing pathogen and resistance mechanism.
+              </p>
+            </div>
+            <Badge tone="critical" label={`${clustersQuery.data!.items.length} active cluster(s)`} />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {clustersQuery.data!.items.map((cl) => (
+              <div
+                key={cl.cluster_id}
+                className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {cl.facility_name} — {cl.ward_type}
+                  </span>
+                  <Badge preset="severity" label={cl.severity} />
+                </div>
+                <p className="text-[var(--text-secondary)]">
+                  <span className="italic">{cl.pathogen}</span> · {cl.mechanism}
+                  {cl.origin_scope ? ` · ${cl.origin_scope}` : ''}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-muted)] font-mono">
+                  <span>
+                    {cl.patient_count} patients / {cl.isolate_count} isolates ({cl.first_seen} &rarr; {cl.last_seen})
+                  </span>
+                  <Link
+                    to={`/cases/${encodeURIComponent(`CASE-IPC-${cl.cluster_id.slice(4)}`)}`}
+                    className="text-[var(--accent-teal-text)] hover:underline"
+                  >
+                    Open IPC Dossier
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* 2. Critical Banner */}
       {criticalOpen.length > 0 && (
@@ -264,14 +360,36 @@ export function AlertsPage() {
         </select>
       </FilterBar>
 
-      {/* 5. Stats Panel (4 cells) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 5. Stats Panel */}
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <StatCard label="Total visible" value={allAlerts.length} />
         <StatCard label="Critical unresolved" value={criticalOpen.length} />
         <StatCard label="SLA breached" value={breachedCount} />
         <StatCard
           label="Escalated"
           value={allAlerts.filter((a) => a.escalated).length}
+        />
+        <StatCard
+          label="Alert precision"
+          value={
+            alertStatsQuery.data?.precision_pct != null
+              ? `${alertStatsQuery.data.precision_pct.toFixed(0)}%`
+              : '—'
+          }
+          subtitle="Confirmed vs false+"
+        />
+        <StatCard
+          label="Median ack / resolve"
+          value={
+            alertStatsQuery.data?.median_ack_hours != null
+              ? `${alertStatsQuery.data.median_ack_hours.toFixed(1)}h`
+              : '—'
+          }
+          subtitle={
+            alertStatsQuery.data?.median_resolve_hours != null
+              ? `Resolve: ${alertStatsQuery.data.median_resolve_hours.toFixed(1)}h`
+              : 'Awaiting closures'
+          }
         />
       </div>
 
@@ -411,19 +529,37 @@ export function AlertsPage() {
                   )}
                 </div>
 
-                {activeAlert.status !== 'resolved' && (
-                  <div className="space-y-2 pt-3 border-t border-[var(--border-primary)]">
-                    <label htmlFor="resolution-note" className="block font-medium text-[var(--text-secondary)]">
-                      Resolution notes
-                    </label>
-                    <textarea
-                      id="resolution-note"
-                      rows={3}
-                      value={resolutionNote}
-                      onChange={(e) => setResolutionNote(e.target.value)}
-                      placeholder="Document containment or stewardship verification..."
-                      className="w-full p-2.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-                    />
+                {activeAlert.status !== 'resolved' ? (
+                  <div className="space-y-2.5 pt-3 border-t border-[var(--border-primary)]">
+                    <div>
+                      <label htmlFor="closure-reason" className="block font-medium text-[var(--text-secondary)] mb-1">
+                        Closure classification
+                      </label>
+                      <select
+                        id="closure-reason"
+                        value={closureReason}
+                        onChange={(e) => setClosureReason(e.target.value as typeof closureReason)}
+                        className="w-full min-h-[36px] px-2.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                      >
+                        <option value="confirmed_action">Confirmed epidemiological action</option>
+                        <option value="false_positive">False positive / non-actionable noise</option>
+                        <option value="duplicate">Duplicate alert merged</option>
+                        <option value="resolved_other">Resolved — other</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="resolution-note" className="block font-medium text-[var(--text-secondary)] mb-1">
+                        Resolution notes
+                      </label>
+                      <textarea
+                        id="resolution-note"
+                        rows={3}
+                        value={resolutionNote}
+                        onChange={(e) => setResolutionNote(e.target.value)}
+                        placeholder="Document containment or stewardship verification..."
+                        className="w-full p-2.5 bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                      />
+                    </div>
                     <Button
                       variant="primary"
                       size="sm"
@@ -433,6 +569,12 @@ export function AlertsPage() {
                       Mark alert resolved
                     </Button>
                   </div>
+                ) : (
+                  activeAlert.closure_reason && (
+                    <div className="pt-2 border-t border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
+                      Closure classification: <span className="font-mono">{activeAlert.closure_reason}</span>
+                    </div>
+                  )
                 )}
               </>
             )}

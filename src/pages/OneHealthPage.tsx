@@ -50,6 +50,8 @@ interface OneHealthResponse {
     sectors: SectorType[];
     note: string;
   }>;
+  tricycle_protocol?: string;
+  breakpoint_note?: string;
 }
 
 export function OneHealthPage() {
@@ -90,24 +92,42 @@ export function OneHealthPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium text-[var(--accent-teal-text)]">Integrated Tripartite Surveillance</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-          One Health Surveillance
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Cross-pillar surveillance linking Human Health, Animal Health (DVS), and Environmental (NEMA) isolates.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">
+            {data.tricycle_protocol || 'WHO ESBL E. coli Tricycle Protocol · Integrated Tripartite Surveillance'}
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+            One Health Surveillance
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Cross-pillar surveillance linking Human Health, Animal Health (DVS), and Environmental (NEMA) isolates.
+          </p>
+        </div>
+        <Badge tone="info" label="Human: CLSI/EUCAST · Animal/Env: VET01/ECOFF" />
+      </div>
+
+      <div
+        role="note"
+        className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)]"
+      >
+        {data.breakpoint_note ||
+          'Clinical human breakpoints (CLSI M100 / EUCAST) and veterinary/environmental cut-offs (CLSI VET01 / EUCAST ECOFF) are tracked separately. Cross-sector signals reflect phenotypic co-occurrence and require genomic sequencing (WGS/cgMLST) to establish transmission direction.'}
       </div>
 
       {/* Three Pillar Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {data.by_sector.map((sec) => (
           <Card key={sec.sector} padding="md" className="space-y-2">
-            <h2 className="font-display text-base font-semibold">{sec.sector} Pillar</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold">{sec.sector} Pillar</h2>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                {sec.sector === 'Human' ? 'CLSI M100 / EUCAST' : 'VET01 / ECOFF'}
+              </span>
+            </div>
             <ConfidenceInterval rate={sec.mdr_rate} low={sec.ci_low} high={sec.ci_high} n={sec.n} />
             <p className="text-xs text-[var(--text-muted)]">
-              {sec.mdr_count.toLocaleString()} MDR isolates recorded
+              {sec.mdr_count.toLocaleString()} MDR / non-wild-type isolates recorded
             </p>
           </Card>
         ))}
@@ -145,6 +165,9 @@ export function OneHealthPage() {
           <h2 className="font-display text-base font-semibold">
             <span className="italic">Escherichia coli</span> Tricycle Sentinel Panel
           </h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Harmonised ESBL-producing <span className="italic">E. coli</span> indicator across Human blood/urine, food-producing animals, and surface/wastewater matrices.
+          </p>
           <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
             {data.ecoli_sentinel.map((row) => {
               const ci = wilsonInterval(row.mdr_count, row.n);
@@ -160,7 +183,7 @@ export function OneHealthPage() {
 
         {/* Cross-Pillar Signals */}
         <Card padding="md" className="space-y-3">
-          <h2 className="font-display text-base font-semibold">Cross-pillar pathogen signals</h2>
+          <h2 className="font-display text-base font-semibold">Cross-pillar co-occurrence signals (non-causal)</h2>
           <div className="space-y-2.5">
             {data.cross_signals.map((sig) => (
               <div key={sig.pathogen} className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1">

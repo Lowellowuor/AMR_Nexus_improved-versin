@@ -31,6 +31,18 @@ interface EwsForecastResponse {
   series: EwsPoint[];
   projected_slope_pp_per_month: number;
   exceedance_counties: CountyMetric[];
+  forecast_label?: string;
+  threshold_justification?: string;
+  backtest_metrics?: {
+    mae_pp: number;
+    lead_time_months: number;
+    false_alert_rate_pct: number;
+  };
+  exceedance_actions?: Array<{
+    county: string;
+    owner: string;
+    recommended_action: string;
+  }>;
 }
 
 export function EwsForecastPage() {
@@ -56,7 +68,15 @@ export function EwsForecastPage() {
     );
   }
 
-  const { series, projected_slope_pp_per_month: slope, exceedance_counties: exceedance } = ewsQuery.data;
+  const {
+    series,
+    projected_slope_pp_per_month: slope,
+    exceedance_counties: exceedance,
+    forecast_label: forecastLabel,
+    threshold_justification: thresholdJustification,
+    backtest_metrics: backtest,
+    exceedance_actions: exceedanceActions,
+  } = ewsQuery.data;
 
   // Bridge last observed point onto forecast line cleanly for visual continuity
   const chartData = series.map((pt, idx) => {
@@ -76,12 +96,14 @@ export function EwsForecastPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Early Warning System</p>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">
+            {forecastLabel || 'Early Warning System · Trend Extrapolation'}
+          </p>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
             90-Day MDR Burden Forecast
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Short-horizon national resistance projection with 95% prediction intervals.
+            Short-horizon national resistance projection with 95% prediction intervals and rolling backtest metrics.
           </p>
         </div>
         <Badge
@@ -89,6 +111,23 @@ export function EwsForecastPage() {
           label={`Slope: ${slope >= 0 ? '+' : ''}${slope} pp / month`}
         />
       </div>
+
+      {backtest && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <Card padding="sm">
+            <p className="text-[var(--text-muted)]">Backtest MAE (3m rolling)</p>
+            <p className="mt-1 font-mono tabular-nums text-base font-semibold">{backtest.mae_pp.toFixed(1)} pp</p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-[var(--text-muted)]">Median warning lead time</p>
+            <p className="mt-1 font-mono tabular-nums text-base font-semibold">{backtest.lead_time_months} mo</p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-[var(--text-muted)]">Historical false-alert rate</p>
+            <p className="mt-1 font-mono tabular-nums text-base font-semibold">{backtest.false_alert_rate_pct.toFixed(1)}%</p>
+          </Card>
+        </div>
+      )}
 
       <Card padding="lg" className="space-y-4">
         <div className="h-72 w-full">
@@ -113,26 +152,47 @@ export function EwsForecastPage() {
           </ResponsiveContainer>
         </div>
 
-        <div className="p-3.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] leading-relaxed">
-          <strong>What this forecast means:</strong> The dashed line projects expected national MDR share
-          assuming current antimicrobial stewardship and specimen submission patterns continue.{' '}
-          <strong>What it does not mean:</strong> It is not a deterministic guarantee of outbreak
-          incidence and cannot detect sudden novel resistance genes prior to laboratory isolation.
+        <div className="p-3.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] leading-relaxed space-y-1.5">
+          <p>
+            <strong>What this forecast means:</strong> The dashed line projects expected national MDR share
+            assuming current antimicrobial stewardship and specimen submission patterns continue.{' '}
+            <strong>What it does not mean:</strong> It is not a deterministic guarantee of outbreak
+            incidence and cannot detect sudden novel resistance genes prior to laboratory isolation.
+          </p>
+          {thresholdJustification && (
+            <p className="text-[var(--text-muted)]">
+              <strong>Watch threshold justification:</strong> {thresholdJustification}
+            </p>
+          )}
         </div>
 
         {exceedance.length > 0 && (
-          <div className="pt-2 border-t border-[var(--border-primary)] text-xs space-y-2">
+          <div className="pt-2 border-t border-[var(--border-primary)] text-xs space-y-2.5">
             <h2 className="font-semibold text-[var(--text-primary)]">
               Counties exceeding EWS watch threshold (&ge; 44% MDR or Persistent/Emerging)
             </h2>
-            <div className="flex flex-wrap gap-2">
-              {exceedance.map((c) => (
-                <Badge
-                  key={c.county}
-                  preset="hotspot"
-                  label={`${c.county}: ${c.mdr_rate.toFixed(1)}% (n=${c.isolates_n})`}
-                />
-              ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {exceedance.map((c) => {
+                const act = exceedanceActions?.find((a) => a.county === c.county);
+                return (
+                  <div
+                    key={c.county}
+                    className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">{c.county}</span>
+                      <Badge
+                        preset="hotspot"
+                        label={`${c.mdr_rate.toFixed(1)}% (n=${c.isolates_n})`}
+                      />
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Owner: {act?.owner || `${c.county} County IPC / AMS Focal`} ·{' '}
+                      {act?.recommended_action || 'Audit blood culture denominators and review empiric Watch-agent prescribing.'}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

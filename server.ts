@@ -12,7 +12,7 @@ const PY_BASE_URL = `http://${PY_HOST}:${PY_PORT}`;
 const IS_PROD =
   process.env.NODE_ENV === 'production' ||
   process.env.AMR_ENV === 'production' ||
-  Boolean(process.env.K_SERVICE);
+  (Boolean(process.env.K_SERVICE) && process.env.NODE_ENV !== 'development');
 
 type BackendMode = 'starting' | 'python' | 'fallback';
 
@@ -221,6 +221,7 @@ async function handleApiRequest(
 async function mountFrontend(app: express.Express): Promise<void> {
   const distDir = path.resolve(process.cwd(), 'dist');
   const distIndex = path.join(distDir, 'index.html');
+  const publicDir = path.resolve(process.cwd(), 'public');
 
   if (!IS_PROD) {
     try {
@@ -229,6 +230,9 @@ async function mountFrontend(app: express.Express): Promise<void> {
         server: { middlewareMode: true },
         appType: 'spa',
       });
+      if (fs.existsSync(publicDir)) {
+        app.use(express.static(publicDir, { index: false }));
+      }
       app.use(vite.middlewares);
       return;
     } catch (err) {
@@ -237,6 +241,9 @@ async function mountFrontend(app: express.Express): Promise<void> {
   }
 
   app.use(express.static(distDir, { index: false }));
+  if (fs.existsSync(publicDir)) {
+    app.use(express.static(publicDir, { index: false }));
+  }
   app.use((_req, res) => {
     if (fs.existsSync(distIndex)) {
       res.sendFile(distIndex);

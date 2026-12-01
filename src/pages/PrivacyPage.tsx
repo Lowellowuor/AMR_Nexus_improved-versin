@@ -33,27 +33,39 @@ export function PrivacyPage() {
             Privacy & Data Protection Notice
           </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Issued in accordance with the Kenya Data Protection Act, 2019 (No. 24 of 2019).
+            Issued in accordance with the Kenya Data Protection Act, 2019 (No. 24 of 2019) and the
+            Kenya Digital Health Act, 2023 (2025 Regulations).
           </p>
         </div>
 
         <Card padding="lg" className="space-y-4">
-          <h2 className="font-display text-lg font-semibold">1. Purpose and lawful basis</h2>
+          <h2 className="font-display text-lg font-semibold">1. Purpose, lawful basis &amp; ODPC/DPIA governance</h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             AMR Nexus supports national public-health surveillance, antimicrobial stewardship, and
-            WHO GLASS reporting under the supervision of the Ministry of Health. Data is processed
-            for public-health surveillance, outbreak response, and clinical decision support.
+            WHO GLASS reporting under the supervision of the Ministry of Health. Processing is
+            governed by a Data Protection Impact Assessment (DPIA) aligned with Office of the Data
+            Protection Commissioner (ODPC) guidelines and Kenya Digital Health Agency interoperability
+            safeguards.
           </p>
 
-          <h2 className="font-display text-lg font-semibold pt-2">2. Pseudonymisation and data minimisation</h2>
+          <h2 className="font-display text-lg font-semibold pt-2">2. Keyed HMAC-SHA256 pseudonymisation &amp; minimisation</h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             The platform does not collect or display patient names, national identification numbers,
-            or contact details. Human clinical episodes are linked strictly using a one-way
-            pseudonymous <code className="font-mono">patient_id_hash</code> generated prior to or at
-            submission.
+            or contact details. Human clinical episodes are linked strictly using a server-keyed
+            HMAC-SHA256 pseudonymous <code className="font-mono">patient_id_hash</code>, and free-text
+            notes run automated PII checks prior to submission. Offline IndexedDB queues are cleared
+            automatically upon sign-out.
           </p>
 
-          <h2 className="font-display text-lg font-semibold pt-2">3. Data subject and user rights</h2>
+          <h2 className="font-display text-lg font-semibold pt-2">3. Spatial geomasking &amp; small-cell suppression</h2>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            To prevent re-identification of small clinics, households, or private livestock farms,
+            public/viewer displays suppress county or sub-group cells with fewer than 5 isolates
+            (<code className="font-mono">n &lt; 5</code>) and round human household and livestock farm
+            coordinates to a <code className="font-mono">0.05&deg;</code> (~5.5 km) spatial grid.
+          </p>
+
+          <h2 className="font-display text-lg font-semibold pt-2">4. Data subject and user rights</h2>
           <ul className="list-disc pl-5 space-y-1.5 text-sm text-[var(--text-secondary)]">
             <li>Right to be informed of how personal or operational user account data is processed.</li>
             <li>Right of access to your account profile and activity data (available in Settings).</li>
@@ -61,7 +73,7 @@ export function PrivacyPage() {
             <li>Right to request erasure or restriction where no overriding statutory public-health retention obligation applies.</li>
           </ul>
 
-          <h2 className="font-display text-lg font-semibold pt-2">4. Data Protection Officer contact</h2>
+          <h2 className="font-display text-lg font-semibold pt-2">5. Data Protection Officer contact</h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             For data protection inquiries, access requests, or incident reports under the Kenya Data
             Protection Act 2019, contact the Ministry of Health Data Protection Officer at{' '}

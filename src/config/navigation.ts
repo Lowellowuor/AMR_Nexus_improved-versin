@@ -86,6 +86,13 @@ export const NAV_ITEMS: NavItemConfig[] = [
     allowedRoles: ALL_ROLES,
   },
   {
+    path: '/antibiogram',
+    label: 'CLSI Antibiograms',
+    group: 'Surveillance',
+    icon: FileSpreadsheet,
+    allowedRoles: ALL_ROLES,
+  },
+  {
     path: '/hotspots',
     label: 'Hotspots',
     group: 'Surveillance',

@@ -14,7 +14,18 @@ import {
   YAxis,
 } from 'recharts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, FileDown, FlaskConical, Printer, Send } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileDown,
+  FlaskConical,
+  MapPin,
+  Printer,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  WifiOff,
+} from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
@@ -28,9 +39,13 @@ import {
   useToast,
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
+import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { getChartTheme } from '@/src/lib/chartTheme';
+import { previewClsiRules } from '@/src/lib/clsiRules';
+import { enqueueIsolate, generateIdempotencyKey } from '@/src/lib/offlineQueue';
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
+import { detectPotentialPii } from '@/src/lib/standards';
 import type { LabQueueItem, PredictionRecord, SectorType, SirResult } from '@/src/types/amr';
 
 const predictSchema = z.object({
@@ -51,7 +66,10 @@ const predictSchema = z.object({
   antibiotic_tested: z.string().min(1, 'Antibiotic tested is required.'),
   antibiotic_class: z.string().min(1, 'Antibiotic class is required.'),
   sir_result: z.enum(['S', 'I', 'R'], { message: 'S/I/R result is mandatory.' }),
+  breakpoint_standard: z.enum(['CLSI', 'EUCAST']),
+  isolate_eligibility: z.enum(['diagnostic', 'screening']),
   collection_date: z.string().min(1, 'Collection date is required.'),
+  admission_date: z.string().optional(),
   zone_diameter_mm: z.string().optional(),
   mic_value: z.string().optional(),
   esbl_flag: z.enum(['yes', 'no', 'unknown']),
@@ -67,6 +85,8 @@ const predictSchema = z.object({
   animal_species: z.string().optional(),
   herd_management: z.string().optional(),
   environmental_matrix: z.string().optional(),
+  latitude: z.string().optional(),
+  longitude: z.string().optional(),
   simulate_fallback: z.boolean().optional(),
 });
 
@@ -77,10 +97,12 @@ export function PredictPage() {
   const { theme } = useTheme();
   const palette = getChartTheme(theme);
   const { pushToast } = useToast();
+  const { isOnline } = useOnlineStatus();
   const rqClient = useQueryClient();
 
   const [createdResult, setCreatedResult] = useState<PredictionRecord | null>(null);
   const [sentToLab, setSentToLab] = useState(false);
+  const [capturingGps, setCapturingGps] = useState(false);
 
   const recentQuery = useQuery({
     queryKey: queryKeys.predictions.list(),
@@ -93,6 +115,7 @@ export function PredictPage() {
   const {
     register,
     watch,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<PredictFormValues>({
@@ -111,7 +134,10 @@ export function PredictPage() {
       antibiotic_tested: 'Ceftriaxone',
       antibiotic_class: '3rd Gen Cephalosporin',
       sir_result: 'R',
+      breakpoint_standard: 'CLSI',
+      isolate_eligibility: 'diagnostic',
       collection_date: '2026-11-29',
+      admission_date: '2026-11-24',
       esbl_flag: 'yes',
       carbapenemase_flag: 'no',
       age_years: '54',
@@ -129,6 +155,82 @@ export function PredictPage() {
   const watchedSector = watch('sector');
   const watchedPriorAbx = watch('prior_antibiotic_exposure');
   const watchedPatientHash = watch('patient_id_hash');
+  const watchedPathogen = watch('pathogen');
+  const watchedAntibiotic = watch('antibiotic_tested');
+  const watchedAntibioticClass = watch('antibiotic_class');
+  const watchedSir = watch('sir_result');
+  const watchedBreakpointStd = watch('breakpoint_standard');
+  const watchedMic = watch('mic_value');
+  const watchedZone = watch('zone_diameter_mm');
+  const watchedEsbl = watch('esbl_flag');
+  const watchedCarb = watch('carbapenemase_flag');
+  const watchedFacility = watch('facility_name');
+  const watchedSubCounty = watch('sub_county');
+  const watchedEnvMatrix = watch('environmental_matrix');
+  const watchedAnimalSpecies = watch('animal_species');
+  const watchedPriorDrug = watch('prior_antibiotic_drug');
+
+  const piiWarnings = useMemo(() => {
+    const combined = [
+      watchedFacility,
+      watchedSubCounty,
+      watchedEnvMatrix,
+      watchedAnimalSpecies,
+      watchedPriorDrug,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return detectPotentialPii(combined);
+  }, [watchedFacility, watchedSubCounty, watchedEnvMatrix, watchedAnimalSpecies, watchedPriorDrug]);
+
+  const clsiPreview = useMemo(() => {
+    const micNum = watchedMic && watchedMic.trim() !== '' ? Number(watchedMic) : null;
+    const zoneNum = watchedZone && watchedZone.trim() !== '' ? Number(watchedZone) : null;
+    return previewClsiRules({
+      pathogen: watchedPathogen,
+      antibiotic_tested: watchedAntibiotic,
+      antibiotic_class: watchedAntibioticClass,
+      sir_result: watchedSir,
+      mic_value: micNum !== null && !Number.isNaN(micNum) ? micNum : null,
+      zone_diameter_mm: zoneNum !== null && !Number.isNaN(zoneNum) ? zoneNum : null,
+      esbl_flag: watchedEsbl,
+      carbapenemase_flag: watchedCarb,
+      breakpoint_standard: watchedBreakpointStd,
+      sector: watchedSector,
+    });
+  }, [
+    watchedPathogen,
+    watchedAntibiotic,
+    watchedAntibioticClass,
+    watchedSir,
+    watchedMic,
+    watchedZone,
+    watchedEsbl,
+    watchedCarb,
+    watchedBreakpointStd,
+    watchedSector,
+  ]);
+
+  const handleCaptureGps = () => {
+    if (!navigator.geolocation) {
+      pushToast({ title: 'Geolocation is not supported in this browser.', tone: 'warning' });
+      return;
+    }
+    setCapturingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setValue('latitude', pos.coords.latitude.toFixed(5));
+        setValue('longitude', pos.coords.longitude.toFixed(5));
+        setCapturingGps(false);
+        pushToast({ title: 'Field GPS coordinates attached', tone: 'success' });
+      },
+      () => {
+        setCapturingGps(false);
+        pushToast({ title: 'Unable to read GPS coordinates; county centroid will be used.', tone: 'warning' });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
 
   const priorEpisodeRecords = useMemo(() => {
     const hash = (result?.patient_id_hash || watchedPatientHash || '').trim();
@@ -177,7 +279,7 @@ export function PredictPage() {
   });
 
   const onSubmit = async (values: PredictFormValues) => {
-    await predictMutation.mutateAsync({
+    const payload: Record<string, unknown> = {
       patient_id_hash: values.patient_id_hash,
       county: values.county,
       sub_county: values.sub_county,
@@ -191,7 +293,10 @@ export function PredictPage() {
       antibiotic_tested: values.antibiotic_tested,
       antibiotic_class: values.antibiotic_class,
       sir_result: values.sir_result as SirResult,
+      breakpoint_standard: values.breakpoint_standard,
+      isolate_eligibility: values.isolate_eligibility,
       collection_date: values.collection_date,
+      admission_date: values.admission_date || null,
       zone_diameter_mm: values.zone_diameter_mm ? Number(values.zone_diameter_mm) : null,
       mic_value: values.mic_value ? Number(values.mic_value) : null,
       esbl_flag: values.esbl_flag,
@@ -204,8 +309,26 @@ export function PredictPage() {
       prior_antibiotic_exposure: values.prior_antibiotic_exposure,
       prior_antibiotic_drug: values.prior_antibiotic_drug,
       prior_antibiotic_days: values.prior_antibiotic_days ? Number(values.prior_antibiotic_days) : null,
+      animal_species: values.animal_species || null,
+      herd_management: values.herd_management || null,
+      environmental_matrix: values.environmental_matrix || null,
+      latitude: values.latitude ? Number(values.latitude) : null,
+      longitude: values.longitude ? Number(values.longitude) : null,
       simulate_fallback: Boolean(values.simulate_fallback),
-    });
+      idempotency_key: generateIdempotencyKey(),
+    };
+
+    if (!navigator.onLine) {
+      await enqueueIsolate(payload);
+      pushToast({
+        title: 'Offline isolate queued',
+        description: 'Saved in IndexedDB and will auto-sync when connectivity returns.',
+        tone: 'info',
+      });
+      return;
+    }
+
+    await predictMutation.mutateAsync(payload);
   };
 
   const handleSendToLab = () => {
@@ -362,6 +485,25 @@ export function PredictPage() {
                   <input id="collection_date" type="date" {...register('collection_date')} className={inputClass} />
                 </div>
 
+                {watchedSector === 'Human' && (
+                  <div>
+                    <label htmlFor="admission_date" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Admission Date (derives &le;2d / &gt;2d origin)
+                    </label>
+                    <input id="admission_date" type="date" {...register('admission_date')} className={inputClass} />
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="isolate_eligibility" className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Isolate Eligibility (GLASS) *
+                  </label>
+                  <select id="isolate_eligibility" {...register('isolate_eligibility')} className={inputClass}>
+                    <option value="diagnostic">Diagnostic specimen (CLSI M39 eligible)</option>
+                    <option value="screening">Active surveillance / carriage screening</option>
+                  </select>
+                </div>
+
                 <div>
                   <label htmlFor="pathogen" className="block text-xs font-medium text-[var(--text-secondary)]">
                     Pathogen *
@@ -400,8 +542,12 @@ export function PredictPage() {
                     <option value="Ciprofloxacin">Ciprofloxacin</option>
                     <option value="Meropenem">Meropenem</option>
                     <option value="Cefoxitin">Cefoxitin</option>
+                    <option value="Gentamicin">Gentamicin</option>
                     <option value="Amikacin">Amikacin</option>
                     <option value="Nitrofurantoin">Nitrofurantoin</option>
+                    <option value="Ampicillin">Ampicillin</option>
+                    <option value="Vancomycin">Vancomycin</option>
+                    <option value="Ceftazidime">Ceftazidime</option>
                     <option value="Azithromycin">Azithromycin</option>
                   </select>
                 </div>
@@ -414,11 +560,44 @@ export function PredictPage() {
                     <option value="3rd Gen Cephalosporin">3rd Gen Cephalosporin</option>
                     <option value="Fluoroquinolone">Fluoroquinolone</option>
                     <option value="Carbapenem">Carbapenem</option>
+                    <option value="Penicillin">Penicillin</option>
+                    <option value="Glycopeptide">Glycopeptide</option>
                     <option value="2nd Gen Cephalosporin">2nd Gen Cephalosporin</option>
                     <option value="Aminoglycoside">Aminoglycoside</option>
                     <option value="Nitrofuran">Nitrofuran</option>
                     <option value="Macrolide">Macrolide</option>
                   </select>
+                </div>
+
+                <div>
+                  <label htmlFor="mic_value" className="block text-xs font-medium text-[var(--text-secondary)]">
+                    MIC Value (mg/L)
+                  </label>
+                  <input
+                    id="mic_value"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="e.g., 8"
+                    {...register('mic_value')}
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="zone_diameter_mm" className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Disk Zone Diameter (mm)
+                  </label>
+                  <input
+                    id="zone_diameter_mm"
+                    type="number"
+                    step="1"
+                    min="6"
+                    max="60"
+                    placeholder="e.g., 14"
+                    {...register('zone_diameter_mm')}
+                    className={`${inputClass} font-mono`}
+                  />
                 </div>
 
                 <div>
@@ -447,6 +626,16 @@ export function PredictPage() {
                 </div>
 
                 <div>
+                  <label htmlFor="breakpoint_standard" className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Breakpoint Standard *
+                  </label>
+                  <select id="breakpoint_standard" {...register('breakpoint_standard')} className={inputClass}>
+                    <option value="CLSI">CLSI M100 36th Ed. (2026)</option>
+                    <option value="EUCAST">EUCAST v16.1 (2026)</option>
+                  </select>
+                </div>
+
+                <div>
                   <label htmlFor="esbl_flag" className="block text-xs font-medium text-[var(--text-secondary)]">
                     ESBL Flag
                   </label>
@@ -467,6 +656,70 @@ export function PredictPage() {
                     <option value="unknown">Unknown (explicit)</option>
                   </select>
                 </div>
+              </div>
+
+              {watchedSector !== 'Human' && (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs"
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Non-human sector ({watchedSector}): veterinary/environmental isolates apply{' '}
+                    <strong>CLSI VET01 / EUCAST ECOFF</strong> epidemiological cut-offs; human clinical
+                    breakpoints do not imply clinical therapy efficacy in animals or water matrices.
+                  </span>
+                </div>
+              )}
+
+              {/* Automated CLSI/EUCAST Breakpoint & Expert Rule Validator */}
+              <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
+                    <span className="font-semibold">
+                      Breakpoint &amp; Expert Validator ({clsiPreview.breakpoint_standard})
+                    </span>
+                  </div>
+                  {clsiPreview.auto_interpreted_sir && (
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={clsiPreview.auto_interpreted_sir === watchedSir ? 'success' : 'warning'}
+                        label={`Auto S/I/R: ${clsiPreview.auto_interpreted_sir}`}
+                      />
+                      {clsiPreview.auto_interpreted_sir !== watchedSir && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setValue('sir_result', clsiPreview.auto_interpreted_sir!)}
+                        >
+                          Apply &apos;{clsiPreview.auto_interpreted_sir}&apos;
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {clsiPreview.breakpoint_basis && (
+                  <p className="text-[var(--text-muted)] font-mono">{clsiPreview.breakpoint_basis}</p>
+                )}
+                {clsiPreview.exposure_note && (
+                  <p className="text-[var(--accent-teal-text)] font-medium">{clsiPreview.exposure_note}</p>
+                )}
+                {clsiPreview.flags.map((flag) => (
+                  <div
+                    key={flag.code}
+                    role="alert"
+                    className={`flex items-start gap-2 p-2.5 rounded border ${
+                      flag.severity === 'critical'
+                        ? 'bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border-[var(--status-critical-border)]'
+                        : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
+                    }`}
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{flag.message}</span>
+                  </div>
+                ))}
               </div>
             </section>
 
@@ -616,8 +869,57 @@ export function PredictPage() {
                     </div>
                   </div>
                 )}
+                <div className="sm:col-span-2 flex flex-wrap items-end gap-3 pt-1">
+                  <div className="flex-1 min-w-[140px]">
+                    <label htmlFor="latitude" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Field Latitude (optional)
+                    </label>
+                    <input
+                      id="latitude"
+                      type="text"
+                      placeholder="-1.29210"
+                      {...register('latitude')}
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-[140px]">
+                    <label htmlFor="longitude" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Field Longitude (optional)
+                    </label>
+                    <input
+                      id="longitude"
+                      type="text"
+                      placeholder="36.82190"
+                      {...register('longitude')}
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={capturingGps}
+                    onClick={handleCaptureGps}
+                    leftIcon={<MapPin className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    Capture GPS
+                  </Button>
+                </div>
               </div>
             </section>
+
+            {piiWarnings.length > 0 && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] text-xs"
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">Potential PII detected in free-text fields (Kenya DPA 2019)</p>
+                  <p className="mt-0.5">{piiWarnings.join(' · ')}. Remove names, phone numbers, or national IDs before submitting.</p>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--border-primary)]">
               <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
@@ -630,9 +932,15 @@ export function PredictPage() {
                 variant="primary"
                 size="lg"
                 loading={isSubmitting}
-                leftIcon={<FlaskConical className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={
+                  isOnline ? (
+                    <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="h-4 w-4" aria-hidden="true" />
+                  )
+                }
               >
-                Run MDR prediction
+                {isOnline ? 'Run MDR prediction' : 'Queue offline for sync'}
               </Button>
             </div>
           </form>
@@ -642,14 +950,61 @@ export function PredictPage() {
         <div className="xl:col-span-5 space-y-4">
           {result && (
             <>
+              {/* Panel A: Deterministic Post-AST Classification */}
+              <Card padding="md" className="space-y-3 border-l-4 border-l-[var(--accent-teal)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--accent-teal-text)]">
+                      Deterministic AST Classification
+                    </p>
+                    <h2 className="mt-0.5 font-display text-base font-semibold">
+                      Phenotype: {result.resistance_profile || (result.mdr_flag ? 'MDR (Presumptive)' : 'Non-MDR')}
+                    </h2>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      tone={result.resistance_profile && result.resistance_profile !== 'Non-MDR' ? 'critical' : 'success'}
+                      label={result.resistance_profile || (result.mdr_flag ? 'MDR' : 'Non-MDR')}
+                    />
+                    {result.isolate_eligibility && (
+                      <Badge
+                        tone={result.isolate_eligibility === 'diagnostic' ? 'info' : 'neutral'}
+                        label={result.isolate_eligibility === 'diagnostic' ? 'Diagnostic' : 'Screening'}
+                      />
+                    )}
+                  </div>
+                </div>
+                {result.priority_phenotypes && result.priority_phenotypes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[var(--text-muted)]">WHO BPPL 2024:</span>
+                    {result.priority_phenotypes.map((pp) => (
+                      <Badge
+                        key={pp.code}
+                        tone={pp.tier === 'Critical' ? 'critical' : 'warning'}
+                        label={`${pp.code} (${pp.tier})`}
+                      />
+                    ))}
+                  </div>
+                )}
+                <p className="text-[11px] text-[var(--text-muted)] font-mono">
+                  {result.breakpoint_standard || 'CLSI M100 36th Ed. (2026)'}
+                  {result.breakpoint_version ? ` · v${result.breakpoint_version}` : ''}
+                  {result.interpreted_at ? ` · ${result.interpreted_at.slice(0, 10)}` : ''}
+                </p>
+              </Card>
+
+              {/* Panel B: Pre-AST Empiric Risk Score */}
               <Card padding="lg" className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                      Pre-AST Empiric Risk Score ({result.model_scope === 'empiric_pre_ast' ? 'Leak-Free ML' : 'Decision Support'})
+                    </p>
                     <p className="text-xs font-mono text-[var(--text-muted)]">
                       {result.id} · {result.patient_id_hash}
                     </p>
                     <h2 className="mt-1 font-display text-lg font-semibold">
-                      MDR Probability: {(result.mdr_probability * 100).toFixed(0)}%
+                      Empiric MDR Risk: {((result.empiric_mdr_probability ?? result.mdr_probability) * 100).toFixed(0)}%
                     </h2>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -679,6 +1034,24 @@ export function PredictPage() {
                     </p>
                   </div>
                 </div>
+
+                {result.ast_flags && result.ast_flags.length > 0 && (
+                  <div className="space-y-2">
+                    {result.ast_flags.map((flag) => (
+                      <div
+                        key={flag.code}
+                        role="alert"
+                        className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] text-xs"
+                      >
+                        <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <p className="font-semibold">{flag.code} · Auto-routed to Lab Queue</p>
+                          <p className="mt-0.5">{flag.message}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {isBorderline && (
                   <div
