@@ -3439,11 +3439,18 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
     ) -> bool:
         if method == "GET" and path in {"/ml/model-card", "/ml/active"}:
             artifact = get_model_artifact()
+            subgroups = [
+                {"group": sg.get("group") or sg.get("subgroup", "Unknown"), **sg}
+                for sg in artifact.get("subgroup_metrics", [])
+            ]
             self._send_json(
                 200,
                 {
                     "model_id": artifact["model_id"],
-                    "architecture": artifact.get("model_family", "Calibrated Pre-AST GAM-GBDT"),
+                    "architecture": artifact.get(
+                        "model_family",
+                        "XGBoost Pre-AST Empiric Classifier (Regularized GBDT, binary:logistic)",
+                    ),
                     "model_scope": artifact.get("model_scope", "empiric_pre_ast"),
                     "reporting_standard": artifact.get("reporting_standard", "TRIPOD+AI (BMJ 2024) & PROBAST+AI"),
                     "trained_at": artifact["trained_at"],
@@ -3451,14 +3458,17 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "borderline_zone": artifact.get("borderline_band", [0.35, 0.65]),
                     "training_samples": artifact.get("train_size", 1920),
                     "validation_samples": artifact.get("validation_size", 480),
+                    "xgboost_params": artifact.get("xgboost_params"),
+                    "feature_importance": artifact.get("feature_importance"),
+                    "feature_labels": artifact.get("feature_labels"),
                     "validation_metrics": artifact["validation_metrics"],
-                    "subgroup_metrics": artifact.get("subgroup_metrics", []),
+                    "subgroup_metrics": subgroups,
                     "verification_bias_note": artifact.get(
                         "verification_bias_note",
                         "Lab-confirmed outcomes disproportionately represent flagged/critical isolates; track inverse-probability weighted performance separately from prospective silent-mode telemetry.",
                     ),
                     "intended_use": (
-                        "Strictly pre-AST empiric MDR risk stratification (syndrome, patient & exposure history, local baseline) across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST."
+                        "Strictly pre-AST empiric MDR risk stratification (syndrome, patient & exposure history, missingness, local baseline) across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST."
                     ),
                 },
             )

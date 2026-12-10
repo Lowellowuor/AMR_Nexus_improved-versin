@@ -1,9 +1,9 @@
 {
-  "model_id": "amr-empiric-ke-v3.0",
+  "model_id": "amr-xgb-empiric-ke-v4.0",
   "model_scope": "empiric_pre_ast",
-  "model_family": "Leak-Free Pre-AST Empiric Risk Model (L2-Logistic + Interaction Stumps)",
-  "reporting_standard": "TRIPOD+AI (BMJ 2024)",
-  "trained_at": "2026-12-01T10:38:33.018090+00:00",
+  "model_family": "XGBoost Pre-AST Empiric Classifier (Regularized GBDT, binary:logistic)",
+  "reporting_standard": "TRIPOD+AI (BMJ 2024) & PROBAST+AI",
+  "trained_at": "2026-12-10T02:22:03.552347+00:00",
   "cohort_size": 2400,
   "train_size": 1920,
   "validation_size": 480,
@@ -13,41 +13,3846 @@
     0.35,
     0.65
   ],
-  "bias": -1.273463,
-  "weights": {
-    "prior_abx_yes": 0.674618,
-    "prior_abx_long": 0.626615,
-    "hosp_origin": 0.814919,
-    "recent_hosp_12m": 0.445903,
-    "age_under_5": 0.412059,
-    "age_65_plus": 0.119787,
-    "ward_icu": 0.731227,
-    "specimen_blood": 0.30598,
-    "specimen_wound": 0.383512,
-    "pathogen_kpn": 0.471545,
-    "pathogen_aba": 0.509567,
-    "pathogen_pae": 0.080324,
-    "pathogen_sau": -0.131125,
-    "sector_human": 0.000629,
-    "sector_animal": -0.337924,
-    "high_burden_county": 0.169647,
-    "prior_esbl_col": 0.798279,
-    "prior_carb_col": 0.220437
+  "base_score": 0.257666,
+  "platt_slope": 1.0796,
+  "platt_intercept": 0.01127,
+  "xgboost_params": {
+    "objective": "binary:logistic",
+    "booster": "gbtree",
+    "n_estimators": 55,
+    "max_depth": 3,
+    "learning_rate": 0.085,
+    "reg_lambda": 2.5,
+    "gamma": 0.25,
+    "min_child_weight": 4.0,
+    "subsample": 0.85,
+    "colsample_bytree": 0.8,
+    "missing_value_strategy": "learned_default_direction",
+    "explainer": "Exact TreeSHAP (Lundberg et al., 2020)"
+  },
+  "trees": [
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 118.384,
+      "cover": 403.2694,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 50.5665,
+        "cover": 244.6665,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 7.0689,
+          "cover": 140.6525,
+          "left": {
+            "leaf": -0.110905,
+            "cover": 126.6364
+          },
+          "right": {
+            "leaf": -0.01622,
+            "cover": 14.0161
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 10.5,
+          "default_left": true,
+          "gain": 8.0758,
+          "cover": 104.014,
+          "left": {
+            "leaf": -0.016526,
+            "cover": 67.8673
+          },
+          "right": {
+            "leaf": 0.052968,
+            "cover": 36.1467
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 18.3397,
+        "cover": 158.6029,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 10.1724,
+          "cover": 91.7192,
+          "left": {
+            "leaf": 0.004834,
+            "cover": 53.1135
+          },
+          "right": {
+            "leaf": 0.085696,
+            "cover": 38.6057
+          }
+        },
+        "right": {
+          "leaf": 0.124437,
+          "cover": 66.8837
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 102.2197,
+      "cover": 400.0664,
+      "left": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 40.1911,
+        "cover": 241.0826,
+        "left": {
+          "feature": "prior_abx_yes",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.7622,
+          "cover": 156.4061,
+          "left": {
+            "leaf": -0.095034,
+            "cover": 131.1829
+          },
+          "right": {
+            "leaf": -0.037359,
+            "cover": 25.2232
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 65.0,
+          "default_left": true,
+          "gain": 2.7192,
+          "cover": 84.6765,
+          "left": {
+            "leaf": 0.006436,
+            "cover": 74.128
+          },
+          "right": {
+            "leaf": 0.068915,
+            "cover": 10.5485
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_yes",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 17.7271,
+        "cover": 158.9837,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 6.8406,
+          "cover": 88.7622,
+          "left": {
+            "leaf": 0.006228,
+            "cover": 52.5889
+          },
+          "right": {
+            "leaf": 0.074364,
+            "cover": 36.1733
+          }
+        },
+        "right": {
+          "leaf": 0.117374,
+          "cover": 70.2216
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 90.175,
+      "cover": 407.681,
+      "left": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 37.0472,
+        "cover": 245.5565,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.7433,
+          "cover": 156.4045,
+          "left": {
+            "leaf": -0.087118,
+            "cover": 143.2315
+          },
+          "right": {
+            "leaf": -0.008178,
+            "cover": 13.173
+          }
+        },
+        "right": {
+          "feature": "sector_human",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.3251,
+          "cover": 89.152,
+          "left": {
+            "leaf": -0.008533,
+            "cover": 43.4093
+          },
+          "right": {
+            "leaf": 0.038613,
+            "cover": 45.7427
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_yes",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 14.8423,
+        "cover": 162.1245,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 8.2484,
+          "cover": 88.9166,
+          "left": {
+            "leaf": 0.002206,
+            "cover": 51.809
+          },
+          "right": {
+            "leaf": 0.07628,
+            "cover": 37.1076
+          }
+        },
+        "right": {
+          "feature": "prior_abx_long",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.6236,
+          "cover": 73.2079,
+          "left": {
+            "leaf": 0.06649,
+            "cover": 17.7399
+          },
+          "right": {
+            "leaf": 0.118961,
+            "cover": 55.468
+          }
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 65.8018,
+      "cover": 394.687,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": true,
+        "gain": 20.1136,
+        "cover": 194.8181,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 6.2269,
+          "cover": 131.997,
+          "left": {
+            "leaf": -0.083772,
+            "cover": 119.5749
+          },
+          "right": {
+            "leaf": 0.006154,
+            "cover": 12.4221
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 18.5,
+          "default_left": true,
+          "gain": 3.3311,
+          "cover": 62.8211,
+          "left": {
+            "leaf": -0.012898,
+            "cover": 42.1787
+          },
+          "right": {
+            "leaf": 0.045433,
+            "cover": 20.6425
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 6.5,
+        "default_left": true,
+        "gain": 17.2675,
+        "cover": 199.8689,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 12.589,
+          "cover": 147.001,
+          "left": {
+            "leaf": 0.002216,
+            "cover": 101.3465
+          },
+          "right": {
+            "leaf": 0.077661,
+            "cover": 45.6545
+          }
+        },
+        "right": {
+          "leaf": 0.106619,
+          "cover": 52.8679
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 54.8885,
+      "cover": 392.5954,
+      "left": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 29.3108,
+        "cover": 239.3122,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 8.0206,
+          "cover": 154.8161,
+          "left": {
+            "leaf": -0.071032,
+            "cover": 141.6404
+          },
+          "right": {
+            "leaf": 0.024551,
+            "cover": 13.1756
+          }
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.8935,
+          "cover": 84.4961,
+          "left": {
+            "leaf": 0.009367,
+            "cover": 60.4326
+          },
+          "right": {
+            "leaf": 0.059494,
+            "cover": 24.0635
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 10.2498,
+        "cover": 153.2833,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 8.7838,
+          "cover": 103.7586,
+          "left": {
+            "leaf": 0.006998,
+            "cover": 62.3663
+          },
+          "right": {
+            "leaf": 0.078497,
+            "cover": 41.3923
+          }
+        },
+        "right": {
+          "leaf": 0.1045,
+          "cover": 49.5247
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 55.6206,
+      "cover": 389.4149,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": true,
+        "gain": 19.4146,
+        "cover": 243.188,
+        "left": {
+          "feature": "recent_hosp_12m",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.0899,
+          "cover": 163.557,
+          "left": {
+            "leaf": -0.069734,
+            "cover": 129.9455
+          },
+          "right": {
+            "leaf": -0.019522,
+            "cover": 33.6115
+          }
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.642,
+          "cover": 79.6309,
+          "left": {
+            "leaf": -0.006312,
+            "cover": 57.8127
+          },
+          "right": {
+            "leaf": 0.057724,
+            "cover": 21.8182
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": true,
+        "gain": 13.4288,
+        "cover": 146.227,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.0012,
+          "cover": 84.0579,
+          "left": {
+            "leaf": 0.011081,
+            "cover": 70.473
+          },
+          "right": {
+            "leaf": 0.080141,
+            "cover": 13.5849
+          }
+        },
+        "right": {
+          "leaf": 0.098774,
+          "cover": 62.1691
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 52.7232,
+      "cover": 386.2583,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 6.5,
+        "default_left": true,
+        "gain": 21.3287,
+        "cover": 239.8706,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 4.6222,
+          "cover": 171.8618,
+          "left": {
+            "leaf": -0.074554,
+            "cover": 91.7861
+          },
+          "right": {
+            "leaf": -0.032449,
+            "cover": 80.0756
+          }
+        },
+        "right": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.7859,
+          "cover": 68.0089,
+          "left": {
+            "leaf": 0.040157,
+            "cover": 46.3623
+          },
+          "right": {
+            "leaf": -0.012728,
+            "cover": 21.6466
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 3.5,
+        "default_left": true,
+        "gain": 8.5539,
+        "cover": 146.3876,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.9597,
+          "cover": 93.4074,
+          "left": {
+            "leaf": 0.009825,
+            "cover": 55.5934
+          },
+          "right": {
+            "leaf": 0.06712,
+            "cover": 37.814
+          }
+        },
+        "right": {
+          "leaf": 0.096244,
+          "cover": 52.9802
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 38.3332,
+      "cover": 381.8454,
+      "left": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 15.3736,
+        "cover": 239.5746,
+        "left": {
+          "feature": "age_years",
+          "threshold": 2.5,
+          "default_left": false,
+          "gain": 4.4249,
+          "cover": 152.4823,
+          "left": {
+            "leaf": 0.035271,
+            "cover": 7.1506
+          },
+          "right": {
+            "leaf": -0.054962,
+            "cover": 145.3317
+          }
+        },
+        "right": {
+          "feature": "age_65_plus",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.0371,
+          "cover": 87.0923,
+          "left": {
+            "leaf": 0.003269,
+            "cover": 76.0705
+          },
+          "right": {
+            "leaf": 0.067716,
+            "cover": 11.0218
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 8.1651,
+        "cover": 142.2707,
+        "left": {
+          "feature": "age_years",
+          "threshold": 21.5,
+          "default_left": true,
+          "gain": 4.6898,
+          "cover": 98.0091,
+          "left": {
+            "leaf": 0.067755,
+            "cover": 31.2025
+          },
+          "right": {
+            "leaf": 0.010784,
+            "cover": 66.8066
+          }
+        },
+        "right": {
+          "leaf": 0.093493,
+          "cover": 44.2616
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 35.2739,
+      "cover": 377.8119,
+      "left": {
+        "feature": "prior_abx_yes",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 11.168,
+        "cover": 192.6382,
+        "left": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.3359,
+          "cover": 100.5544,
+          "left": {
+            "leaf": -0.070653,
+            "cover": 92.5332
+          },
+          "right": {
+            "leaf": 0.000322,
+            "cover": 8.0212
+          }
+        },
+        "right": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 5.2198,
+          "cover": 92.0838,
+          "left": {
+            "leaf": -0.016958,
+            "cover": 83.1005
+          },
+          "right": {
+            "leaf": 0.071456,
+            "cover": 8.9833
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 9.5816,
+        "cover": 185.1736,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 9.637,
+          "cover": 126.4199,
+          "left": {
+            "leaf": -0.004533,
+            "cover": 92.8126
+          },
+          "right": {
+            "leaf": 0.069494,
+            "cover": 33.6073
+          }
+        },
+        "right": {
+          "leaf": 0.075245,
+          "cover": 58.7537
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 28.2611,
+      "cover": 367.4924,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 13.1956,
+        "cover": 231.1593,
+        "left": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.3091,
+          "cover": 131.0478,
+          "left": {
+            "leaf": -0.053545,
+            "cover": 118.3317
+          },
+          "right": {
+            "leaf": 0.002644,
+            "cover": 12.716
+          }
+        },
+        "right": {
+          "feature": "sector_animal",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.7507,
+          "cover": 100.1115,
+          "left": {
+            "leaf": 0.02395,
+            "cover": 68.0026
+          },
+          "right": {
+            "leaf": -0.019389,
+            "cover": 32.1089
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 7.4339,
+        "cover": 136.3331,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 5.6903,
+          "cover": 94.906,
+          "left": {
+            "leaf": 0.000923,
+            "cover": 57.755
+          },
+          "right": {
+            "leaf": 0.061388,
+            "cover": 37.151
+          }
+        },
+        "right": {
+          "leaf": 0.087499,
+          "cover": 41.4271
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 26.3651,
+      "cover": 366.2978,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": true,
+        "gain": 12.278,
+        "cover": 229.0122,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 5.1289,
+          "cover": 122.2514,
+          "left": {
+            "leaf": -0.05967,
+            "cover": 108.7999
+          },
+          "right": {
+            "leaf": 0.017962,
+            "cover": 13.4514
+          }
+        },
+        "right": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.3358,
+          "cover": 106.7608,
+          "left": {
+            "leaf": -0.002383,
+            "cover": 97.6993
+          },
+          "right": {
+            "leaf": 0.068362,
+            "cover": 9.0615
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": true,
+        "gain": 10.0599,
+        "cover": 137.2856,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 5.6715,
+          "cover": 84.1741,
+          "left": {
+            "leaf": -0.005213,
+            "cover": 62.098
+          },
+          "right": {
+            "leaf": 0.064317,
+            "cover": 22.0761
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 3.5,
+          "default_left": true,
+          "gain": 0.0987,
+          "cover": 53.1116,
+          "left": {
+            "leaf": 0.04085,
+            "cover": 9.4998
+          },
+          "right": {
+            "leaf": 0.087775,
+            "cover": 43.6118
+          }
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 22.6934,
+      "cover": 365.7568,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": true,
+        "gain": 6.4501,
+        "cover": 188.4456,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.4803,
+          "cover": 123.9177,
+          "left": {
+            "leaf": -0.048589,
+            "cover": 111.4911
+          },
+          "right": {
+            "leaf": 0.009104,
+            "cover": 12.4265
+          }
+        },
+        "right": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.2143,
+          "cover": 64.5279,
+          "left": {
+            "leaf": 0.019807,
+            "cover": 45.2848
+          },
+          "right": {
+            "leaf": -0.029044,
+            "cover": 19.2432
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 7.5,
+        "default_left": true,
+        "gain": 9.297,
+        "cover": 177.3112,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 7.1381,
+          "cover": 141.3769,
+          "left": {
+            "leaf": 0.001577,
+            "cover": 104.3613
+          },
+          "right": {
+            "leaf": 0.062646,
+            "cover": 37.0155
+          }
+        },
+        "right": {
+          "leaf": 0.086478,
+          "cover": 35.9343
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 17.8207,
+      "cover": 365.1635,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": true,
+        "gain": 10.2811,
+        "cover": 231.5836,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.56,
+          "cover": 156.1313,
+          "left": {
+            "leaf": -0.042958,
+            "cover": 140.967
+          },
+          "right": {
+            "leaf": 0.017975,
+            "cover": 15.1643
+          }
+        },
+        "right": {
+          "feature": "sector_human",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.8445,
+          "cover": 75.4523,
+          "left": {
+            "leaf": -0.010391,
+            "cover": 37.9631
+          },
+          "right": {
+            "leaf": 0.044177,
+            "cover": 37.4892
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 6.3202,
+        "cover": 133.5799,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.8753,
+          "cover": 88.5223,
+          "left": {
+            "leaf": 0.003593,
+            "cover": 74.0122
+          },
+          "right": {
+            "leaf": 0.069381,
+            "cover": 14.5101
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 7.5,
+          "default_left": true,
+          "gain": 0.6338,
+          "cover": 45.0576,
+          "left": {
+            "leaf": 0.044005,
+            "cover": 20.3573
+          },
+          "right": {
+            "leaf": 0.088952,
+            "cover": 24.7003
+          }
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 17.0951,
+      "cover": 365.7949,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 11.7521,
+        "cover": 315.5787,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 2.5,
+          "default_left": true,
+          "gain": 9.5118,
+          "cover": 279.2934,
+          "left": {
+            "leaf": -0.038753,
+            "cover": 163.119
+          },
+          "right": {
+            "leaf": 0.006576,
+            "cover": 116.1745
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 1.0276,
+          "cover": 36.2852,
+          "left": {
+            "leaf": 0.018892,
+            "cover": 14.386
+          },
+          "right": {
+            "leaf": 0.068605,
+            "cover": 21.8993
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": true,
+        "gain": 1.2643,
+        "cover": 50.2162,
+        "left": {
+          "feature": "age_years",
+          "threshold": 39.5,
+          "default_left": true,
+          "gain": 0.7999,
+          "cover": 31.5826,
+          "left": {
+            "leaf": 0.05892,
+            "cover": 17.907
+          },
+          "right": {
+            "leaf": 0.012842,
+            "cover": 13.6755
+          }
+        },
+        "right": {
+          "leaf": 0.090397,
+          "cover": 18.6337
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 16.9935,
+      "cover": 359.8101,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": false,
+        "gain": 7.2629,
+        "cover": 230.2781,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.9846,
+          "cover": 95.159,
+          "left": {
+            "leaf": -0.049924,
+            "cover": 84.6928
+          },
+          "right": {
+            "leaf": 0.007272,
+            "cover": 10.4663
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 10.5,
+          "default_left": true,
+          "gain": 3.1736,
+          "cover": 135.1191,
+          "left": {
+            "leaf": -0.011255,
+            "cover": 99.9023
+          },
+          "right": {
+            "leaf": 0.031109,
+            "cover": 35.2168
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_long",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 5.2789,
+        "cover": 129.532,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.0792,
+          "cover": 94.9475,
+          "left": {
+            "leaf": 0.002543,
+            "cover": 60.082
+          },
+          "right": {
+            "leaf": 0.048353,
+            "cover": 34.8655
+          }
+        },
+        "right": {
+          "leaf": 0.075795,
+          "cover": 34.5845
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 15.7312,
+      "cover": 344.3651,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 10.5,
+        "default_left": true,
+        "gain": 4.9189,
+        "cover": 174.2285,
+        "left": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.3837,
+          "cover": 147.4791,
+          "left": {
+            "leaf": -0.039519,
+            "cover": 135.5127
+          },
+          "right": {
+            "leaf": 0.025489,
+            "cover": 11.9664
+          }
+        },
+        "right": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.2816,
+          "cover": 26.7493,
+          "left": {
+            "leaf": 0.039905,
+            "cover": 10.6989
+          },
+          "right": {
+            "leaf": 0.006149,
+            "cover": 16.0504
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 6.5,
+        "default_left": true,
+        "gain": 8.098,
+        "cover": 170.1367,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 6.8134,
+          "cover": 135.081,
+          "left": {
+            "leaf": 0.002134,
+            "cover": 121.4916
+          },
+          "right": {
+            "leaf": 0.08694,
+            "cover": 13.5894
+          }
+        },
+        "right": {
+          "leaf": 0.076484,
+          "cover": 35.0556
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 13.3145,
+      "cover": 349.0154,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": false,
+        "gain": 5.6138,
+        "cover": 222.1027,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.7442,
+          "cover": 80.974,
+          "left": {
+            "leaf": -0.048486,
+            "cover": 59.001
+          },
+          "right": {
+            "leaf": -0.016121,
+            "cover": 21.973
+          }
+        },
+        "right": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.833,
+          "cover": 141.1287,
+          "left": {
+            "leaf": -0.006158,
+            "cover": 128.6074
+          },
+          "right": {
+            "leaf": 0.051336,
+            "cover": 12.5212
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 7.5,
+        "default_left": true,
+        "gain": 5.4402,
+        "cover": 126.9127,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.192,
+          "cover": 106.7925,
+          "left": {
+            "leaf": 0.006114,
+            "cover": 78.5519
+          },
+          "right": {
+            "leaf": 0.060249,
+            "cover": 28.2405
+          }
+        },
+        "right": {
+          "leaf": 0.088828,
+          "cover": 20.1203
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 10.4613,
+      "cover": 346.337,
+      "left": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 6.4551,
+        "cover": 302.0471,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.4484,
+          "cover": 217.6252,
+          "left": {
+            "leaf": -0.025906,
+            "cover": 191.0266
+          },
+          "right": {
+            "leaf": 0.020484,
+            "cover": 26.5987
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 29.0,
+          "default_left": false,
+          "gain": 2.1541,
+          "cover": 84.4218,
+          "left": {
+            "leaf": 0.058312,
+            "cover": 15.7366
+          },
+          "right": {
+            "leaf": 0.008755,
+            "cover": 68.6852
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": true,
+        "gain": 0.861,
+        "cover": 44.2899,
+        "left": {
+          "leaf": 0.067121,
+          "cover": 27.7824
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 53.5,
+          "default_left": true,
+          "gain": 0.0468,
+          "cover": 16.5075,
+          "left": {
+            "leaf": 0.002125,
+            "cover": 6.8036
+          },
+          "right": {
+            "leaf": 0.034295,
+            "cover": 9.7039
+          }
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 11.3208,
+      "cover": 346.9703,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 10.5,
+        "default_left": true,
+        "gain": 8.1205,
+        "cover": 302.6854,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.2866,
+          "cover": 263.0515,
+          "left": {
+            "leaf": -0.026283,
+            "cover": 192.3898
+          },
+          "right": {
+            "leaf": 0.009009,
+            "cover": 70.6616
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 82.5,
+          "default_left": false,
+          "gain": 1.8727,
+          "cover": 39.634,
+          "left": {
+            "leaf": 0.06326,
+            "cover": 22.5396
+          },
+          "right": {
+            "leaf": 0.007137,
+            "cover": 17.0944
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": true,
+        "gain": 1.6475,
+        "cover": 44.2849,
+        "left": {
+          "leaf": 0.073805,
+          "cover": 27.3668
+        },
+        "right": {
+          "feature": "prior_abx_yes",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.6868,
+          "cover": 16.9181,
+          "left": {
+            "leaf": -0.008851,
+            "cover": 11.9181
+          },
+          "right": {
+            "leaf": 0.067595,
+            "cover": 5.0
+          }
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 10.5053,
+      "cover": 344.2002,
+      "left": {
+        "feature": "age_years",
+        "threshold": 3.5,
+        "default_left": false,
+        "gain": 4.0621,
+        "cover": 177.8958,
+        "left": {
+          "leaf": 0.059742,
+          "cover": 7.8452
+        },
+        "right": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.7717,
+          "cover": 170.0506,
+          "left": {
+            "leaf": -0.025979,
+            "cover": 152.807
+          },
+          "right": {
+            "leaf": 0.02454,
+            "cover": 17.2436
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": false,
+        "gain": 6.0429,
+        "cover": 166.3044,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.0639,
+          "cover": 72.5775,
+          "left": {
+            "leaf": -0.012691,
+            "cover": 63.3175
+          },
+          "right": {
+            "leaf": 0.066353,
+            "cover": 9.26
+          }
+        },
+        "right": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.7657,
+          "cover": 93.7269,
+          "left": {
+            "leaf": 0.057761,
+            "cover": 64.5807
+          },
+          "right": {
+            "leaf": 0.017815,
+            "cover": 29.1463
+          }
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 8.884,
+      "cover": 338.0137,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.5418,
+        "cover": 179.6328,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 5.5,
+          "default_left": true,
+          "gain": 2.7627,
+          "cover": 162.1677,
+          "left": {
+            "leaf": -0.035154,
+            "cover": 103.2439
+          },
+          "right": {
+            "leaf": -0.001183,
+            "cover": 58.9239
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 1.6347,
+          "cover": 17.4651,
+          "left": {
+            "leaf": -0.009733,
+            "cover": 7.9606
+          },
+          "right": {
+            "leaf": 0.063072,
+            "cover": 9.5044
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 7.5,
+        "default_left": true,
+        "gain": 6.8031,
+        "cover": 158.3809,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.5106,
+          "cover": 134.2883,
+          "left": {
+            "leaf": 0.001963,
+            "cover": 118.9761
+          },
+          "right": {
+            "leaf": 0.068644,
+            "cover": 15.3121
+          }
+        },
+        "right": {
+          "leaf": 0.078738,
+          "cover": 24.0926
+        }
+      }
+    },
+    {
+      "feature": "prior_abx_yes",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 8.6339,
+      "cover": 339.752,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 5.2072,
+        "cover": 192.2173,
+        "left": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.4239,
+          "cover": 173.8167,
+          "left": {
+            "leaf": -0.039119,
+            "cover": 104.4281
+          },
+          "right": {
+            "leaf": 0.000911,
+            "cover": 69.3886
+          }
+        },
+        "right": {
+          "feature": "recent_hosp_12m",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.5737,
+          "cover": 18.4005,
+          "left": {
+            "leaf": 0.007928,
+            "cover": 7.7359
+          },
+          "right": {
+            "leaf": 0.060344,
+            "cover": 10.6647
+          }
+        }
+      },
+      "right": {
+        "feature": "hosp_origin",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 4.5954,
+        "cover": 147.5348,
+        "left": {
+          "feature": "age_65_plus",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.9182,
+          "cover": 108.14,
+          "left": {
+            "leaf": -9.9e-05,
+            "cover": 93.495
+          },
+          "right": {
+            "leaf": 0.056111,
+            "cover": 14.645
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 7.5,
+          "default_left": true,
+          "gain": 0.7624,
+          "cover": 39.3948,
+          "left": {
+            "leaf": 0.034241,
+            "cover": 22.6853
+          },
+          "right": {
+            "leaf": 0.079478,
+            "cover": 16.7095
+          }
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 6.3513,
+      "cover": 330.0809,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 5.3396,
+        "cover": 288.9961,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 2.5,
+          "default_left": false,
+          "gain": 3.6353,
+          "cover": 256.0142,
+          "left": {
+            "leaf": -0.025573,
+            "cover": 108.4247
+          },
+          "right": {
+            "leaf": 0.004143,
+            "cover": 147.5896
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 7.5,
+          "default_left": false,
+          "gain": 1.032,
+          "cover": 32.9819,
+          "left": {
+            "leaf": 0.018444,
+            "cover": 19.2801
+          },
+          "right": {
+            "leaf": 0.067882,
+            "cover": 13.7018
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_yes",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.0384,
+        "cover": 41.0848,
+        "left": {
+          "feature": "age_65_plus",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.2854,
+          "cover": 28.0504,
+          "left": {
+            "leaf": 0.035781,
+            "cover": 23.2482
+          },
+          "right": {
+            "leaf": -0.005428,
+            "cover": 4.8022
+          }
+        },
+        "right": {
+          "leaf": 0.077137,
+          "cover": 13.0344
+        }
+      }
+    },
+    {
+      "feature": "prior_antibiotic_days",
+      "threshold": 1.0,
+      "default_left": false,
+      "gain": 7.2126,
+      "cover": 331.5867,
+      "left": {
+        "feature": "age_years",
+        "threshold": 16.5,
+        "default_left": false,
+        "gain": 3.3083,
+        "cover": 128.9811,
+        "left": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.8619,
+          "cover": 20.3449,
+          "left": {
+            "leaf": -0.010768,
+            "cover": 7.1374
+          },
+          "right": {
+            "leaf": 0.043372,
+            "cover": 13.2075
+          }
+        },
+        "right": {
+          "feature": "specimen_blood",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.7218,
+          "cover": 108.6361,
+          "left": {
+            "leaf": -0.03518,
+            "cover": 86.7438
+          },
+          "right": {
+            "leaf": 0.004595,
+            "cover": 21.8924
+          }
+        }
+      },
+      "right": {
+        "feature": "hosp_origin",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.9973,
+        "cover": 202.6056,
+        "left": {
+          "feature": "age_years",
+          "threshold": 77.5,
+          "default_left": true,
+          "gain": 2.0544,
+          "cover": 139.147,
+          "left": {
+            "leaf": 0.002417,
+            "cover": 134.3685
+          },
+          "right": {
+            "leaf": 0.071923,
+            "cover": 4.7786
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 7.5,
+          "default_left": true,
+          "gain": 1.5181,
+          "cover": 63.4586,
+          "left": {
+            "leaf": 0.029234,
+            "cover": 48.2163
+          },
+          "right": {
+            "leaf": 0.077044,
+            "cover": 15.2423
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_esbl_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 5.1917,
+      "cover": 325.2929,
+      "left": {
+        "feature": "age_years",
+        "threshold": 19.5,
+        "default_left": false,
+        "gain": 4.9831,
+        "cover": 286.3825,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.6478,
+          "cover": 50.4567,
+          "left": {
+            "leaf": 0.014339,
+            "cover": 39.3751
+          },
+          "right": {
+            "leaf": 0.067878,
+            "cover": 11.0816
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 62.5,
+          "default_left": true,
+          "gain": 6.0353,
+          "cover": 235.9258,
+          "left": {
+            "leaf": -0.022691,
+            "cover": 189.8585
+          },
+          "right": {
+            "leaf": 0.025817,
+            "cover": 46.0673
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": false,
+        "gain": 1.2361,
+        "cover": 38.9103,
+        "left": {
+          "leaf": 0.068672,
+          "cover": 14.7616
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.2715,
+          "cover": 24.1488,
+          "left": {
+            "leaf": -0.011074,
+            "cover": 11.6666
+          },
+          "right": {
+            "leaf": 0.044938,
+            "cover": 12.4821
+          }
+        }
+      }
+    },
+    {
+      "feature": "hosp_origin",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 5.6837,
+      "cover": 330.1392,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 10.5,
+        "default_left": true,
+        "gain": 3.1854,
+        "cover": 216.2307,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 1.3281,
+          "cover": 183.2509,
+          "left": {
+            "leaf": -0.027426,
+            "cover": 78.7504
+          },
+          "right": {
+            "leaf": -0.004941,
+            "cover": 104.5005
+          }
+        },
+        "right": {
+          "feature": "sector_human",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.333,
+          "cover": 32.9798,
+          "left": {
+            "leaf": 0.008053,
+            "cover": 16.4338
+          },
+          "right": {
+            "leaf": 0.040521,
+            "cover": 16.546
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 7.5,
+        "default_left": true,
+        "gain": 2.5065,
+        "cover": 113.9085,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.0348,
+          "cover": 99.4579,
+          "left": {
+            "leaf": 0.00372,
+            "cover": 74.0903
+          },
+          "right": {
+            "leaf": 0.052277,
+            "cover": 25.3677
+          }
+        },
+        "right": {
+          "leaf": 0.070446,
+          "cover": 14.4505
+        }
+      }
+    },
+    {
+      "feature": "prior_esbl_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 6.4104,
+      "cover": 326.1132,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 5.4864,
+        "cover": 286.0432,
+        "left": {
+          "feature": "prior_abx_yes",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 4.5234,
+          "cover": 254.8014,
+          "left": {
+            "leaf": -0.024844,
+            "cover": 141.3421
+          },
+          "right": {
+            "leaf": 0.007995,
+            "cover": 113.4593
+          }
+        },
+        "right": {
+          "feature": "recent_hosp_12m",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.5749,
+          "cover": 31.2419,
+          "left": {
+            "leaf": 0.009514,
+            "cover": 15.0313
+          },
+          "right": {
+            "leaf": 0.067625,
+            "cover": 16.2105
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": false,
+        "gain": 2.2747,
+        "cover": 40.07,
+        "left": {
+          "leaf": 0.081947,
+          "cover": 15.1929
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 58.5,
+          "default_left": false,
+          "gain": 1.0839,
+          "cover": 24.877,
+          "left": {
+            "leaf": -0.021866,
+            "cover": 6.3886
+          },
+          "right": {
+            "leaf": 0.03496,
+            "cover": 18.4884
+          }
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 6.4805,
+      "cover": 316.2128,
+      "left": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.8479,
+        "cover": 278.6561,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 5.5601,
+          "cover": 205.5149,
+          "left": {
+            "leaf": -0.023916,
+            "cover": 177.6621
+          },
+          "right": {
+            "leaf": 0.033145,
+            "cover": 27.8528
+          }
+        },
+        "right": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.0664,
+          "cover": 73.1412,
+          "left": {
+            "leaf": 0.007912,
+            "cover": 64.8242
+          },
+          "right": {
+            "leaf": 0.068452,
+            "cover": 8.317
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 1.0,
+        "default_left": true,
+        "gain": 0.709,
+        "cover": 37.5567,
+        "left": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.2902,
+          "cover": 26.2092,
+          "left": {
+            "leaf": 0.046527,
+            "cover": 17.6556
+          },
+          "right": {
+            "leaf": -0.01156,
+            "cover": 8.5536
+          }
+        },
+        "right": {
+          "leaf": 0.072977,
+          "cover": 11.3474
+        }
+      }
+    },
+    {
+      "feature": "prior_antibiotic_days",
+      "threshold": 7.5,
+      "default_left": true,
+      "gain": 4.1383,
+      "cover": 319.2563,
+      "left": {
+        "feature": "high_burden_county",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 5.5488,
+        "cover": 252.3559,
+        "left": {
+          "feature": "age_years",
+          "threshold": 62.5,
+          "default_left": true,
+          "gain": 2.0208,
+          "cover": 111.6876,
+          "left": {
+            "leaf": -0.034768,
+            "cover": 90.0461
+          },
+          "right": {
+            "leaf": 0.007703,
+            "cover": 21.6415
+          }
+        },
+        "right": {
+          "feature": "hosp12_unknown",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.1283,
+          "cover": 140.6683,
+          "left": {
+            "leaf": 0.021997,
+            "cover": 97.6328
+          },
+          "right": {
+            "leaf": -0.017589,
+            "cover": 43.0355
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 50.5,
+        "default_left": false,
+        "gain": 2.5065,
+        "cover": 66.9003,
+        "left": {
+          "leaf": 0.057882,
+          "cover": 24.3976
+        },
+        "right": {
+          "feature": "age_65_plus",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.0789,
+          "cover": 42.5027,
+          "left": {
+            "leaf": -0.010135,
+            "cover": 33.6804
+          },
+          "right": {
+            "leaf": 0.064672,
+            "cover": 8.8223
+          }
+        }
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 19.5,
+      "default_left": false,
+      "gain": 6.5066,
+      "cover": 315.2378,
+      "left": {
+        "feature": "high_burden_county",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.0442,
+        "cover": 53.6563,
+        "left": {
+          "feature": "prior_abx_yes",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.5859,
+          "cover": 23.4651,
+          "left": {
+            "leaf": -0.018073,
+            "cover": 14.6591
+          },
+          "right": {
+            "leaf": 0.059898,
+            "cover": 8.806
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 4.5,
+          "default_left": true,
+          "gain": 0.0041,
+          "cover": 30.1912,
+          "left": {
+            "leaf": 0.061264,
+            "cover": 21.2317
+          },
+          "right": {
+            "leaf": 0.024859,
+            "cover": 8.9595
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 76.5,
+        "default_left": true,
+        "gain": 4.3864,
+        "cover": 261.5816,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 10.5,
+          "default_left": true,
+          "gain": 3.4097,
+          "cover": 243.6101,
+          "left": {
+            "leaf": -0.018429,
+            "cover": 213.9574
+          },
+          "right": {
+            "leaf": 0.025204,
+            "cover": 29.6527
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 2.5,
+          "default_left": true,
+          "gain": 0.0723,
+          "cover": 17.9715,
+          "left": {
+            "leaf": 0.025828,
+            "cover": 11.8403
+          },
+          "right": {
+            "leaf": 0.067853,
+            "cover": 6.1313
+          }
+        }
+      }
+    },
+    {
+      "feature": "ward_icu",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 3.8541,
+      "cover": 319.3436,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.0845,
+        "cover": 282.4765,
+        "left": {
+          "feature": "specimen_blood",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.8965,
+          "cover": 251.3151,
+          "left": {
+            "leaf": -0.01146,
+            "cover": 205.1814
+          },
+          "right": {
+            "leaf": 0.016638,
+            "cover": 46.1337
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 39.5,
+          "default_left": false,
+          "gain": 0.9253,
+          "cover": 31.1614,
+          "left": {
+            "leaf": 0.06383,
+            "cover": 9.9963
+          },
+          "right": {
+            "leaf": 0.014767,
+            "cover": 21.1651
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_abx_yes",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 0.8522,
+        "cover": 36.8671,
+        "left": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.2937,
+          "cover": 26.5897,
+          "left": {
+            "leaf": 0.041868,
+            "cover": 17.6836
+          },
+          "right": {
+            "leaf": -0.014971,
+            "cover": 8.906
+          }
+        },
+        "right": {
+          "leaf": 0.070256,
+          "cover": 10.2775
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 3.4579,
+      "cover": 318.7582,
+      "left": {
+        "feature": "age_under_5",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.138,
+        "cover": 312.4201,
+        "left": {
+          "feature": "age_65_plus",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.5257,
+          "cover": 272.6922,
+          "left": {
+            "leaf": -0.010141,
+            "cover": 223.1136
+          },
+          "right": {
+            "leaf": 0.020666,
+            "cover": 49.5786
+          }
+        },
+        "right": {
+          "feature": "pathogen_sau",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.2534,
+          "cover": 39.728,
+          "left": {
+            "leaf": 0.041357,
+            "cover": 34.0568
+          },
+          "right": {
+            "leaf": -0.018798,
+            "cover": 5.6712
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.079424,
+        "cover": 6.3381
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 4.8824,
+      "cover": 312.8214,
+      "left": {
+        "feature": "ward_icu",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 4.714,
+        "cover": 306.2733,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.6464,
+          "cover": 272.685,
+          "left": {
+            "leaf": -0.014511,
+            "cover": 242.3814
+          },
+          "right": {
+            "leaf": 0.029691,
+            "cover": 30.3036
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": true,
+          "gain": 0.6408,
+          "cover": 33.5884,
+          "left": {
+            "leaf": 0.022181,
+            "cover": 24.547
+          },
+          "right": {
+            "leaf": 0.067011,
+            "cover": 9.0414
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.087948,
+        "cover": 6.548
+      }
+    },
+    {
+      "feature": "prior_esbl_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 3.2487,
+      "cover": 313.5148,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.6477,
+        "cover": 278.8484,
+        "left": {
+          "feature": "age_years",
+          "threshold": 76.5,
+          "default_left": true,
+          "gain": 2.1195,
+          "cover": 249.1111,
+          "left": {
+            "leaf": -0.011011,
+            "cover": 233.7222
+          },
+          "right": {
+            "leaf": 0.034466,
+            "cover": 15.3889
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 76.0,
+          "default_left": false,
+          "gain": 0.2594,
+          "cover": 29.7373,
+          "left": {
+            "leaf": 0.047848,
+            "cover": 18.5838
+          },
+          "right": {
+            "leaf": 0.01233,
+            "cover": 11.1535
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": true,
+        "gain": 0.7454,
+        "cover": 34.6664,
+        "left": {
+          "feature": "age_years",
+          "threshold": 17.0,
+          "default_left": true,
+          "gain": 0.1122,
+          "cover": 21.0349,
+          "left": {
+            "leaf": 0.030685,
+            "cover": 13.9571
+          },
+          "right": {
+            "leaf": 0.073734,
+            "cover": 7.0779
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 63.5,
+          "default_left": true,
+          "gain": 1.3311,
+          "cover": 13.6314,
+          "left": {
+            "leaf": -0.022239,
+            "cover": 8.3408
+          },
+          "right": {
+            "leaf": 0.049012,
+            "cover": 5.2907
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 4.7427,
+      "cover": 314.0004,
+      "left": {
+        "feature": "hosp12_unknown",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.1084,
+        "cover": 307.8067,
+        "left": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.5254,
+          "cover": 203.9358,
+          "left": {
+            "leaf": -0.006017,
+            "cover": 90.4092
+          },
+          "right": {
+            "leaf": 0.021943,
+            "cover": 113.5267
+          }
+        },
+        "right": {
+          "feature": "prior_abx_long",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.4128,
+          "cover": 103.8709,
+          "left": {
+            "leaf": -0.024909,
+            "cover": 58.3413
+          },
+          "right": {
+            "leaf": -0.005361,
+            "cover": 45.5296
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.093069,
+        "cover": 6.1937
+      }
+    },
+    {
+      "feature": "prior_esbl_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 3.346,
+      "cover": 305.9901,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.315,
+        "cover": 272.4426,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 2.9561,
+          "cover": 242.1411,
+          "left": {
+            "leaf": -0.021681,
+            "cover": 94.56
+          },
+          "right": {
+            "leaf": 0.006371,
+            "cover": 147.581
+          }
+        },
+        "right": {
+          "feature": "recent_hosp_12m",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.1601,
+          "cover": 30.3016,
+          "left": {
+            "leaf": 0.010706,
+            "cover": 16.3725
+          },
+          "right": {
+            "leaf": 0.062591,
+            "cover": 13.9291
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 39.5,
+        "default_left": true,
+        "gain": 1.6426,
+        "cover": 33.5475,
+        "left": {
+          "feature": "age_years",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.1726,
+          "cover": 21.1456,
+          "left": {
+            "leaf": 0.030439,
+            "cover": 10.0663
+          },
+          "right": {
+            "leaf": 0.077452,
+            "cover": 11.0793
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 62.5,
+          "default_left": true,
+          "gain": 2.0273,
+          "cover": 12.4018,
+          "left": {
+            "leaf": -0.041229,
+            "cover": 6.2749
+          },
+          "right": {
+            "leaf": 0.045759,
+            "cover": 6.1269
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 4.8067,
+      "cover": 313.665,
+      "left": {
+        "feature": "high_burden_county",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.366,
+        "cover": 307.5044,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 10.5,
+          "default_left": true,
+          "gain": 5.061,
+          "cover": 134.8341,
+          "left": {
+            "leaf": -0.023866,
+            "cover": 121.3749
+          },
+          "right": {
+            "leaf": 0.050101,
+            "cover": 13.4592
+          }
+        },
+        "right": {
+          "feature": "hosp12_unknown",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.8258,
+          "cover": 172.6703,
+          "left": {
+            "leaf": 0.018278,
+            "cover": 110.9981
+          },
+          "right": {
+            "leaf": -0.014687,
+            "cover": 61.6722
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.089822,
+        "cover": 6.1607
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 3.6687,
+      "cover": 311.7917,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.7978,
+        "cover": 305.8882,
+        "left": {
+          "feature": "age_under_5",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.1702,
+          "cover": 274.4946,
+          "left": {
+            "leaf": -0.008084,
+            "cover": 240.3432
+          },
+          "right": {
+            "leaf": 0.025071,
+            "cover": 34.1514
+          }
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.7922,
+          "cover": 31.3936,
+          "left": {
+            "leaf": 0.012075,
+            "cover": 17.5479
+          },
+          "right": {
+            "leaf": 0.056559,
+            "cover": 13.8457
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.083606,
+        "cover": 5.9035
+      }
+    },
+    {
+      "feature": "specimen_blood",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.5813,
+      "cover": 301.7126,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": false,
+        "gain": 2.4176,
+        "cover": 243.8224,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.3446,
+          "cover": 132.5236,
+          "left": {
+            "leaf": -0.020408,
+            "cover": 119.4761
+          },
+          "right": {
+            "leaf": 0.021024,
+            "cover": 13.0475
+          }
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.4084,
+          "cover": 111.2988,
+          "left": {
+            "leaf": 0.000104,
+            "cover": 82.7951
+          },
+          "right": {
+            "leaf": 0.032701,
+            "cover": 28.5037
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 1.3429,
+        "cover": 57.8902,
+        "left": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.215,
+          "cover": 37.5742,
+          "left": {
+            "leaf": 0.024599,
+            "cover": 25.0525
+          },
+          "right": {
+            "leaf": -0.022256,
+            "cover": 12.5217
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 48.5,
+          "default_left": true,
+          "gain": 0.3195,
+          "cover": 20.316,
+          "left": {
+            "leaf": 0.063416,
+            "cover": 12.8862
+          },
+          "right": {
+            "leaf": 0.015655,
+            "cover": 7.4298
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_esbl_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.606,
+      "cover": 305.2168,
+      "left": {
+        "feature": "pathogen_eco",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 3.1189,
+        "cover": 271.7429,
+        "left": {
+          "feature": "age_under_5",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.8941,
+          "cover": 192.4717,
+          "left": {
+            "leaf": -0.000272,
+            "cover": 171.489
+          },
+          "right": {
+            "leaf": 0.046625,
+            "cover": 20.9827
+          }
+        },
+        "right": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.6568,
+          "cover": 79.2712,
+          "left": {
+            "leaf": -0.0317,
+            "cover": 70.9656
+          },
+          "right": {
+            "leaf": 0.036149,
+            "cover": 8.3055
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 7.5,
+        "default_left": true,
+        "gain": 0.2856,
+        "cover": 33.4739,
+        "left": {
+          "feature": "hosp12_unknown",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.0625,
+          "cover": 26.9096,
+          "left": {
+            "leaf": 0.028897,
+            "cover": 19.314
+          },
+          "right": {
+            "leaf": 0.00044,
+            "cover": 7.5956
+          }
+        },
+        "right": {
+          "leaf": 0.060049,
+          "cover": 6.5643
+        }
+      }
+    },
+    {
+      "feature": "prior_antibiotic_days",
+      "threshold": 1.0,
+      "default_left": false,
+      "gain": 2.1611,
+      "cover": 307.0383,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.7354,
+        "cover": 120.8259,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.8285,
+          "cover": 110.6946,
+          "left": {
+            "leaf": -0.024301,
+            "cover": 96.0013
+          },
+          "right": {
+            "leaf": 0.02158,
+            "cover": 14.6933
+          }
+        },
+        "right": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.5425,
+          "cover": 10.1313,
+          "left": {
+            "leaf": 0.000717,
+            "cover": 5.9864
+          },
+          "right": {
+            "leaf": 0.061322,
+            "cover": 4.1449
+          }
+        }
+      },
+      "right": {
+        "feature": "hosp_origin",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.3326,
+        "cover": 186.2123,
+        "left": {
+          "feature": "age_years",
+          "threshold": 2.5,
+          "default_left": false,
+          "gain": 1.5867,
+          "cover": 133.3552,
+          "left": {
+            "leaf": 0.049405,
+            "cover": 7.4035
+          },
+          "right": {
+            "leaf": -0.004323,
+            "cover": 125.9517
+          }
+        },
+        "right": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.1415,
+          "cover": 52.8572,
+          "left": {
+            "leaf": 0.017781,
+            "cover": 40.9711
+          },
+          "right": {
+            "leaf": 0.063218,
+            "cover": 11.8861
+          }
+        }
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 19.5,
+      "default_left": false,
+      "gain": 2.7144,
+      "cover": 304.9367,
+      "left": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.3505,
+        "cover": 50.9355,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.375,
+          "cover": 38.4373,
+          "left": {
+            "leaf": -0.000205,
+            "cover": 32.5053
+          },
+          "right": {
+            "leaf": 0.059,
+            "cover": 5.932
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": false,
+          "gain": 0.3283,
+          "cover": 12.4982,
+          "left": {
+            "leaf": 0.019111,
+            "cover": 5.7796
+          },
+          "right": {
+            "leaf": 0.079537,
+            "cover": 6.7186
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 62.5,
+        "default_left": true,
+        "gain": 2.7876,
+        "cover": 254.0012,
+        "left": {
+          "feature": "specimen_urine",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.7824,
+          "cover": 203.9959,
+          "left": {
+            "leaf": -0.005965,
+            "cover": 167.8749
+          },
+          "right": {
+            "leaf": -0.036685,
+            "cover": 36.121
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 66.5,
+          "default_left": true,
+          "gain": 0.8317,
+          "cover": 50.0053,
+          "left": {
+            "leaf": 0.054286,
+            "cover": 8.5987
+          },
+          "right": {
+            "leaf": 0.01094,
+            "cover": 41.4066
+          }
+        }
+      }
+    },
+    {
+      "feature": "recent_hosp_12m",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.3555,
+      "cover": 305.2253,
+      "left": {
+        "feature": "specimen_wound",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.6815,
+        "cover": 164.1008,
+        "left": {
+          "feature": "prior_abx_yes",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.5933,
+          "cover": 151.0838,
+          "left": {
+            "leaf": -0.028161,
+            "cover": 69.7051
+          },
+          "right": {
+            "leaf": -0.001719,
+            "cover": 81.3787
+          }
+        },
+        "right": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.6274,
+          "cover": 13.017,
+          "left": {
+            "leaf": -0.016495,
+            "cover": 5.9502
+          },
+          "right": {
+            "leaf": 0.064085,
+            "cover": 7.0668
+          }
+        }
+      },
+      "right": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.6999,
+        "cover": 141.1245,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 3.7041,
+          "cover": 108.5027,
+          "left": {
+            "leaf": -0.006951,
+            "cover": 95.5011
+          },
+          "right": {
+            "leaf": 0.058392,
+            "cover": 13.0016
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 47.0,
+          "default_left": true,
+          "gain": 0.153,
+          "cover": 32.6218,
+          "left": {
+            "leaf": 0.025014,
+            "cover": 18.6899
+          },
+          "right": {
+            "leaf": 0.057836,
+            "cover": 13.9319
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.6288,
+      "cover": 299.7475,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 6.5,
+        "default_left": true,
+        "gain": 2.2944,
+        "cover": 294.2058,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.8303,
+          "cover": 220.3759,
+          "left": {
+            "leaf": -0.015367,
+            "cover": 192.7969
+          },
+          "right": {
+            "leaf": 0.01876,
+            "cover": 27.579
+          }
+        },
+        "right": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.2098,
+          "cover": 73.8299,
+          "left": {
+            "leaf": 0.003965,
+            "cover": 61.9833
+          },
+          "right": {
+            "leaf": 0.059392,
+            "cover": 11.8466
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.068425,
+        "cover": 5.5417
+      }
+    },
+    {
+      "feature": "prior_antibiotic_days",
+      "threshold": 1.0,
+      "default_left": false,
+      "gain": 2.5041,
+      "cover": 302.7021,
+      "left": {
+        "feature": "specimen_blood",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.4069,
+        "cover": 116.7502,
+        "left": {
+          "feature": "prior_esbl_col",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.9834,
+          "cover": 91.1386,
+          "left": {
+            "leaf": -0.028974,
+            "cover": 78.5281
+          },
+          "right": {
+            "leaf": 0.009819,
+            "cover": 12.6105
+          }
+        },
+        "right": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.1659,
+          "cover": 25.6116,
+          "left": {
+            "leaf": -0.010537,
+            "cover": 11.9383
+          },
+          "right": {
+            "leaf": 0.042282,
+            "cover": 13.6733
+          }
+        }
+      },
+      "right": {
+        "feature": "ward_icu",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.2861,
+        "cover": 185.9519,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 10.5,
+          "default_left": true,
+          "gain": 1.0474,
+          "cover": 170.7265,
+          "left": {
+            "leaf": 0.000336,
+            "cover": 136.1533
+          },
+          "right": {
+            "leaf": 0.025707,
+            "cover": 34.5732
+          }
+        },
+        "right": {
+          "feature": "prior_abx_unknown",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.3433,
+          "cover": 15.2253,
+          "left": {
+            "leaf": 0.062342,
+            "cover": 7.7908
+          },
+          "right": {
+            "leaf": 0.012329,
+            "cover": 7.4346
+          }
+        }
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 76.5,
+      "default_left": true,
+      "gain": 1.9825,
+      "cover": 304.889,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 5.5,
+        "default_left": false,
+        "gain": 2.1728,
+        "cover": 286.7899,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.7053,
+          "cover": 151.0592,
+          "left": {
+            "leaf": -0.017965,
+            "cover": 137.3012
+          },
+          "right": {
+            "leaf": 0.026431,
+            "cover": 13.758
+          }
+        },
+        "right": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.5268,
+          "cover": 135.7307,
+          "left": {
+            "leaf": 7.6e-05,
+            "cover": 100.7591
+          },
+          "right": {
+            "leaf": 0.030737,
+            "cover": 34.9717
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 2.5,
+        "default_left": true,
+        "gain": 0.5764,
+        "cover": 18.0991,
+        "left": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.0737,
+          "cover": 12.2063,
+          "left": {
+            "leaf": -0.005449,
+            "cover": 5.8712
+          },
+          "right": {
+            "leaf": 0.029056,
+            "cover": 6.335
+          }
+        },
+        "right": {
+          "leaf": 0.067553,
+          "cover": 5.8928
+        }
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 19.5,
+      "default_left": false,
+      "gain": 1.9808,
+      "cover": 299.9786,
+      "left": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.2807,
+        "cover": 48.4539,
+        "left": {
+          "feature": "pathogen_aba",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.3856,
+          "cover": 37.1012,
+          "left": {
+            "leaf": 0.002639,
+            "cover": 31.7609
+          },
+          "right": {
+            "leaf": 0.041105,
+            "cover": 5.3403
+          }
+        },
+        "right": {
+          "leaf": 0.058257,
+          "cover": 11.3527
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 76.5,
+        "default_left": true,
+        "gain": 1.5176,
+        "cover": 251.5247,
+        "left": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 5.5,
+          "default_left": true,
+          "gain": 1.4521,
+          "cover": 233.1226,
+          "left": {
+            "leaf": -0.013264,
+            "cover": 162.6344
+          },
+          "right": {
+            "leaf": 0.008827,
+            "cover": 70.4882
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 2.5,
+          "default_left": true,
+          "gain": 0.7424,
+          "cover": 18.4021,
+          "left": {
+            "leaf": 0.007765,
+            "cover": 12.9414
+          },
+          "right": {
+            "leaf": 0.063541,
+            "cover": 5.4607
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.4173,
+      "cover": 296.5264,
+      "left": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 2.0149,
+        "cover": 291.8206,
+        "left": {
+          "feature": "specimen_blood",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.3766,
+          "cover": 260.7964,
+          "left": {
+            "leaf": -0.010639,
+            "cover": 209.3442
+          },
+          "right": {
+            "leaf": 0.012784,
+            "cover": 51.4521
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 39.5,
+          "default_left": false,
+          "gain": 0.7907,
+          "cover": 31.0243,
+          "left": {
+            "leaf": 0.052908,
+            "cover": 11.1869
+          },
+          "right": {
+            "leaf": 0.008464,
+            "cover": 19.8374
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.071814,
+        "cover": 4.7058
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 19.5,
+      "default_left": false,
+      "gain": 2.2073,
+      "cover": 305.0138,
+      "left": {
+        "feature": "pathogen_kpn",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 0.2583,
+        "cover": 48.1452,
+        "left": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.5432,
+          "cover": 36.2953,
+          "left": {
+            "leaf": -0.003011,
+            "cover": 16.8035
+          },
+          "right": {
+            "leaf": 0.031268,
+            "cover": 19.4917
+          }
+        },
+        "right": {
+          "leaf": 0.04532,
+          "cover": 11.85
+        }
+      },
+      "right": {
+        "feature": "specimen_wound",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.6752,
+        "cover": 256.8686,
+        "left": {
+          "feature": "age_years",
+          "threshold": 76.5,
+          "default_left": true,
+          "gain": 2.1152,
+          "cover": 226.3537,
+          "left": {
+            "leaf": -0.011055,
+            "cover": 210.487
+          },
+          "right": {
+            "leaf": 0.033996,
+            "cover": 15.8667
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 32.5,
+          "default_left": true,
+          "gain": 0.485,
+          "cover": 30.5148,
+          "left": {
+            "leaf": -0.007438,
+            "cover": 7.4774
+          },
+          "right": {
+            "leaf": 0.033299,
+            "cover": 23.0375
+          }
+        }
+      }
+    },
+    {
+      "feature": "pathogen_kpn",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 1.892,
+      "cover": 298.9342,
+      "left": {
+        "feature": "pathogen_aba",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.5218,
+        "cover": 222.1609,
+        "left": {
+          "feature": "ward_icu",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.8476,
+          "cover": 193.0358,
+          "left": {
+            "leaf": -0.009889,
+            "cover": 170.7711
+          },
+          "right": {
+            "leaf": 0.017257,
+            "cover": 22.2647
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 76.0,
+          "default_left": false,
+          "gain": 1.5734,
+          "cover": 29.1251,
+          "left": {
+            "leaf": 0.046421,
+            "cover": 17.3979
+          },
+          "right": {
+            "leaf": -0.011357,
+            "cover": 11.7272
+          }
+        }
+      },
+      "right": {
+        "feature": "age_years",
+        "threshold": 55.5,
+        "default_left": true,
+        "gain": 1.2125,
+        "cover": 76.7733,
+        "left": {
+          "feature": "age_years",
+          "threshold": 29.5,
+          "default_left": true,
+          "gain": 3.8819,
+          "cover": 59.7841,
+          "left": {
+            "leaf": 0.031826,
+            "cover": 40.8155
+          },
+          "right": {
+            "leaf": -0.03282,
+            "cover": 18.9687
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 72.5,
+          "default_left": true,
+          "gain": 1.1993,
+          "cover": 16.9892,
+          "left": {
+            "leaf": 0.075126,
+            "cover": 9.6063
+          },
+          "right": {
+            "leaf": 0.005518,
+            "cover": 7.3829
+          }
+        }
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 2.1639,
+      "cover": 293.7355,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 10.5,
+        "default_left": true,
+        "gain": 2.0859,
+        "cover": 289.2994,
+        "left": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 2.6302,
+          "cover": 254.1609,
+          "left": {
+            "leaf": -0.019619,
+            "cover": 114.3959
+          },
+          "right": {
+            "leaf": 0.005873,
+            "cover": 139.765
+          }
+        },
+        "right": {
+          "feature": "high_burden_county",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.4472,
+          "cover": 35.1385,
+          "left": {
+            "leaf": 0.046638,
+            "cover": 12.6857
+          },
+          "right": {
+            "leaf": 0.011423,
+            "cover": 22.4528
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.07016,
+        "cover": 4.4361
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 1.7195,
+      "cover": 298.5271,
+      "left": {
+        "feature": "ward_icu",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.5683,
+        "cover": 293.701,
+        "left": {
+          "feature": "pathogen_kpn",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.9057,
+          "cover": 263.8001,
+          "left": {
+            "leaf": -0.009394,
+            "cover": 193.7215
+          },
+          "right": {
+            "leaf": 0.008388,
+            "cover": 70.0786
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 1.0,
+          "default_left": true,
+          "gain": 0.8413,
+          "cover": 29.9009,
+          "left": {
+            "leaf": 0.009993,
+            "cover": 22.8025
+          },
+          "right": {
+            "leaf": 0.059827,
+            "cover": 7.0984
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.061717,
+        "cover": 4.8261
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 1.8175,
+      "cover": 296.628,
+      "left": {
+        "feature": "prior_antibiotic_days",
+        "threshold": 10.5,
+        "default_left": true,
+        "gain": 1.333,
+        "cover": 292.0059,
+        "left": {
+          "feature": "specimen_wound",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 1.7419,
+          "cover": 257.3261,
+          "left": {
+            "leaf": -0.008974,
+            "cover": 222.7266
+          },
+          "right": {
+            "leaf": 0.021115,
+            "cover": 34.5995
+          }
+        },
+        "right": {
+          "feature": "sector_human",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.7832,
+          "cover": 34.6798,
+          "left": {
+            "leaf": -0.001592,
+            "cover": 15.5764
+          },
+          "right": {
+            "leaf": 0.038778,
+            "cover": 19.1034
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.064089,
+        "cover": 4.6221
+      }
+    },
+    {
+      "feature": "prior_carb_col",
+      "threshold": 0.5,
+      "default_left": true,
+      "gain": 1.6243,
+      "cover": 297.936,
+      "left": {
+        "feature": "hosp_origin",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.0046,
+        "cover": 293.9209,
+        "left": {
+          "feature": "pathogen_eco",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.588,
+          "cover": 199.2261,
+          "left": {
+            "leaf": -0.00054,
+            "cover": 135.6329
+          },
+          "right": {
+            "leaf": -0.017058,
+            "cover": 63.5931
+          }
+        },
+        "right": {
+          "feature": "prior_abx_long",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.8192,
+          "cover": 94.6948,
+          "left": {
+            "leaf": 0.004389,
+            "cover": 78.6171
+          },
+          "right": {
+            "leaf": 0.036645,
+            "cover": 16.0777
+          }
+        }
+      },
+      "right": {
+        "leaf": 0.064624,
+        "cover": 4.0152
+      }
+    },
+    {
+      "feature": "age_years",
+      "threshold": 19.5,
+      "default_left": false,
+      "gain": 1.5452,
+      "cover": 289.1775,
+      "left": {
+        "feature": "pathogen_sau",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 0.824,
+        "cover": 46.0317,
+        "left": {
+          "feature": "hosp_origin",
+          "threshold": 0.5,
+          "default_left": true,
+          "gain": 0.1676,
+          "cover": 37.6547,
+          "left": {
+            "leaf": 0.016918,
+            "cover": 17.8913
+          },
+          "right": {
+            "leaf": 0.04556,
+            "cover": 19.7634
+          }
+        },
+        "right": {
+          "feature": "prior_antibiotic_days",
+          "threshold": 2.5,
+          "default_left": false,
+          "gain": 1.5241,
+          "cover": 8.377,
+          "left": {
+            "leaf": -0.053557,
+            "cover": 4.0703
+          },
+          "right": {
+            "leaf": 0.034415,
+            "cover": 4.3067
+          }
+        }
+      },
+      "right": {
+        "feature": "prior_esbl_col",
+        "threshold": 0.5,
+        "default_left": true,
+        "gain": 1.2895,
+        "cover": 243.1458,
+        "left": {
+          "feature": "age_years",
+          "threshold": 44.5,
+          "default_left": true,
+          "gain": 1.3157,
+          "cover": 216.8364,
+          "left": {
+            "leaf": -0.011062,
+            "cover": 134.8561
+          },
+          "right": {
+            "leaf": 0.009746,
+            "cover": 81.9803
+          }
+        },
+        "right": {
+          "feature": "age_years",
+          "threshold": 39.5,
+          "default_left": false,
+          "gain": 0.4601,
+          "cover": 26.3094,
+          "left": {
+            "leaf": 0.05647,
+            "cover": 5.8812
+          },
+          "right": {
+            "leaf": 0.012508,
+            "cover": 20.4281
+          }
+        }
+      }
+    }
+  ],
+  "feature_importance": {
+    "hosp_origin": 0.3158,
+    "prior_antibiotic_days": 0.1884,
+    "recent_hosp_12m": 0.0829,
+    "prior_abx_long": 0.0808,
+    "ward_icu": 0.062,
+    "prior_esbl_col": 0.0602,
+    "age_years": 0.0506,
+    "prior_abx_yes": 0.0336,
+    "pathogen_kpn": 0.033,
+    "pathogen_aba": 0.0245,
+    "prior_carb_col": 0.0167,
+    "high_burden_county": 0.0089,
+    "specimen_wound": 0.0088,
+    "pathogen_eco": 0.007,
+    "age_65_plus": 0.0058,
+    "specimen_blood": 0.0049,
+    "hosp12_unknown": 0.0045,
+    "sector_human": 0.0041,
+    "age_under_5": 0.004,
+    "sector_animal": 0.0014,
+    "pathogen_sau": 0.001,
+    "specimen_urine": 0.0009,
+    "prior_abx_unknown": 0.0002,
+    "specimen_sputum": 0.0,
+    "pathogen_pae": 0.0
   },
   "feature_labels": {
+    "age_years": "Patient age (years, missing-aware)",
+    "prior_antibiotic_days": "Prior antibiotic duration (days, missing-aware)",
     "prior_abx_yes": "Prior antibiotic exposure (90d)",
     "prior_abx_long": "Extended prior antibiotic course (>= 5d)",
-    "hosp_origin": "Hospital-acquired origin (> 2d post-admission)",
+    "prior_abx_unknown": "Prior antibiotic exposure undocumented (missingness)",
+    "hosp_origin": "Hospital-acquired origin (> 48h post-admission)",
     "recent_hosp_12m": "Hospitalised in past 12 months",
-    "age_under_5": "Paediatric patient (age < 5 years)",
+    "hosp12_unknown": "Prior 12m hospitalisation undocumented (missingness)",
+    "age_under_5": "Paediatric / neonatal patient (age < 5 years)",
     "age_65_plus": "Older adult (age >= 65 years)",
-    "ward_icu": "ICU / NICU / HDU setting",
-    "specimen_blood": "Bloodstream specimen",
-    "specimen_wound": "Wound / pus specimen",
+    "ward_icu": "ICU / NICU / HDU critical care ward",
+    "specimen_blood": "Bloodstream / sterile site specimen",
+    "specimen_urine": "Urinary tract specimen",
+    "specimen_wound": "Wound / pus / abscess specimen",
+    "specimen_sputum": "Respiratory / sputum specimen",
     "pathogen_kpn": "Suspected / Gram-neg Klebsiella pneumoniae",
     "pathogen_aba": "Suspected / Gram-neg Acinetobacter baumannii",
     "pathogen_pae": "Suspected / Gram-neg Pseudomonas aeruginosa",
     "pathogen_sau": "Suspected Staphylococcus aureus",
+    "pathogen_eco": "Suspected Escherichia coli",
     "sector_human": "Human clinical sector",
     "sector_animal": "Animal / veterinary sector",
     "high_burden_county": "High-burden referral county",
@@ -55,208 +3860,244 @@
     "prior_carb_col": "Prior CRE / carbapenemase alert"
   },
   "feature_means": {
-    "prior_abx_yes": 0.4641,
-    "prior_abx_long": 0.3391,
-    "hosp_origin": 0.4188,
-    "recent_hosp_12m": 0.5318,
-    "age_under_5": 0.1786,
-    "age_65_plus": 0.1562,
-    "ward_icu": 0.1724,
-    "specimen_blood": 0.2005,
-    "specimen_wound": 0.1297,
-    "pathogen_kpn": 0.2802,
-    "pathogen_aba": 0.0932,
-    "pathogen_pae": 0.0833,
-    "pathogen_sau": 0.1615,
-    "sector_human": 0.7286,
-    "sector_animal": 0.1781,
-    "high_burden_county": 0.5854,
-    "prior_esbl_col": 0.1385,
-    "prior_carb_col": 0.0203
+    "age_years": 38.7453,
+    "prior_antibiotic_days": 4.4347,
+    "prior_abx_yes": 0.463,
+    "prior_abx_long": 0.3578,
+    "prior_abx_unknown": 0.1625,
+    "hosp_origin": 0.401,
+    "recent_hosp_12m": 0.5208,
+    "hosp12_unknown": 0.299,
+    "age_under_5": 0.1516,
+    "age_65_plus": 0.1536,
+    "ward_icu": 0.1656,
+    "specimen_blood": 0.2016,
+    "specimen_urine": 0.2557,
+    "specimen_wound": 0.126,
+    "specimen_sputum": 0.0854,
+    "pathogen_kpn": 0.2714,
+    "pathogen_aba": 0.0984,
+    "pathogen_pae": 0.0875,
+    "pathogen_sau": 0.1557,
+    "pathogen_eco": 0.3094,
+    "sector_human": 0.7219,
+    "sector_animal": 0.1776,
+    "high_burden_county": 0.5667,
+    "prior_esbl_col": 0.1234,
+    "prior_carb_col": 0.025
   },
-  "interaction_stumps": [
-    {
-      "id": "stump_hosp_prior",
-      "label": "Hospital origin + prior antibiotics",
-      "feature_a": "hosp_origin",
-      "feature_b": "prior_abx_yes",
-      "weight": 0.2457
-    },
-    {
-      "id": "stump_icu_blood",
-      "label": "ICU / NICU + bloodstream infection",
-      "feature_a": "ward_icu",
-      "feature_b": "specimen_blood",
-      "weight": 0.0695
-    },
-    {
-      "id": "stump_kpn_hosp",
-      "label": "K. pneumoniae + hospital acquisition",
-      "feature_a": "pathogen_kpn",
-      "feature_b": "hosp_origin",
-      "weight": 0.4364
-    },
-    {
-      "id": "stump_aba_icu",
-      "label": "A. baumannii + critical care ward",
-      "feature_a": "pathogen_aba",
-      "feature_b": "ward_icu",
-      "weight": 0.2165
-    }
-  ],
   "validation_metrics": {
     "n": 480,
-    "auroc": 0.796,
-    "auroc_ci_low": 0.757,
-    "auroc_ci_high": 0.835,
-    "accuracy": 71.7,
-    "sensitivity": 78.9,
-    "specificity": 62.4,
-    "ppv": 72.9,
-    "npv": 69.7,
-    "brier_score": 0.1834,
-    "calibration_slope": 1.008,
-    "calibration_intercept": -0.127,
-    "net_benefit": 0.2792
+    "auroc": 0.802,
+    "auroc_ci_low": 0.763,
+    "auroc_ci_high": 0.841,
+    "auprc": 0.832,
+    "ece": 0.0542,
+    "accuracy": 72.5,
+    "sensitivity": 77.5,
+    "specificity": 66.5,
+    "ppv": 73.6,
+    "npv": 71.1,
+    "brier_score": 0.181,
+    "calibration_slope": 0.942,
+    "calibration_intercept": -0.081,
+    "net_benefit": 0.2708,
+    "spatial_cv_auroc": 0.817
   },
   "subgroup_metrics": [
     {
+      "group": "Age < 5 years",
       "subgroup": "Age < 5 years",
-      "n": 76,
-      "auroc": 0.765,
-      "auroc_ci_low": 0.657,
-      "auroc_ci_high": 0.873,
-      "accuracy": 67.1,
-      "sensitivity": 92.5,
-      "specificity": 8.7,
-      "ppv": 70.0,
-      "npv": 33.3,
-      "brier_score": 0.1968,
-      "calibration_slope": 0.775,
-      "calibration_intercept": -0.277,
-      "net_benefit": 0.3684
+      "n": 58,
+      "auroc": 0.693,
+      "auroc_ci_low": 0.55,
+      "auroc_ci_high": 0.836,
+      "auprc": 0.829,
+      "ece": 0.1773,
+      "accuracy": 74.1,
+      "sensitivity": 88.1,
+      "specificity": 37.5,
+      "ppv": 78.7,
+      "npv": 54.5,
+      "brier_score": 0.1825,
+      "calibration_slope": 0.554,
+      "calibration_intercept": 0.256,
+      "net_benefit": 0.4655
     },
     {
+      "group": "Age >= 5 years",
       "subgroup": "Age >= 5 years",
-      "n": 259,
-      "auroc": 0.819,
-      "auroc_ci_low": 0.769,
-      "auroc_ci_high": 0.869,
-      "accuracy": 76.1,
-      "sensitivity": 88.5,
-      "specificity": 54.3,
-      "ppv": 77.2,
-      "npv": 72.9,
-      "brier_score": 0.1674,
-      "calibration_slope": 1.195,
-      "calibration_intercept": -0.142,
-      "net_benefit": 0.3977
+      "n": 285,
+      "auroc": 0.788,
+      "auroc_ci_low": 0.737,
+      "auroc_ci_high": 0.84,
+      "auprc": 0.874,
+      "ece": 0.074,
+      "accuracy": 71.9,
+      "sensitivity": 84.1,
+      "specificity": 52.3,
+      "ppv": 74.0,
+      "npv": 67.1,
+      "brier_score": 0.1818,
+      "calibration_slope": 0.949,
+      "calibration_intercept": -0.069,
+      "net_benefit": 0.3368
     },
     {
+      "group": "Human Sector",
       "subgroup": "Human Sector",
-      "n": 335,
-      "auroc": 0.798,
-      "auroc_ci_low": 0.751,
-      "auroc_ci_high": 0.844,
-      "accuracy": 74.0,
-      "sensitivity": 89.4,
-      "specificity": 45.3,
-      "ppv": 75.3,
-      "npv": 69.7,
-      "brier_score": 0.1741,
-      "calibration_slope": 1.037,
-      "calibration_intercept": -0.183,
-      "net_benefit": 0.391
+      "n": 343,
+      "auroc": 0.78,
+      "auroc_ci_low": 0.732,
+      "auroc_ci_high": 0.827,
+      "auprc": 0.861,
+      "ece": 0.069,
+      "accuracy": 72.3,
+      "sensitivity": 84.9,
+      "specificity": 50.4,
+      "ppv": 74.9,
+      "npv": 65.6,
+      "brier_score": 0.1819,
+      "calibration_slope": 0.871,
+      "calibration_intercept": -0.031,
+      "net_benefit": 0.3586
     },
     {
+      "group": "Animal Sector",
       "subgroup": "Animal Sector",
-      "n": 88,
-      "auroc": 0.751,
-      "auroc_ci_low": 0.643,
-      "auroc_ci_high": 0.859,
-      "accuracy": 62.5,
-      "sensitivity": 8.6,
-      "specificity": 98.1,
-      "ppv": 75.0,
-      "npv": 61.9,
-      "brier_score": 0.214,
-      "calibration_slope": 1.143,
-      "calibration_intercept": 0.466,
-      "net_benefit": 0.0227
+      "n": 85,
+      "auroc": 0.785,
+      "auroc_ci_low": 0.67,
+      "auroc_ci_high": 0.899,
+      "auprc": 0.666,
+      "ece": 0.0702,
+      "accuracy": 74.1,
+      "sensitivity": 38.5,
+      "specificity": 89.8,
+      "ppv": 62.5,
+      "npv": 76.8,
+      "brier_score": 0.1631,
+      "calibration_slope": 1.289,
+      "calibration_intercept": 0.061,
+      "net_benefit": 0.0471
     },
     {
+      "group": "Environment Sector",
+      "subgroup": "Environment Sector",
+      "n": 52,
+      "auroc": 0.695,
+      "auroc_ci_low": 0.538,
+      "auroc_ci_high": 0.852,
+      "auprc": 0.582,
+      "ece": 0.1638,
+      "accuracy": 71.2,
+      "sensitivity": 44.4,
+      "specificity": 85.3,
+      "ppv": 61.5,
+      "npv": 74.4,
+      "brier_score": 0.2045,
+      "calibration_slope": 0.962,
+      "calibration_intercept": -0.134,
+      "net_benefit": 0.0577
+    },
+    {
+      "group": "K. pneumoniae",
       "subgroup": "K. pneumoniae",
-      "n": 123,
-      "auroc": 0.816,
-      "auroc_ci_low": 0.742,
-      "auroc_ci_high": 0.889,
-      "accuracy": 76.4,
-      "sensitivity": 84.6,
-      "specificity": 62.2,
-      "ppv": 79.5,
-      "npv": 70.0,
-      "brier_score": 0.1669,
-      "calibration_slope": 1.033,
-      "calibration_intercept": -0.112,
-      "net_benefit": 0.3984
+      "n": 134,
+      "auroc": 0.788,
+      "auroc_ci_low": 0.713,
+      "auroc_ci_high": 0.864,
+      "auprc": 0.861,
+      "ece": 0.1013,
+      "accuracy": 76.1,
+      "sensitivity": 84.5,
+      "specificity": 62.0,
+      "ppv": 78.9,
+      "npv": 70.5,
+      "brier_score": 0.1774,
+      "calibration_slope": 0.809,
+      "calibration_intercept": 0.039,
+      "net_benefit": 0.3881
     },
     {
+      "group": "E. coli",
       "subgroup": "E. coli",
+      "n": 164,
+      "auroc": 0.828,
+      "auroc_ci_low": 0.764,
+      "auroc_ci_high": 0.893,
+      "auprc": 0.829,
+      "ece": 0.0782,
+      "accuracy": 72.6,
+      "sensitivity": 78.2,
+      "specificity": 67.4,
+      "ppv": 68.5,
+      "npv": 77.3,
+      "brier_score": 0.1722,
+      "calibration_slope": 1.113,
+      "calibration_intercept": -0.355,
+      "net_benefit": 0.2012
+    },
+    {
+      "group": "Non-Referral Counties",
+      "subgroup": "Non-Referral Counties",
       "n": 160,
-      "auroc": 0.76,
-      "auroc_ci_low": 0.686,
-      "auroc_ci_high": 0.834,
-      "accuracy": 68.1,
-      "sensitivity": 76.8,
-      "specificity": 59.0,
-      "ppv": 66.3,
-      "npv": 70.8,
-      "brier_score": 0.2077,
-      "calibration_slope": 0.811,
-      "calibration_intercept": -0.302,
-      "net_benefit": 0.1937
+      "auroc": 0.795,
+      "auroc_ci_low": 0.727,
+      "auroc_ci_high": 0.864,
+      "auprc": 0.802,
+      "ece": 0.0742,
+      "accuracy": 72.5,
+      "sensitivity": 74.4,
+      "specificity": 70.3,
+      "ppv": 74.4,
+      "npv": 70.3,
+      "brier_score": 0.1854,
+      "calibration_slope": 0.905,
+      "calibration_intercept": 0.024,
+      "net_benefit": 0.2625
     }
   ],
   "calibration_curve": [
     {
       "bin": "0.1",
-      "predicted": 17.8,
-      "observed": 10.3,
-      "n": 29
+      "predicted": 16.8,
+      "observed": 17.6,
+      "n": 51
     },
     {
       "bin": "0.3",
-      "predicted": 30.1,
-      "observed": 30.0,
-      "n": 110
+      "predicted": 27.4,
+      "observed": 25.5,
+      "n": 102
     },
     {
       "bin": "0.5",
-      "predicted": 49.7,
-      "observed": 47.9,
-      "n": 94
+      "predicted": 50.7,
+      "observed": 54.2,
+      "n": 107
     },
     {
       "bin": "0.7",
-      "predicted": 69.6,
-      "observed": 61.5,
-      "n": 122
+      "predicted": 70.6,
+      "observed": 57.4,
+      "n": 101
     },
     {
       "bin": "0.9",
-      "predicted": 89.5,
-      "observed": 91.2,
-      "n": 125
+      "predicted": 90.5,
+      "observed": 93.3,
+      "n": 119
     }
   ],
   "baseline_distributions": {
     "pathogen": {
-      "Klebsiella pneumoniae": 0.2802,
-      "Escherichia coli": 0.3146,
-      "Staphylococcus aureus": 0.1615,
-      "Acinetobacter baumannii": 0.0932,
-      "Pseudomonas aeruginosa": 0.0833,
-      "Salmonella enterica": 0.0672
+      "Klebsiella pneumoniae": 0.2714,
+      "Escherichia coli": 0.3094,
+      "Staphylococcus aureus": 0.1557,
+      "Acinetobacter baumannii": 0.0984,
+      "Pseudomonas aeruginosa": 0.0875,
+      "Salmonella enterica": 0.0776
     },
     "antibiotic_class": {
       "3rd Gen Cephalosporin": 1.0,
@@ -267,28 +4108,28 @@
       "Tetracycline": 0.0
     },
     "sector": {
-      "Human": 0.7286,
-      "Animal": 0.1781,
-      "Environment": 0.0932
+      "Human": 0.7219,
+      "Animal": 0.1776,
+      "Environment": 0.1005
     },
     "prior_abx_missing": {
-      "recorded": 0.8484,
-      "missing": 0.1516
+      "recorded": 0.8375,
+      "missing": 0.1625
     },
     "county": {
-      "Nairobi": 0.2453,
-      "Mombasa": 0.1458,
-      "Kisumu": 0.1219,
-      "Nakuru": 0.0974,
-      "Uasin Gishu": 0.0724,
-      "Kiambu": 0.0724,
+      "Nairobi": 0.2297,
+      "Mombasa": 0.1333,
+      "Kisumu": 0.1245,
+      "Nakuru": 0.1062,
+      "Uasin Gishu": 0.0729,
+      "Kiambu": 0.0792,
       "Kilifi": 0.0635,
-      "Machakos": 0.0568,
-      "Kakamega": 0.0297,
-      "Garissa": 0.0375,
-      "Nyeri": 0.0281,
-      "Meru": 0.0292
+      "Machakos": 0.0505,
+      "Kakamega": 0.0339,
+      "Garissa": 0.0354,
+      "Nyeri": 0.0349,
+      "Meru": 0.0359
     }
   },
-  "verification_bias_note": "Live confirmation metrics reflect isolates routed to Lab Queue and confirmed; interpret with inverse-probability weighting / verification-bias awareness."
+  "verification_bias_note": "Live confirmation metrics reflect isolates routed to Lab Queue and confirmed; interpret alongside spatial leave-counties-out AUROC and inverse-probability weighting."
 }

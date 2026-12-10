@@ -41,11 +41,30 @@ interface ModelCardResponse {
   reporting_standard?: string;
   model_scope?: string;
   verification_bias_note?: string;
+  xgboost_params?: {
+    objective: string;
+    booster: string;
+    n_estimators: number;
+    max_depth: number;
+    learning_rate: number;
+    reg_lambda: number;
+    gamma: number;
+    min_child_weight: number;
+    subsample: number;
+    colsample_bytree: number;
+    missing_value_strategy?: string;
+    explainer?: string;
+  };
+  feature_importance?: Record<string, number>;
+  feature_labels?: Record<string, string>;
   validation_metrics: {
     n: number;
     auroc: number;
     auroc_ci_low?: number;
     auroc_ci_high?: number;
+    auprc?: number;
+    ece?: number;
+    spatial_cv_auroc?: number;
     calibration_slope?: number;
     calibration_intercept?: number;
     net_benefit?: number;
@@ -57,9 +76,11 @@ interface ModelCardResponse {
     brier_score: number;
   };
   subgroup_metrics?: Array<{
-    group: string;
+    group?: string;
+    subgroup?: string;
     n: number;
     auroc: number;
+    auprc?: number;
     sensitivity: number;
     specificity: number;
     brier_score?: number;
@@ -231,11 +252,13 @@ export function ModelCardPage() {
         <div>
           <p className="text-[var(--text-muted)]">Intended Use (Pre-AST Empiric Only)</p>
           <p className="mt-1 text-[var(--text-primary)]">{card.intended_use}</p>
-          <p className="mt-1 text-[11px] font-mono text-[var(--text-muted)]">
+          <p className="mt-1 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
             Train n={card.training_samples} · Holdout n={card.validation_samples} · AUROC {card.validation_metrics.auroc}
             {card.validation_metrics.auroc_ci_low != null && card.validation_metrics.auroc_ci_high != null
               ? ` [${card.validation_metrics.auroc_ci_low}–${card.validation_metrics.auroc_ci_high}]`
               : ''}
+            {card.validation_metrics.auprc != null ? ` · AUPRC ${card.validation_metrics.auprc}` : ''}
+            {card.validation_metrics.spatial_cv_auroc != null ? ` · Spatial CV ${card.validation_metrics.spatial_cv_auroc}` : ''}
           </p>
         </div>
         <div>
@@ -244,13 +267,18 @@ export function ModelCardPage() {
             Threshold = {card.threshold.toFixed(2)} (Borderline {card.borderline_zone[0]}–{card.borderline_zone[1]}).
             {card.validation_metrics.calibration_slope != null && (
               <>
-                {' '}Slope = <span className="font-mono">{card.validation_metrics.calibration_slope.toFixed(2)}</span>,
-                Intercept = <span className="font-mono">{(card.validation_metrics.calibration_intercept ?? 0).toFixed(2)}</span>.
+                {' '}Slope = <span className="font-mono tabular-nums">{card.validation_metrics.calibration_slope.toFixed(2)}</span>,
+                Intercept = <span className="font-mono tabular-nums">{(card.validation_metrics.calibration_intercept ?? 0).toFixed(2)}</span>.
+              </>
+            )}
+            {card.validation_metrics.ece != null && (
+              <>
+                {' '}ECE = <span className="font-mono tabular-nums">{card.validation_metrics.ece.toFixed(4)}</span>.
               </>
             )}
             {card.validation_metrics.net_benefit != null && (
               <>
-                {' '}Net benefit = <span className="font-mono">{card.validation_metrics.net_benefit.toFixed(3)}</span>.
+                {' '}Net benefit = <span className="font-mono tabular-nums">{card.validation_metrics.net_benefit.toFixed(3)}</span>.
               </>
             )}
           </p>
@@ -418,6 +446,89 @@ export function ModelCardPage() {
         </div>
       )}
 
+      {/* XGBoost Architecture & Top Split-Gain Drivers */}
+      {card.xgboost_params && card.feature_importance && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card padding="md" className="space-y-3">
+            <div>
+              <h2 className="font-display text-base font-semibold">XGBoost Ensemble Hyperparameters</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Second-order Newton-Raphson GBDT objective with 5-fold out-of-fold Platt recalibration and exact TreeSHAP attribution.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-1">
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Objective / Booster</p>
+                <p className="mt-0.5 font-mono font-semibold text-[var(--text-primary)]">
+                  {card.xgboost_params.objective} · {card.xgboost_params.booster}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Trees / Max Depth</p>
+                <p className="mt-0.5 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                  {card.xgboost_params.n_estimators} trees · depth {card.xgboost_params.max_depth}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Shrinkage / L2 (λ)</p>
+                <p className="mt-0.5 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                  η={card.xgboost_params.learning_rate} · λ={card.xgboost_params.reg_lambda}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Split Gamma / Min H</p>
+                <p className="mt-0.5 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                  γ={card.xgboost_params.gamma} · mcw={card.xgboost_params.min_child_weight}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Row / Col Subsample</p>
+                <p className="mt-0.5 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                  {card.xgboost_params.subsample} / {card.xgboost_params.colsample_bytree}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                <p className="text-[var(--text-muted)]">Missing Values</p>
+                <p className="mt-0.5 font-mono font-semibold text-[var(--text-primary)]">
+                  Learned default branch
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <Card padding="md" className="space-y-3">
+            <div>
+              <h2 className="font-display text-base font-semibold">Global XGBoost Split-Gain Importance</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Normalized second-order loss reduction across pre-AST predictors (excludes S/I/R, MIC, and zone outcomes).
+              </p>
+            </div>
+            <div className="space-y-2 text-xs">
+              {Object.entries(card.feature_importance)
+                .slice(0, 7)
+                .map(([feat, share]) => (
+                  <div key={feat} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[var(--text-secondary)]">
+                        {card.feature_labels?.[feat] ?? feat}
+                      </span>
+                      <span className="font-mono tabular-nums font-medium shrink-0">
+                        {(share * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--accent-teal)]"
+                        style={{ width: `${Math.min(100, Math.round(share * 100 * 2.5))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
       {/* Subgroup Equity & Performance Table (TRIPOD+AI) */}
       {card.subgroup_metrics && card.subgroup_metrics.length > 0 && (
         <Card padding="md" className="space-y-3">
@@ -426,7 +537,7 @@ export function ModelCardPage() {
               TRIPOD+AI Holdout Subgroup Fairness &amp; Performance Audit
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Stratified holdout discrimination across age (&lt;5 vs &ge;5), One Health sectors, and key priority pathogens.
+              Stratified holdout discrimination across age (&lt;5 vs &ge;5), One Health sectors, non-referral counties, and priority pathogens.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -436,20 +547,31 @@ export function ModelCardPage() {
                   <th className="py-2 pr-3 font-medium">Subgroup</th>
                   <th className="py-2 px-3 font-medium text-right">Holdout n</th>
                   <th className="py-2 px-3 font-medium text-right">AUROC</th>
+                  <th className="py-2 px-3 font-medium text-right">AUPRC</th>
                   <th className="py-2 px-3 font-medium text-right">Sensitivity %</th>
-                  <th className="py-2 pl-3 font-medium text-right">Specificity %</th>
+                  <th className="py-2 px-3 font-medium text-right">Specificity %</th>
+                  <th className="py-2 pl-3 font-medium text-right">Brier</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-primary)]">
-                {card.subgroup_metrics.map((sg) => (
-                  <tr key={sg.group}>
-                    <td className="py-2 pr-3 font-medium">{sg.group}</td>
-                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
-                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.auroc.toFixed(3)}</td>
-                    <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.sensitivity.toFixed(1)}%</td>
-                    <td className="py-2 pl-3 text-right font-mono tabular-nums">{sg.specificity.toFixed(1)}%</td>
-                  </tr>
-                ))}
+                {card.subgroup_metrics.map((sg) => {
+                  const label = sg.group || sg.subgroup || 'Subgroup';
+                  return (
+                    <tr key={label}>
+                      <td className="py-2 pr-3 font-medium">{label}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.auroc.toFixed(3)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">
+                        {sg.auprc != null ? sg.auprc.toFixed(3) : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.sensitivity.toFixed(1)}%</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.specificity.toFixed(1)}%</td>
+                      <td className="py-2 pl-3 text-right font-mono tabular-nums">
+                        {sg.brier_score != null ? sg.brier_score.toFixed(4) : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -606,7 +728,9 @@ export function ModelCardPage() {
                 <tbody className="divide-y divide-[var(--border-primary)]">
                   {[
                     { key: 'auroc', label: 'AUROC', fmt: (v: number) => v.toFixed(4) },
+                    { key: 'auprc', label: 'PR-AUC (AUPRC)', fmt: (v: number) => v.toFixed(4) },
                     { key: 'brier_score', label: 'Brier Score (lower is better)', fmt: (v: number) => v.toFixed(4) },
+                    { key: 'ece', label: 'Expected Calibration Error (ECE)', fmt: (v: number) => v.toFixed(4) },
                     { key: 'accuracy', label: 'Accuracy %', fmt: (v: number) => `${v.toFixed(1)}%` },
                     { key: 'sensitivity', label: 'Sensitivity %', fmt: (v: number) => `${v.toFixed(1)}%` },
                     { key: 'specificity', label: 'Specificity %', fmt: (v: number) => `${v.toFixed(1)}%` },

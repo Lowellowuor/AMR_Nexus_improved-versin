@@ -1,11 +1,21 @@
 [
   {
-    "model_id": "amr-empiric-ke-v3.0",
+    "model_id": "amr-xgb-empiric-ke-v4.0",
     "status": "Active",
-    "trained_at": "2026-12-01T10:38:33.018090+00:00",
+    "trained_at": "2026-12-10T02:22:03.552347+00:00",
+    "auroc": 0.802,
+    "auprc": 0.832,
+    "brier_score": 0.181,
+    "ece": 0.0542,
+    "notes": "Regularized second-order XGBoost GBDT (depth=3, 5-fold OOF Platt calibrated, exact TreeSHAP, missingness-aware, strictly pre-AST leak-free per TRIPOD+AI)."
+  },
+  {
+    "model_id": "amr-empiric-ke-v3.0",
+    "status": "Archived",
+    "trained_at": "2026-12-01T10:38:33Z",
     "auroc": 0.796,
     "brier_score": 0.1834,
-    "notes": "Leak-free pre-AST empiric MDR model aligned with TRIPOD+AI (excludes AST S/I/R outcomes)."
+    "notes": "Superseded L2-Logistic + 4 interaction stumps baseline."
   },
   {
     "model_id": "amr-xgb-ke-v2.4",

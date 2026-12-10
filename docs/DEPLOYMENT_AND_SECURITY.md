@@ -94,7 +94,7 @@ Run `server.ts` behind a TLS-terminating reverse proxy (Nginx, Caddy, or Cloud L
 
 - **TLS:** Terminate HTTPS at the edge/proxy and forward `X-Forwarded-For` so `LoginRateLimiter` tracks distinct client IPs accurately.
 - **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}`).
-- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-empiric-ke-v3.0"}`) after SQLite WAL connectivity and ML artifact verification succeed.
+- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-xgb-empiric-ke-v4.0"}`) after SQLite WAL connectivity and ML artifact verification succeed.
 - **Public Landing Endpoint:** `/welcome` and `/privacy` require zero authentication and render statically even with an offline API or `0` isolates.
 
 ---

@@ -71,30 +71,30 @@ AMR Nexus enforces a strict API boundary between the React SPA (`src/api/client.
 
 ## 4. Machine Learning & Explainability (`backend/ml/`)
 
-### Leak-Free Pre-AST Empiric Model (`amr-empiric-ke-v3.0`)
+### Leak-Free Pre-AST Empiric XGBoost Model (`amr-xgb-empiric-ke-v4.0`)
 
-Implemented in pure Python (`train_model.py` and `predictor.py`) following **TRIPOD+AI (BMJ 2024)** for zero-dependency deterministic deployment:
+Implemented in pure Python (`xgboost_engine.py`, `train_model.py`, and `predictor.py`) with zero external C/pip dependencies following **TRIPOD+AI (BMJ 2024)** & **PROBAST+AI**:
 
-- **Strict Pre-AST Scope (`model_scope: "empiric_pre_ast"`):** Excludes post-culture susceptibility inputs (`sir_result`, `mic_value`, `zone_diameter_mm`, tested antibiotic class) from ML inference to prevent target leakage during empiric clinical scoring.
-- **Model Family:** L2-Regularized Logistic Regression + Gradient-Boosted Interaction Stumps (`bias = -1.273463`, threshold `0.50`, borderline band `[0.35, 0.65]`).
+- **Strict Pre-AST Scope (`model_scope: "empiric_pre_ast"`):** Excludes post-culture susceptibility inputs (`sir_result`, `mic_value`, `zone_diameter_mm`, tested antimicrobial drug) from ML inference to eliminate target leakage during empiric clinical scoring.
+- **Model Family & Objective:** Regularized second-order Newton-Raphson **XGBoost (`gbtree`, `binary:logistic`)** ensemble (`55` trees, `max_depth=3`, shrinkage `eta=0.085`, L2 leaf penalty `lambda=2.5`, split penalty `gamma=0.25`, `min_child_weight=4.0`, row `subsample=0.85`, `colsample_bytree=0.80`) with learned missing-value default branch directions (`default_left`) and **5-fold out-of-fold Platt recalibration**. Threshold `0.50`, borderline uncertainty band `[0.35, 0.65]`.
 - **Training Cohort:** 2,400 stratified Kenyan One Health isolates (`1,920` train / `480` holdout validation) across Human (`~72.9%`), Animal (`~17.8%`), and Environmental (`~9.3%`) sectors.
-- **Feature Vector (18 Pre-AST Binary Indicators + 4 Synergy Stumps):**
-  - Clinical exposure & setting: `prior_abx_yes`, `prior_abx_long` (`>= 5d`), `hosp_origin` (`> 2d` post-admission), `recent_hosp_12m`, `age_under_5`, `age_65_plus`, `ward_icu`, `specimen_blood`, `specimen_wound`
+- **Feature Vector (25 Pre-AST Predictors — Continuous, Binary & Missingness-Aware):**
+  - Continuous missing-aware covariates: `age_years` (`None` routed via learned default split direction), `prior_antibiotic_days`
+  - Informative missingness flags: `prior_abx_unknown`, `hosp12_unknown`
+  - Clinical exposure & setting: `prior_abx_yes`, `prior_abx_long` (`>= 5d`), `hosp_origin` (`> 48h`), `recent_hosp_12m`, `age_under_5`, `age_65_plus`, `ward_icu`, `specimen_blood`, `specimen_urine`, `specimen_wound`, `specimen_sputum`
   - Prior colonisation & alerts: `prior_esbl_col`, `prior_carb_col`
-  - Suspected pathogen & sector context: `pathogen_kpn`, `pathogen_aba`, `pathogen_pae`, `pathogen_sau`, `sector_human`, `sector_animal`, `high_burden_county`
-  - **Boosted Interaction Stumps:** `stump_hosp_prior` (`hosp_origin & prior_abx_yes`), `stump_icu_blood` (`ward_icu & specimen_blood`), `stump_kpn_hosp` (`pathogen_kpn & hosp_origin`), `stump_aba_icu` (`pathogen_aba & ward_icu`).
-- **Holdout Validation Metrics (`n = 480`):**
-  - **AUROC:** `0.796` (95% CI `0.757 – 0.835`)
-  - **Accuracy:** `71.7%`
-  - **Sensitivity / Specificity:** `78.9%` / `62.4%`
-  - **PPV / NPV:** `72.9%` / `69.7%`
-  - **Brier Score:** `0.1834` | **Calibration Slope / Intercept:** `1.008` / `-0.127` | **Decision-Curve Net Benefit:** `0.2792`
+  - Suspected pathogen & sector context: `pathogen_kpn`, `pathogen_aba`, `pathogen_pae`, `pathogen_sau`, `pathogen_eco`, `sector_human`, `sector_animal`, `high_burden_county`
+- **Holdout & Spatial Validation Metrics (`n = 480`):**
+  - **AUROC:** `0.802` (95% CI `0.763 – 0.841`) | **PR-AUC (AUPRC):** `0.832`
+  - **Leave-Counties-Out Spatial CV AUROC:** `0.817` (held-out Kenyan counties: Nakuru, Uasin Gishu, Kilifi, Garissa)
+  - **Accuracy / Sensitivity / Specificity:** `72.5%` / `77.5%` / `66.5%` (**PPV** `73.6%` / **NPV** `71.1%`)
+  - **Brier Score:** `0.181` | **Expected Calibration Error (ECE):** `0.0542` | **Calibration Slope / Intercept:** `0.942` / `-0.081` | **Decision-Curve Net Benefit:** `0.2708`
 
-### Closed-Loop Champion vs. Challenger Retraining, Explanations & Drift
+### Closed-Loop Champion vs. Challenger Retraining, TreeSHAP & Drift
 
-- **Exact Additive Explanations:** Computes centered SHAP-style attributions $\phi_i = w_i (x_i - \mu_i) \cdot s$ across pre-AST features and interaction stumps, returning the top directional risk contributors plus human-readable clinical summaries.
+- **Exact TreeSHAP Explanations:** Computes path-dependent **TreeSHAP** (`compute_exact_treeshap`) across all boosted decision trees satisfying exact local accuracy ($\sum_j \phi_j(x) + E[f(X)] = f(x)$), returning the top directional risk contributors plus human-readable clinical summaries.
 - **Confidence Tiers & Fallback:** `Borderline` (`0.35 <= p <= 0.65`), `High` (`p >= 0.78` or `p <= 0.22`), `Moderate` (intermediate). If `simulate_fallback=true` or artifact loading fails, `_rule_based_fallback()` computes deterministic clinical risk scores and flags `fallback_used: true`.
-- **Champion vs. Challenger Gate (`GET /api/ml/challenger`, `POST /api/ml/retrain`, `POST /api/ml/promote`):** Tracks retraining cohort readiness (`GET /api/ml/discrepancies`), retrains a candidate challenger artifact (`challenger_artifact.json`) incorporating lab-confirmed Kenyan records (`lab_status = 'confirmed' AND confirmed_mdr IS NOT NULL`), computes Decision-Curve Analysis (DCA) net clinical benefit and live sector fairness metrics alongside confirmed ML-vs-Lab discrepancies, checks promotion gates (`0.85 <= calibration_slope <= 1.15`, `delta_auroc >= -0.01`, `delta_brier <= 0.01`), and requires explicit `admin` promotion.
+- **Champion vs. Challenger Gate (`GET /api/ml/challenger`, `POST /api/ml/retrain`, `POST /api/ml/promote`):** Tracks retraining cohort readiness (`GET /api/ml/discrepancies`), retrains a candidate XGBoost challenger artifact (`challenger_artifact.json`) incorporating lab-confirmed Kenyan records (`lab_status = 'confirmed' AND confirmed_mdr IS NOT NULL` at 3x sample weight), computes Decision-Curve Analysis (DCA) net clinical benefit and live sector fairness metrics alongside confirmed ML-vs-Lab discrepancies, checks promotion gates (`0.85 <= calibration_slope <= 1.15`, `delta_auroc >= -0.01`, `delta_brier <= 0.01`), and requires explicit `admin` promotion.
 - **5-Dimension Population Stability Index (`compute_psi_drift`):** Continuously monitors live prediction drift against training baselines across Pathogen mix, Antibiotic panel, Sector balance, Prior antibiotic missingness, and County reporting volume (Warning `>= 0.15`, Critical `>= 0.25`).
 
 ---

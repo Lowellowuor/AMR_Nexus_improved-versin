@@ -275,6 +275,74 @@ class AmrApiIntegrationTests(unittest.TestCase):
         self.assertIn("dca_curve", ml_disc)
         self.assertIn("retrain_readiness", ml_disc)
 
+    def test_xgboost_model_card_treeshap_and_leakage_isolation(self) -> None:
+        from backend.ml.predictor import get_model_artifact
+        from backend.ml.train_model import extract_feature_vector
+        from backend.ml.xgboost_engine import compute_exact_treeshap, expected_tree_value, predict_tree_margin
+
+        st_mc, mc = self._request("GET", "/api/ml/model-card", token=self.admin_token)
+        self.assertEqual(st_mc, 200)
+        self.assertEqual(mc["model_id"], "amr-xgb-empiric-ke-v4.0")
+        self.assertEqual(mc["model_scope"], "empiric_pre_ast")
+        self.assertEqual(mc["xgboost_params"]["booster"], "gbtree")
+        self.assertEqual(mc["xgboost_params"]["objective"], "binary:logistic")
+        self.assertGreaterEqual(mc["xgboost_params"]["n_estimators"], 40)
+        vm = mc["validation_metrics"]
+        self.assertGreater(vm["auroc"], 0.75)
+        self.assertGreater(vm["auprc"], 0.75)
+        self.assertLess(vm["ece"], 0.12)
+        self.assertGreaterEqual(vm["spatial_cv_auroc"], 0.75)
+        self.assertGreaterEqual(vm["calibration_slope"], 0.85)
+        self.assertLessEqual(vm["calibration_slope"], 1.15)
+        self.assertIn("feature_importance", mc)
+        self.assertGreater(len(mc["feature_importance"]), 5)
+
+        # Verify zero AST leakage: identical pre-AST profile must yield identical empiric MDR probability
+        base_case = {
+            "county": "Kisumu",
+            "sub_county": "Kisumu Central",
+            "facility_name": "Jaramogi Oginga Odinga TRH",
+            "facility_type": "County Referral Hospital",
+            "sector": "Human",
+            "specimen_type": "Blood",
+            "pathogen": "Klebsiella pneumoniae",
+            "test_method": "Disk Diffusion",
+            "antibiotic_tested": "Ceftriaxone",
+            "antibiotic_class": "3rd Gen Cephalosporin",
+            "prior_antibiotic_use": "yes",
+            "prior_antibiotic_days": 7,
+            "hospitalization": "yes",
+            "ward_type": "ICU",
+            "age_years": 2,
+            "esbl_flag": "yes",
+        }
+        st_s, pred_s = self._request(
+            "POST",
+            "/api/predict",
+            token=self.admin_token,
+            body={**base_case, "patient_id_hash": "pt_xgb_leak_s", "sir_result": "S"},
+        )
+        st_r, pred_r = self._request(
+            "POST",
+            "/api/predict",
+            token=self.admin_token,
+            body={**base_case, "patient_id_hash": "pt_xgb_leak_r", "sir_result": "R", "mic_value": 64},
+        )
+        self.assertEqual(st_s, 201)
+        self.assertEqual(st_r, 201)
+        self.assertEqual(pred_s["empiric_mdr_probability"], pred_r["empiric_mdr_probability"])
+        self.assertIn("TreeSHAP", pred_s["shap_summary"])
+
+        # Verify exact TreeSHAP local accuracy and missing-value traversal directly on XGBoost trees
+        artifact = get_model_artifact()
+        fv = extract_feature_vector({**base_case, "age_years": None, "prior_antibiotic_days": None, "prior_antibiotic_exposure": "unknown"})
+        self.assertIsNone(fv["age_years"])
+        self.assertEqual(fv["prior_abx_unknown"], 1.0)
+        phi = compute_exact_treeshap(artifact["trees"], fv)
+        expected_sum = sum(expected_tree_value(t) for t in artifact["trees"])
+        raw_margin = sum(predict_tree_margin(t, fv) for t in artifact["trees"])
+        self.assertAlmostEqual(expected_sum + sum(phi.values()), raw_margin, places=4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -420,22 +420,22 @@ export function createFallbackApiHandler() {
   const artifact = loadJsonFile<Record<string, unknown>>(
     path.resolve(process.cwd(), 'backend', 'ml', 'model_artifact.json'),
     {
-      model_id: 'amr-xgb-ke-v2.4',
-      model_family: 'L2-Logistic + Gradient Boosted Interaction Stumps (Calibrated GAM)',
+      model_id: 'amr-xgb-empiric-ke-v4.0',
+      model_family: 'XGBoost Pre-AST Empiric Classifier (Regularized GBDT, binary:logistic)',
       threshold: 0.5,
       bias: -1.67,
-      weights: { sir_r: 1.05, sir_i: 0.37, esbl_pos: 0.88, carb_pos: 0.58, prior_abx_yes: 0.36, hosp_origin: 0.64 },
+      weights: { prior_abx_yes: 0.36, hosp_origin: 0.64 },
       feature_means: {},
-      feature_labels: { sir_r: 'Phenotypic resistance (SIR = R)', esbl_pos: 'ESBL screen positive', carb_pos: 'Carbapenemase screen positive' },
+      feature_labels: { prior_abx_yes: 'Prior antibiotic exposure (90d)', hosp_origin: 'Hospital-acquired origin (> 48h)' },
       interaction_stumps: [],
-      validation_metrics: { n: 480, auroc: 0.805, accuracy: 73.5, sensitivity: 77.2, specificity: 69.1, ppv: 75.2, npv: 71.4, brier_score: 0.179 },
+      validation_metrics: { n: 480, auroc: 0.802, auprc: 0.832, ece: 0.0542, accuracy: 72.5, sensitivity: 77.5, specificity: 66.5, ppv: 73.6, npv: 71.1, brier_score: 0.181 },
       calibration_curve: [],
       baseline_distributions: {},
     },
   );
   const registry = loadJsonFile<Array<Record<string, unknown>>>(
     path.resolve(process.cwd(), 'backend', 'ml', 'registry.json'),
-    [{ model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'), status: 'Active', auroc: 0.805, brier_score: 0.179 }],
+    [{ model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'), status: 'Active', auroc: 0.802, brier_score: 0.181 }],
   );
 
   const initialState: FallbackState = {
@@ -1192,7 +1192,7 @@ export function createFallbackApiHandler() {
         status: 'ok',
         service: 'amr-nexus-node-api',
         env: appEnv,
-        model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'),
+        model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'),
         database: 'json-store',
       });
       return;
@@ -1202,7 +1202,7 @@ export function createFallbackApiHandler() {
       res.status(200).json({
         status: 'ready',
         db: 'ok',
-        model_id: String(artifact.model_id || 'amr-empiric-ke-v3.0'),
+        model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'),
       });
       return;
     }
@@ -1219,7 +1219,7 @@ export function createFallbackApiHandler() {
         ai_reporting: 'TRIPOD+AI (BMJ 2024) & PROBAST+AI',
         legal_framework: 'Kenya Digital Health Act 2023 (2025 Regs) & Kenya DPA 2019',
         aware_access_target_pct: 70.0,
-        model_id: String(artifact.model_id || 'amr-empiric-ke-v3.0'),
+        model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'),
         model_scope: 'empiric_pre_ast',
         data_as_of: state.predictions[0]?.created_at || nowIso(),
         facilities_reporting: new Set(state.predictions.map((p) => p.facility_name)).size,
@@ -2344,7 +2344,7 @@ export function createFallbackApiHandler() {
     if (method === 'GET' && apiPath === '/ml/challenger') {
       res.status(200).json({
         has_challenger: false,
-        champion: { model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'), trained_at: String(artifact.trained_at || ''), metrics: artifact.validation_metrics || {} },
+        champion: { model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'), trained_at: String(artifact.trained_at || ''), metrics: artifact.validation_metrics || {} },
         challenger: null,
         local_confirmed_used: state.predictions.filter((p) => p.confirmed_mdr !== null).length,
       });
@@ -2372,7 +2372,7 @@ export function createFallbackApiHandler() {
       if (!requireRoles(['admin'], apiPath)) return;
       res.status(200).json({
         status: apiPath.endsWith('promote') ? 'promoted' : 'challenger_trained',
-        model_id: String(artifact.model_id || 'amr-xgb-ke-v2.4'),
+        model_id: String(artifact.model_id || 'amr-xgb-empiric-ke-v4.0'),
         validation_metrics: artifact.validation_metrics || {},
         has_challenger: false,
       });

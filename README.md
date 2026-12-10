@@ -12,9 +12,9 @@ AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, 
 
 - **Standards-Compliant Clinical Microbiology (`CLSI M100 36th Ed. 2026` & `EUCAST v16.1 2026`):** Automatic `S / I / R` interpretation from raw MIC (`mg/L`) or Kirby-Bauer disk-diffusion zone diameters (`mm`), `CLSI VET01 / EUCAST ECOFF` differentiation for Animal/Environment isolates, structured multi-drug AST panel verification inside the SLA-tracked **Lab Queue** (with CLSI hold overrides), and WHONET-style intrinsic-resistance & impossible-phenotype alerts.
 - **Antibiogram-Grounded & PK/PD-Aware Clinical Guidance (`/guidance`):** Deterministic treatment recommendations grounded in live county CLSI M39 `%S` susceptibility (`local_pct_s`, `local_n`), county reagent stockout warnings, and explicit patient contraindication filtering (renal impairment, pregnancy/lactation, penicillin anaphylaxis, fluoroquinolone intolerance).
-- **Deterministic Phenotyping vs. Leak-Free Empiric ML (`amr-empiric-ke-v3.0`):**
+- **Deterministic Phenotyping vs. Leak-Free Empiric XGBoost (`amr-xgb-empiric-ke-v4.0`):**
   - **Deterministic AST Classifier:** Separates laboratory-observed resistance tiers per **Magiorakos et al. (2012)** (`Susceptible`, `Non-MDR Resistant`, `MDR`, `XDR`, `PDR`) and **WHO BPPL 2024** priority phenotypes (`CRAB`, `CRE`, `3GC-R`, `CRPA` [reclassified to High], `MRSA`, `FQ-R_SAL`, `VRSA`).
-  - **Pre-AST Empiric Risk Engine (`TRIPOD+AI`):** Calibrated L2-Logistic + Gradient-Boosted Interaction Stump model trained strictly on **18 pre-AST clinical & epidemiological features** + **4 interaction stumps** (zero S/I/R, MIC, or zone leakage), providing centered additive SHAP-style attributions, Decision-Curve Analysis (DCA) clinical net benefit, live confirmed ML-vs-Lab discrepancy audits, and rule-based fallback.
+  - **Pre-AST Empiric XGBoost Engine (`TRIPOD+AI` & `PROBAST+AI`):** Pure-Python regularized second-order Newton-Raphson **XGBoost (`gbtree`, `binary:logistic`)** ensemble (`55` depth-3 trees, L2 `lambda=2.5`, complexity `gamma=0.25`, `min_child_weight=4.0`, learned missing-value default split routing, 5-fold out-of-fold Platt recalibration) trained strictly on **25 missingness-aware pre-AST clinical & epidemiological features** (zero S/I/R, MIC, or zone leakage). Reports AUROC, PR-AUC (`AUPRC`), Expected Calibration Error (`ECE`), Leave-Counties-Out Spatial CV AUROC, exact **TreeSHAP** attributions, Decision-Curve Analysis (DCA) net benefit, live ML-vs-Lab discrepancy audits, and clinical rule-based fallback.
   - **Champion vs. Challenger Retraining:** Tracks retraining cohort readiness (`50+` confirmed outcomes) and retrains challenger artifacts using confirmed Kenyan laboratory outcomes (`confirmed_mdr IS NOT NULL`) with automated calibration-slope, AUROC, and Brier promotion gates (`/model-card`).
 - **CLSI M39 Antibiograms & WHO AWaRe 2025 Scorecards:** Automated 365-day first-isolate-per-patient deduplication (`patient_id_hash + pathogen`), human diagnostic eligibility filtering, selective cascade tiering (`Access` / `Watch` / `Reserve`), intrinsic resistance `R*` markers, prior-period `delta_pct_s` shifts, county reagent stockout flags, `< 30 isolates` statistical caution flags, and dual **WHO AWaRe 2025** tracking (hospital pharmacy DDD/1,000 vs. isolate AST proxy) against the UNGA 2024 **>= 70% Access** benchmark.
 - **Hospital-Acquired Ward Cluster Detection & IPC Bundles:** Rolling 14-day spatiotemporal rules detect nosocomial transmission clusters (`>= 2` isolates sharing facility, ward, pathogen, and resistance mechanism, or immediate single-case escalation for `VISA/VRSA`), auto-opening `CASE-IPC-*` outbreak dossiers with ward patient/isolate swimlanes, interactive 5-item **WHO IPC Containment Bundles**, explicit isolate case splitting, and one-click County Action Playbooks.
@@ -251,7 +251,7 @@ npm run build
 
 # Python syntax verification across all backend modules
 python3 -m py_compile backend/config.py backend/security.py backend/db.py backend/main.py \
-  backend/ml/predictor.py backend/ml/train_model.py \
+  backend/ml/xgboost_engine.py backend/ml/predictor.py backend/ml/train_model.py \
   backend/services/analytics.py backend/services/antibiogram.py backend/services/clsi_rules.py \
   backend/services/clusters.py backend/services/interop.py backend/services/notifications.py \
   backend/services/standards.py backend/services/validation.py
@@ -270,9 +270,10 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │   ├── main.py                   # ThreadingHTTPServer API, RBAC, CORS/security headers, routing
 │   ├── security.py               # scrypt hashing, password policy, HS256 JWT, rate limiter
 │   ├── ml/
-│   │   ├── train_model.py        # Leak-free pre-AST L2-Logistic + Interaction Stumps + Challenger trainer
-│   │   ├── predictor.py          # Inference, deterministic AST separation, SHAP, PSI drift, fallback
-│   │   ├── model_artifact.json   # Active champion v3.0 pre-AST weights, metrics & baselines
+│   │   ├── xgboost_engine.py     # Pure-Python second-order XGBoost GBDT trainer & exact TreeSHAP
+│   │   ├── train_model.py        # Leak-free pre-AST XGBoost pipeline, OOF Platt & Challenger trainer
+│   │   ├── predictor.py          # XGBoost inference, AST separation, TreeSHAP, PSI drift, fallback
+│   │   ├── model_artifact.json   # Active champion v4.0 pre-AST XGBoost trees, metrics & baselines
 │   │   └── registry.json         # Model lineage registry
 │   └── services/
 │       ├── analytics.py          # County/pathogen hydration, Wilson CI, 90d EWS, guidance, reports

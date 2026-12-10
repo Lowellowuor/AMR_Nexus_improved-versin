@@ -1,6 +1,6 @@
 """
-ML inference engine, exact SHAP-style additive explainer, deterministic AST classification
-separator, rule-based fallback, and 5-dimension Population Stability Index (PSI) drift calculator.
+XGBoost ML inference engine, exact TreeSHAP additive explainer, deterministic AST
+classification separator, rule-based fallback, and 5-dimension PSI drift calculator.
 """
 
 from __future__ import annotations
@@ -11,17 +11,10 @@ from typing import Any
 
 from backend.config import CHALLENGER_ARTIFACT_PATH, MODEL_ARTIFACT_PATH, MODEL_REGISTRY_PATH
 from backend.ml.train_model import extract_feature_vector, train_and_save_model
+from backend.ml.xgboost_engine import compute_exact_treeshap, predict_xgboost_margin, sigmoid
 from backend.services.standards import classify_resistance_phenotype
 
 _CACHED_ARTIFACT: dict[str, Any] | None = None
-
-
-def _sigmoid(z: float) -> float:
-    if z >= 0:
-        ez = math.exp(-z)
-        return 1.0 / (1.0 + ez)
-    ez = math.exp(z)
-    return ez / (1.0 + ez)
 
 
 def get_model_artifact(force_reload: bool = False) -> dict[str, Any]:
@@ -34,8 +27,8 @@ def get_model_artifact(force_reload: bool = False) -> dict[str, Any]:
         return _CACHED_ARTIFACT
 
     loaded = json.loads(MODEL_ARTIFACT_PATH.read_text(encoding="utf-8"))
-    # Auto-upgrade legacy leaked artifact schema cleanly to v3.0 pre-AST schema
-    if loaded.get("model_scope") != "empiric_pre_ast":
+    # Auto-upgrade any legacy or non-XGBoost artifact cleanly to v4.0 pre-AST XGBoost schema
+    if loaded.get("model_scope") != "empiric_pre_ast" or not loaded.get("trees"):
         _CACHED_ARTIFACT = train_and_save_model(MODEL_ARTIFACT_PATH)
         return _CACHED_ARTIFACT
 
@@ -141,7 +134,7 @@ def _rule_based_fallback(payload: dict[str, Any]) -> dict[str, Any]:
         "confidence_tier": _confidence_tier(prob),
         "shap_top_feature": top["feature"],
         "shap_value": top["value"],
-        "shap_summary": "Deterministic clinical fallback estimate (model unavailable): reflects pre-AST exposure and setting risk.",
+        "shap_summary": "Deterministic clinical fallback estimate (XGBoost artifact unavailable): reflects pre-AST exposure and setting risk.",
         "shap_contributions": contributions[:5],
         "source": "fallback",
         "fallback_used": True,
@@ -160,50 +153,30 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
         return _rule_based_fallback(payload)
 
     fv = extract_feature_vector(payload)
-    weights: dict[str, float] = artifact["weights"]
-    means: dict[str, float] = artifact["feature_means"]
-    labels: dict[str, str] = artifact["feature_labels"]
-    bias: float = float(artifact["bias"])
-    stumps: list[dict[str, Any]] = artifact["interaction_stumps"]
+    labels: dict[str, str] = artifact.get("feature_labels", {})
+    trees: list[dict[str, Any]] = artifact.get("trees", [])
+    platt_slope = float(artifact.get("platt_slope", 1.0))
 
-    logit = bias + sum(weights.get(name, 0.0) * fv.get(name, 0.0) for name in weights)
-    for st in stumps:
-        if fv.get(st["feature_a"], 0.0) > 0.5 and fv.get(st["feature_b"], 0.0) > 0.5:
-            logit += float(st["weight"])
+    margin = predict_xgboost_margin(artifact, fv)
+    raw_prob = max(0.03, min(0.98, sigmoid(margin)))
+    prob = round(raw_prob, 2)
 
-    prob = round(max(0.03, min(0.98, _sigmoid(logit))), 2)
-    scale = max(0.16, min(0.28, prob * (1.0 - prob) + 0.12))
+    # Exact path-dependent TreeSHAP in calibrated log-odds scaled smoothly to probability impact
+    phi_tree = compute_exact_treeshap(trees, fv)
+    prob_scale = max(0.14, min(0.26, raw_prob * (1.0 - raw_prob) + 0.10)) * platt_slope
+
     raw_contribs: list[dict[str, Any]] = []
-
-    for name, w in weights.items():
-        if abs(w) < 0.01:
-            continue
-        centered = fv.get(name, 0.0) - float(means.get(name, 0.0))
-        phi_logit = w * centered
-        if fv.get(name, 0.0) > 0.5 or abs(phi_logit) >= 0.12:
-            val = round(phi_logit * scale, 2)
-            if abs(val) >= 0.02:
-                raw_contribs.append(
-                    {
-                        "feature": name,
-                        "label": labels.get(name, name),
-                        "value": val,
-                        "direction": "increases_risk" if val >= 0 else "decreases_risk",
-                    }
-                )
-
-    for st in stumps:
-        if fv.get(st["feature_a"], 0.0) > 0.5 and fv.get(st["feature_b"], 0.0) > 0.5:
-            val = round(float(st["weight"]) * scale, 2)
-            if abs(val) >= 0.02:
-                raw_contribs.append(
-                    {
-                        "feature": st["id"],
-                        "label": st["label"],
-                        "value": val,
-                        "direction": "increases_risk" if val >= 0 else "decreases_risk",
-                    }
-                )
+    for name, phi_logit in phi_tree.items():
+        val = round(phi_logit * prob_scale, 2)
+        if abs(val) >= 0.02:
+            raw_contribs.append(
+                {
+                    "feature": name,
+                    "label": labels.get(name, name),
+                    "value": val,
+                    "direction": "increases_risk" if val >= 0 else "decreases_risk",
+                }
+            )
 
     raw_contribs.sort(key=lambda c: abs(c["value"]), reverse=True)
     top_contribs = raw_contribs[:5] or [
@@ -213,21 +186,21 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
     top = top_contribs[0]
     sign = "+" if top["value"] >= 0 else ""
     summary = (
-        f"SHAP attribution (model behaviour, non-causal): {top['label']} ({sign}{top['value']:.2f}) "
-        f"under pre-AST model {artifact['model_id']}."
+        f"TreeSHAP attribution (model behaviour, non-causal): {top['label']} ({sign}{top['value']:.2f}) "
+        f"under XGBoost pre-AST model {artifact['model_id']}."
     )
 
     classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= float(artifact["threshold"]) else 0})
     sir = str(payload.get("sir_result", "S")).upper()
 
     anomaly = 0.12
-    if fv.get("prior_carb_col", 0.0) > 0.5 and fv.get("hosp_origin", 0.0) < 0.5:
+    if (fv.get("prior_carb_col") or 0.0) > 0.5 and (fv.get("hosp_origin") or 0.0) < 0.5:
         anomaly = 0.84
-    elif fv.get("prior_carb_col", 0.0) > 0.5:
+    elif (fv.get("prior_carb_col") or 0.0) > 0.5:
         anomaly = 0.68
-    elif fv.get("pathogen_aba", 0.0) > 0.5 and sir == "R":
+    elif (fv.get("pathogen_aba") or 0.0) > 0.5 and sir == "R":
         anomaly = 0.58
-    elif fv.get("prior_esbl_col", 0.0) > 0.5 and sir == "S":
+    elif (fv.get("prior_esbl_col") or 0.0) > 0.5 and sir == "S":
         anomaly = 0.52
 
     return {
