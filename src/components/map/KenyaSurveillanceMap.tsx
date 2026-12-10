@@ -88,22 +88,44 @@ export function KenyaSurveillanceMap({
 
     for (const { countyMetric, rate } of displayCounties) {
       const isSelected = selectedCounty === countyMetric.county;
-      const radius = Math.max(9, Math.min(24, Math.sqrt(countyMetric.isolates_n ?? 0) * 1.1));
-      const color = colorForRate(rate);
+      const isStockout = countyMetric.readiness_status === 'stockout' || countyMetric.diagnostic_blind_spot;
+      const isLowStock = countyMetric.readiness_status === 'low_stock';
+      const radius = Math.max(9, Math.min(24, Math.sqrt(Math.max(countyMetric.isolates_n ?? 0, 9)) * 1.1));
+      const color = isStockout && (countyMetric.isolates_n ?? 0) === 0 ? '#64748b' : colorForRate(rate);
+
+      if (isStockout || isLowStock) {
+        const halo = L.circleMarker([countyMetric.latitude, countyMetric.longitude], {
+          radius: radius + 5,
+          color: isStockout ? '#dc2626' : '#d97706',
+          weight: 2,
+          dashArray: '4 3',
+          fillOpacity: 0.08,
+          fillColor: isStockout ? '#dc2626' : '#d97706',
+          interactive: false,
+        });
+        halo.addTo(group);
+      }
 
       const marker = L.circleMarker([countyMetric.latitude, countyMetric.longitude], {
         radius,
-        color: isSelected ? '#ffffff' : color,
+        color: isSelected ? '#ffffff' : isStockout ? '#dc2626' : color,
         weight: isSelected ? 3 : 2,
+        dashArray: isStockout ? '3 2' : undefined,
         fillColor: color,
-        fillOpacity: 0.72,
+        fillOpacity: isStockout && (countyMetric.isolates_n ?? 0) === 0 ? 0.35 : 0.72,
       });
+
+      const readinessNote = isStockout
+        ? `<br/><span style="color:#dc2626;font-weight:600;">Blind Spot: Reagent Stockout</span>${countyMetric.missing_agents?.length ? ` (${countyMetric.missing_agents.join(', ')})` : ''}`
+        : isLowStock
+          ? `<br/><span style="color:#d97706;font-weight:600;">Low Reagent Stock</span>${countyMetric.missing_agents?.length ? ` (${countyMetric.missing_agents.join(', ')})` : ''}`
+          : '';
 
       marker.bindTooltip(
         `<div style="font-family: sans-serif; font-size: 12px;">
           <strong>${countyMetric.county}</strong><br/>
           MDR: <strong>${rate.toFixed(1)}%</strong> (n=${countyMetric.isolates_n ?? 0})<br/>
-          Hotspot: ${countyMetric.hotspot_class ?? 'Baseline'}
+          Hotspot: ${countyMetric.hotspot_class ?? 'Baseline'}${readinessNote}
         </div>`,
         { direction: 'top' }
       );
@@ -191,23 +213,58 @@ export function KenyaSurveillanceMap({
         aria-label="Kenya antimicrobial resistance county surveillance map"
       />
 
+      {/* Legend bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[var(--text-muted)] px-1">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#dc2626]" aria-hidden="true" />
+            <span>&ge; 48% High MDR</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#d97706]" aria-hidden="true" />
+            <span>40–47.9% Elevated</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0d9488]" aria-hidden="true" />
+            <span>&lt; 40% Baseline</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-3 rounded-full border-2 border-dashed border-[#dc2626]" aria-hidden="true" />
+            <span>Reagent Stockout / Blind Spot</span>
+          </span>
+        </div>
+        <span>Bubble size reflects isolate volume (n)</span>
+      </div>
+
       {/* Keyboard-accessible county quick-select list */}
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select county on map">
         {displayCounties.map(({ countyMetric, rate }) => {
           const isSelected = selectedCounty === countyMetric.county;
+          const isBlindSpot = countyMetric.readiness_status === 'stockout' || countyMetric.diagnostic_blind_spot;
+          const isLowStock = countyMetric.readiness_status === 'low_stock';
           return (
             <button
               key={countyMetric.county}
               type="button"
               onClick={() => onSelectCounty(countyMetric)}
               aria-pressed={isSelected}
+              title={
+                isBlindSpot
+                  ? `Diagnostic stockout (${(countyMetric.missing_agents || []).join(', ') || 'check readiness'})`
+                  : isLowStock
+                    ? `Low reagent stock (${(countyMetric.missing_agents || []).join(', ')})`
+                    : undefined
+              }
               className={`px-2.5 py-1 text-xs rounded-[var(--radius-btn)] border tabular-nums transition-colors cursor-pointer ${
                 isSelected
                   ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] border-[var(--accent-teal-border)] font-medium'
-                  : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)]'
+                  : isBlindSpot
+                    ? 'bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border-[var(--status-critical-border)]'
+                    : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)]'
               }`}
             >
               {countyMetric.county} ({rate.toFixed(0)}%, n={countyMetric.isolates_n})
+              {isBlindSpot ? ' · Stockout' : isLowStock ? ' · Low stock' : ''}
             </button>
           );
         })}
@@ -215,3 +272,4 @@ export function KenyaSurveillanceMap({
     </div>
   );
 }
+

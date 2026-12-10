@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Download, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
@@ -15,7 +15,7 @@ import {
   useToast,
 } from '@/src/design-system/primitives';
 import { STALE_TIMES } from '@/src/lib/queryClient';
-import type { GlassMapping } from '@/src/types/amr';
+import type { GlassMapping, UnmappedGlassTerm } from '@/src/types/amr';
 
 export function AdminGlassPage() {
   const { pushToast } = useToast();
@@ -34,6 +34,12 @@ export function AdminGlassPage() {
     staleTime: STALE_TIMES.reference,
   });
 
+  const unmappedDiscoveryQuery = useQuery({
+    queryKey: ['admin', 'glass-mappings-unmapped'] as const,
+    queryFn: () => apiClient.get<{ items: UnmappedGlassTerm[] }>(API_ENDPOINTS.admin.glassMappingsUnmapped),
+    staleTime: STALE_TIMES.analytics,
+  });
+
   const createMutation = useMutation({
     mutationFn: (payload: {
       source_field: GlassMapping['source_field'];
@@ -49,6 +55,7 @@ export function AdminGlassPage() {
       setGlassLabel('');
       setModalOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'glass-mappings'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'glass-mappings-unmapped'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-events'] });
       pushToast({ title: 'GLASS mapping saved', tone: 'success' });
     },
@@ -61,6 +68,7 @@ export function AdminGlassPage() {
     mutationFn: (id: string) => apiClient.delete<void>(API_ENDPOINTS.admin.glassMappingById(id)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'glass-mappings'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'glass-mappings-unmapped'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-events'] });
       pushToast({ title: 'Removed GLASS mapping', tone: 'info' });
     },
@@ -93,6 +101,16 @@ export function AdminGlassPage() {
   const mappedCount = mappings.filter((m) => m.mapped).length;
   const coveragePct = mappings.length > 0 ? (mappedCount / mappings.length) * 100 : 0;
   const unmapped = mappings.filter((m) => !m.mapped);
+  const discoveredUnmapped = unmappedDiscoveryQuery.data?.items ?? [];
+
+  const openModalWithSuggestion = (term: UnmappedGlassTerm) => {
+    setSourceField(term.source_field);
+    setLocalValue(term.local_value);
+    setGlassCode(term.suggested_code);
+    setGlassLabel(term.suggested_label);
+    setTerminologySystem(term.terminology_system);
+    setModalOpen(true);
+  };
 
   const handleCreate = () => {
     if (!localValue.trim()) return;
@@ -192,7 +210,17 @@ export function AdminGlassPage() {
           <Button variant="secondary" size="sm" onClick={handleDownloadCsv} leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}>
             Download CSV
           </Button>
-          <Button variant="primary" size="sm" onClick={() => setModalOpen(true)} leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setLocalValue('');
+              setGlassCode('');
+              setGlassLabel('');
+              setModalOpen(true);
+            }}
+            leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
             Add mapping
           </Button>
         </div>
@@ -211,12 +239,57 @@ export function AdminGlassPage() {
         </div>
       </Card>
 
+      {/* Auto-Discovered Unmapped Terms from Live Surveillance Data */}
+      {discoveredUnmapped.length > 0 && (
+        <Card padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-semibold flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-[var(--accent-teal-text)]" aria-hidden="true" />
+                <span>Unmapped Terms Auto-Discovery ({discoveredUnmapped.length})</span>
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Pathogen, antibiotic, and specimen strings appearing in submitted isolates without an active GLASS mapping rule.
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-[var(--border-primary)] text-xs">
+            {discoveredUnmapped.slice(0, 10).map((term) => (
+              <div
+                key={`${term.source_field}-${term.local_value}`}
+                className="py-2.5 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="warning" label={term.source_field} />
+                    <span className="font-semibold text-[var(--text-primary)]">{term.local_value}</span>
+                    <span className="font-mono tabular-nums text-[var(--text-muted)]">
+                      {term.occurrences} isolate(s)
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-[var(--text-secondary)]">
+                    Suggested: {term.suggested_code} · {term.suggested_label} ({term.terminology_system})
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openModalWithSuggestion(term)}
+                >
+                  Map with suggestion
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Gap Banner */}
       {unmapped.length > 0 && (
         <div className="flex items-start gap-2.5 p-3.5 rounded-[var(--radius-card)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            <strong>Unmapped local values ({unmapped.length}):</strong>{' '}
+            <strong>Unmapped catalog rows ({unmapped.length}):</strong>{' '}
             {unmapped.map((u) => u.local_value).join(', ')}
           </span>
         </div>
@@ -265,6 +338,8 @@ export function AdminGlassPage() {
                 <option value="SNOMED CT">SNOMED CT</option>
                 <option value="LOINC">LOINC</option>
                 <option value="WHO ATC">WHO ATC</option>
+                <option value="WHO ATC / LOINC">WHO ATC / LOINC</option>
+                <option value="WHO Tricycle / VET">WHO Tricycle / VET</option>
                 <option value="WHO GLASS">WHO GLASS</option>
               </select>
             </div>

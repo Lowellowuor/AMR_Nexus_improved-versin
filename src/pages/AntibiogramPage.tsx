@@ -30,7 +30,10 @@ const COUNTIES = [
   'Meru',
 ];
 
-function susceptibilityTone(pct: number): string {
+function susceptibilityTone(pct: number, intrinsicR?: boolean): string {
+  if (intrinsicR) {
+    return 'bg-[var(--bg-primary)] text-[var(--text-muted)] border-[var(--border-secondary)]';
+  }
   if (pct >= 80) {
     return 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]';
   }
@@ -48,6 +51,7 @@ export function AntibiogramPage() {
   const [ward, setWard] = useState('all');
   const [specimenType, setSpecimenType] = useState('all');
   const [infectionOrigin, setInfectionOrigin] = useState('all');
+  const [cascadeFilter, setCascadeFilter] = useState<'all' | '1st-line Access' | '2nd-line Watch' | 'Reserve / Restricted'>('all');
   const [deduplicate, setDeduplicate] = useState(true);
   const [humanDiagnosticOnly, setHumanDiagnosticOnly] = useState(true);
 
@@ -72,15 +76,32 @@ export function AntibiogramPage() {
   });
 
   const awareQuery = useQuery({
-    queryKey: ['analytics', 'aware-scorecard', county],
+    queryKey: ['analytics', 'aware-scorecard', county, humanDiagnosticOnly ? 'Human' : sector],
     queryFn: () => {
-      const qs = county ? `?county=${encodeURIComponent(county)}` : '';
+      const qs = new URLSearchParams();
+      if (county) qs.set('county', county);
+      const effSector = humanDiagnosticOnly ? 'Human' : sector !== 'all' ? sector : '';
+      if (effSector) qs.set('sector', effSector);
+      const qStr = qs.toString();
       return apiClient.get<AwareScorecardResponse>(
-        `${API_ENDPOINTS.analytics.awareScorecard}${qs}`
+        `${API_ENDPOINTS.analytics.awareScorecard}${qStr ? `?${qStr}` : ''}`
       );
     },
     staleTime: STALE_TIMES.analytics,
   });
+
+  const data = antibiogramQuery.data;
+  const aware = awareQuery.data;
+
+  const visibleAntibiotics = useMemo(() => {
+    const allAbx = data?.antibiotics ?? [];
+    if (cascadeFilter === 'all') return allAbx;
+    return allAbx.filter((abx) => {
+      const tier = data?.antibiotic_tiers?.[abx];
+      if (tier) return tier === cascadeFilter;
+      return data?.matrix.some((row) => row.cells[abx]?.cascade_tier === cascadeFilter);
+    });
+  }, [data, cascadeFilter]);
 
   if (antibiogramQuery.isLoading) {
     return <LoadingSkeleton variant="card" count={4} />;
@@ -99,8 +120,7 @@ export function AntibiogramPage() {
     );
   }
 
-  const data = antibiogramQuery.data;
-  const aware = awareQuery.data;
+  const stockoutAgents = data?.stockout_agents ?? [];
 
   return (
     <div className="space-y-5">
@@ -214,27 +234,54 @@ export function AntibiogramPage() {
             <option value="hospital">Hospital-onset (&gt;2d)</option>
           </select>
 
-          <label className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={humanDiagnosticOnly}
-              onChange={(e) => setHumanDiagnosticOnly(e.target.checked)}
-              className="accent-[var(--accent-teal)]"
-            />
-            <span>Human diagnostic only</span>
-          </label>
+          <select
+            aria-label="Filter selective cascade reporting tier"
+            value={cascadeFilter}
+            onChange={(e) => setCascadeFilter(e.target.value as typeof cascadeFilter)}
+            className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          >
+            <option value="all">All Cascade Tiers</option>
+            <option value="1st-line Access">1st-line Access</option>
+            <option value="2nd-line Watch">2nd-line Watch</option>
+            <option value="Reserve / Restricted">Reserve / Restricted</option>
+          </select>
 
-          <label className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={deduplicate}
-              onChange={(e) => setDeduplicate(e.target.checked)}
-              className="accent-[var(--accent-teal)]"
-            />
-            <span>CLSI M39 365-day dedup</span>
-          </label>
+          <div className="flex flex-wrap gap-2">
+            <label className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={humanDiagnosticOnly}
+                onChange={(e) => setHumanDiagnosticOnly(e.target.checked)}
+                className="accent-[var(--accent-teal)]"
+              />
+              <span>Human diag.</span>
+            </label>
+
+            <label className="flex-1 min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deduplicate}
+                onChange={(e) => setDeduplicate(e.target.checked)}
+                className="accent-[var(--accent-teal)]"
+              />
+              <span>M39 dedup</span>
+            </label>
+          </div>
         </div>
       </Card>
+
+      {stockoutAgents.length > 0 && (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>Reagent / Disk Stockout Notice:</strong> Active lab readiness reports indicate shortages for{' '}
+            <span className="font-medium">{stockoutAgents.join(', ')}</span>; denominators for affected agents may reflect diagnostic testing gaps.
+          </span>
+        </div>
+      )}
 
       {data && (data.unlinkable_patient_ids ?? 0) > 0 && (
         <div
@@ -271,11 +318,11 @@ export function AntibiogramPage() {
               Pathogen &times; Antibiotic Susceptibility Matrix (%S)
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Values show percentage of susceptible isolates (%S). Cells with n &lt; 30 carry a
-              statistical caution indicator per CLSI M39 guidelines.
+              Values show %S, 95% Wilson CI, and prior-period %S shift (pp). Cells marked{' '}
+              <span className="font-mono font-semibold">R*</span> indicate intrinsic resistance per CLSI M100 Appendix B.
             </p>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1">
               <span className="w-2.5 h-2.5 rounded-sm bg-[var(--status-success-bg)] border border-[var(--status-success-border)]" />
               &ge; 80% S
@@ -288,13 +335,17 @@ export function AntibiogramPage() {
               <span className="w-2.5 h-2.5 rounded-sm bg-[var(--status-critical-bg)] border border-[var(--status-critical-border)]" />
               &lt; 50% S
             </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[var(--bg-primary)] border border-[var(--border-secondary)]" />
+              R* Intrinsic
+            </span>
           </div>
         </div>
 
-        {!data || data.matrix.length === 0 ? (
+        {!data || data.matrix.length === 0 || visibleAntibiotics.length === 0 ? (
           <EmptyState
             title="No isolates match current antibiogram filters"
-            description="Adjust county, facility, or ward filters to compute susceptibility rates."
+            description="Adjust county, facility, ward, or cascade tier filters to compute susceptibility rates."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -304,11 +355,21 @@ export function AntibiogramPage() {
                   <th className="py-2 pr-4 font-medium sticky left-0 bg-[var(--bg-secondary)]">
                     Pathogen (n)
                   </th>
-                  {data.antibiotics.map((abx) => (
-                    <th key={abx} className="py-2 px-2.5 font-medium text-center whitespace-nowrap">
-                      {abx}
-                    </th>
-                  ))}
+                  {visibleAntibiotics.map((abx) => {
+                    const tier = data.antibiotic_tiers?.[abx];
+                    const isStockout = stockoutAgents.some((s) => s.toLowerCase() === abx.toLowerCase());
+                    return (
+                      <th key={abx} className="py-2 px-2.5 font-medium text-center whitespace-nowrap">
+                        <div>{abx}</div>
+                        {(tier || isStockout) && (
+                          <div className="text-[9px] font-normal text-[var(--text-muted)]">
+                            {tier ? tier.replace('1st-line ', '').replace('2nd-line ', '') : ''}
+                            {isStockout ? ' · Stockout' : ''}
+                          </div>
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-primary)]">
@@ -330,12 +391,28 @@ export function AntibiogramPage() {
                         )}
                       </div>
                     </td>
-                    {data.antibiotics.map((abx) => {
+                    {visibleAntibiotics.map((abx) => {
                       const cell = row.cells[abx];
                       if (!cell) {
                         return (
                           <td key={abx} className="py-2 px-2.5 text-center text-[var(--text-muted)]">
                             —
+                          </td>
+                        );
+                      }
+                      if (cell.intrinsic_r) {
+                        return (
+                          <td key={abx} className="py-2 px-2 text-center">
+                            <div
+                              title={`${row.pathogen} is intrinsically resistant to ${abx} per CLSI M100 Appendix B`}
+                              className={`inline-flex flex-col items-center px-2 py-1 rounded border font-mono tabular-nums ${susceptibilityTone(
+                                0,
+                                true
+                              )}`}
+                            >
+                              <span className="font-semibold">R*</span>
+                              <span className="text-[9px]">Intrinsic</span>
+                            </div>
                           </td>
                         );
                       }
@@ -346,12 +423,16 @@ export function AntibiogramPage() {
                               cell.ci_low != null && cell.ci_high != null
                                 ? ` · 95% Wilson CI [${cell.ci_low}%, ${cell.ci_high}%]`
                                 : ''
-                            }`}
+                            }${cell.stockout_flagged ? ' · County stockout reported' : ''}`}
                             className={`inline-flex flex-col items-center px-2 py-1 rounded border font-mono tabular-nums ${susceptibilityTone(
-                              cell.pct_susceptible
+                              cell.pct_susceptible,
+                              false
                             )}`}
                           >
-                            <span className="font-semibold">{cell.pct_susceptible.toFixed(0)}%</span>
+                            <span className="font-semibold">
+                              {cell.pct_susceptible.toFixed(0)}%
+                              {cell.stockout_flagged ? '!' : ''}
+                            </span>
                             <span className="text-[10px] opacity-80">
                               n={cell.n}
                               {cell.low_n_caution ? '*' : ''}
@@ -359,6 +440,11 @@ export function AntibiogramPage() {
                             {cell.ci_low != null && cell.ci_high != null && (
                               <span className="text-[9px] opacity-75">
                                 {cell.ci_low.toFixed(0)}–{cell.ci_high.toFixed(0)}%
+                              </span>
+                            )}
+                            {cell.delta_pct_s != null && cell.delta_pct_s !== 0 && (
+                              <span className="text-[9px] opacity-85">
+                                {cell.delta_pct_s > 0 ? `+${cell.delta_pct_s.toFixed(1)}` : cell.delta_pct_s.toFixed(1)}pp
                               </span>
                             )}
                           </div>

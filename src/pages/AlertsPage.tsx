@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertOctagon, Radio, Wifi } from 'lucide-react';
+import { AlertOctagon, PlayCircle, Radio, Wifi } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
@@ -20,7 +20,15 @@ import {
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
-import type { AlertItem, WardClusterItem } from '@/src/types/amr';
+import type { ActionItem, AlertItem, WardClusterItem } from '@/src/types/amr';
+
+function formatSyncAge(updatedAtMs: number, nowMs: number): string {
+  if (!updatedAtMs) return 'Live feed';
+  const diffSec = Math.max(0, Math.round((nowMs - updatedAtMs) / 1000));
+  if (diffSec < 60) return `Synced ${diffSec}s ago`;
+  const diffMin = Math.round(diffSec / 60);
+  return `Synced ${diffMin}m ago`;
+}
 
 export function AlertsPage() {
   const { user } = useAuth();
@@ -31,6 +39,7 @@ export function AlertsPage() {
   const [statusTab, setStatusTab] = useState<'all' | 'open' | 'acknowledged' | 'resolved'>('all');
   const [search, setSearch] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
+  const [alertTypeFilter, setAlertTypeFilter] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [activeAlertId, setActiveAlertId] = useState<string | null>(null);
@@ -38,6 +47,12 @@ export function AlertsPage() {
   const [closureReason, setClosureReason] = useState<
     'confirmed_action' | 'false_positive' | 'duplicate' | 'resolved_other'
   >('confirmed_action');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const alertsQuery = useQuery({
     queryKey: queryKeys.alerts.list(),
@@ -62,6 +77,11 @@ export function AlertsPage() {
     staleTime: STALE_TIMES.alerts,
   });
 
+  const invalidateAlerts = () => {
+    void rqClient.invalidateQueries({ queryKey: queryKeys.alerts.all });
+    void rqClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+  };
+
   const scanClustersMutation = useMutation({
     mutationFn: () => apiClient.post<{ items: WardClusterItem[]; clusters_processed: number }>(API_ENDPOINTS.analytics.clustersScan),
     onSuccess: (res) => {
@@ -77,6 +97,30 @@ export function AlertsPage() {
     },
   });
 
+  const launchPlaybookMutation = useMutation({
+    mutationFn: (alt: AlertItem) =>
+      apiClient.post<ActionItem>(API_ENDPOINTS.actions.create, {
+        title: `Response: ${alt.title}`,
+        alert_class: alt.alert_type || `${alt.severity} Surveillance Alert`,
+        county: alt.county,
+        assignee: alt.assigned_to || user?.full_name || user?.email || 'Surveillance Lead',
+        alert_id: alt.id,
+        playbook_steps: [
+          `Verify index isolates & ${alt.pathogen} susceptibility in ${alt.county}`,
+          alt.root_cause_hint || 'Conduct targeted stewardship and IPC containment review',
+          `Close alert ${alt.id} once containment measures are confirmed`,
+        ],
+      }),
+    onSuccess: (act) => {
+      invalidateAlerts();
+      void rqClient.invalidateQueries({ queryKey: queryKeys.actions.all });
+      pushToast({ title: `Action playbook ${act.id} linked to alert`, tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to launch action playbook.', tone: 'error' });
+    },
+  });
+
   const allAlerts = useMemo(
     () =>
       (alertsQuery.data?.items ?? []).filter(
@@ -85,15 +129,18 @@ export function AlertsPage() {
     [alertsQuery.data?.items, user?.county]
   );
 
+  const alertTypes = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of allAlerts) {
+      if (a.alert_type) set.add(a.alert_type);
+    }
+    return Array.from(set).sort();
+  }, [allAlerts]);
+
   const activeAlert = useMemo(
     () => allAlerts.find((a) => a.id === activeAlertId) ?? null,
     [allAlerts, activeAlertId]
   );
-
-  const invalidateAlerts = () => {
-    void rqClient.invalidateQueries({ queryKey: queryKeys.alerts.all });
-    void rqClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
-  };
 
   const simulateMutation = useMutation({
     mutationFn: () => apiClient.post<AlertItem>(API_ENDPOINTS.alerts.simulate),
@@ -140,14 +187,16 @@ export function AlertsPage() {
     return allAlerts.filter((a) => {
       if (statusTab !== 'all' && a.status !== statusTab) return false;
       if (severityFilter && a.severity !== severityFilter) return false;
+      if (alertTypeFilter && a.alert_type !== alertTypeFilter) return false;
       if (!q) return true;
       return (
         a.title.toLowerCase().includes(q) ||
         a.county.toLowerCase().includes(q) ||
-        a.pathogen.toLowerCase().includes(q)
+        a.pathogen.toLowerCase().includes(q) ||
+        (a.alert_type ?? '').toLowerCase().includes(q)
       );
     });
-  }, [allAlerts, statusTab, severityFilter, search]);
+  }, [allAlerts, statusTab, severityFilter, alertTypeFilter, search]);
 
   const criticalOpen = allAlerts.filter(
     (a) => a.severity === 'Critical' && a.status !== 'resolved'
@@ -213,9 +262,9 @@ export function AlertsPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)] tabular-nums">
             <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Surveillance feed connected</span>
+            <span>{formatSyncAge(alertsQuery.dataUpdatedAt, nowMs)}</span>
           </span>
           {!isReadOnly && (
             <>
@@ -339,11 +388,12 @@ export function AlertsPage() {
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search alerts by title, county, or pathogen..."
-        hasActiveFilters={Boolean(search || severityFilter)}
+        searchPlaceholder="Search alerts by title, county, type, or pathogen..."
+        hasActiveFilters={Boolean(search || severityFilter || alertTypeFilter)}
         onReset={() => {
           setSearch('');
           setSeverityFilter('');
+          setAlertTypeFilter('');
         }}
       >
         <select
@@ -357,6 +407,20 @@ export function AlertsPage() {
           <option value="High">High</option>
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
+        </select>
+
+        <select
+          aria-label="Filter by alert type"
+          value={alertTypeFilter}
+          onChange={(e) => setAlertTypeFilter(e.target.value)}
+          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+        >
+          <option value="">All Alert Types</option>
+          {alertTypes.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
       </FilterBar>
 
@@ -414,7 +478,7 @@ export function AlertsPage() {
       {filteredAlerts.length === 0 ? (
         <EmptyState
           title="No alerts match current filters"
-          description="Try clearing severity or search filters, or switch status tabs."
+          description="Try clearing severity, alert type, or search filters, or switch status tabs."
         />
       ) : (
         <div className="space-y-3">
@@ -443,6 +507,7 @@ export function AlertsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge preset="severity" label={alt.severity} />
                         <Badge preset="sla" label={alt.sla_status} />
+                        {alt.alert_type && <Badge tone="info" label={alt.alert_type} />}
                         {alt.escalated && <Badge tone="warning" label="Auto-escalated" />}
                         <span className="text-xs font-mono text-[var(--text-muted)]">
                           {alt.county} · {alt.sector} · Age {alt.age_hours}h
@@ -470,7 +535,7 @@ export function AlertsPage() {
                   )}
                   {alt.action_id && (
                     <Link to="/actions" className="text-[var(--accent-teal-text)] hover:underline">
-                      Linked Action
+                      Linked Action ({alt.action_id})
                     </Link>
                   )}
                 </div>
@@ -492,6 +557,7 @@ export function AlertsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge preset="severity" label={activeAlert.severity} />
               <Badge preset="sla" label={activeAlert.sla_status} />
+              {activeAlert.alert_type && <Badge tone="info" label={activeAlert.alert_type} />}
               <span className="font-mono text-[var(--text-muted)]">Status: {activeAlert.status}</span>
             </div>
 
@@ -526,6 +592,23 @@ export function AlertsPage() {
                     >
                       Acknowledge
                     </Button>
+                  )}
+                  {!activeAlert.action_id ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={launchPlaybookMutation.isPending}
+                      leftIcon={<PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={() => launchPlaybookMutation.mutate(activeAlert)}
+                    >
+                      Launch Action Playbook
+                    </Button>
+                  ) : (
+                    <Link to="/actions">
+                      <Button variant="ghost" size="sm">
+                        View Linked Action ({activeAlert.action_id})
+                      </Button>
+                    </Link>
                   )}
                 </div>
 

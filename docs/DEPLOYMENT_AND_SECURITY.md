@@ -16,6 +16,7 @@ Before exposing AMR Nexus to users in production:
    With `AMR_ENV=production`:
    - `AMR_SEED_DEMO_DATA` defaults to `false` (no synthetic patients, isolates, or demo alerts are inserted).
    - Reference catalogs (counties, WHO priority pathogens, sampling sites, GLASS templates, notification defaults) still initialize cleanly and idempotently.
+   - Note on managed runtimes (e.g., Cloud Run): `server.ts` evaluates `IS_PROD` as `NODE_ENV === 'production' || AMR_ENV === 'production' || (Boolean(K_SERVICE) && NODE_ENV !== 'development')` so development previews on `K_SERVICE` with `NODE_ENV=development` continue serving Vite middleware safely.
 2. **Provision a Durable JWT Signing Secret (`AMR_JWT_SECRET`):**
    ```bash
    export AMR_JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
@@ -43,10 +44,11 @@ No default user accounts or passwords exist in the codebase or database schema. 
 ### Option A: Interactive First-Run UI Setup (Recommended for Interactive Installs)
 
 1. Leave `AMR_BOOTSTRAP_ADMIN_PASSWORD` unset.
-2. Start the application (`npm run build && npm start`).
-3. Navigate to `https://<your-domain>/login`.
-4. `GET /api/auth/bootstrap-status` returns `{"needs_setup": true}` and displays the **Initial Administrator Setup** form.
-5. Create the national administrator account (`>= 12` chars with uppercase, lowercase, digit, and symbol). `POST /api/auth/bootstrap-admin` permanently locks (`HTTP 403`) immediately after the first user row is committed.
+2. Optionally set `export AMR_BOOTSTRAP_TOKEN="<one-time-setup-token>"` in exposed environments so unauthenticated visitors cannot claim initial setup without the token.
+3. Start the application (`npm run build && npm start`).
+4. Navigate to `https://<your-domain>/login`.
+5. `GET /api/auth/bootstrap-status` returns `{"needs_setup": true, "requires_token": boolean}` and displays the **Initial Administrator Setup** form.
+6. Create the national administrator account (`>= 12` chars with uppercase, lowercase, digit, and symbol). `POST /api/auth/bootstrap-admin` permanently locks (`HTTP 403`) immediately after the first user row is committed.
 
 ### Option B: Non-Interactive Environment Bootstrap (CI/CD & Container Deployments)
 
@@ -66,13 +68,13 @@ On startup, `bootstrap_admin_from_env()` validates password strength (`validate_
 Run `server.ts` behind a TLS-terminating reverse proxy (e.g., Nginx, Caddy, or Cloud Load Balancer):
 
 - **TLS:** Terminate HTTPS at the proxy and forward `X-Forwarded-For` so login rate limiting (`LoginRateLimiter`) tracks distinct client IPs accurately.
-- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok",...}`)
-- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok",...}`) after SQLite WAL connectivity and ML artifact verification succeed.
+- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}` or `"amr-nexus-gateway"` during brief startup initialization).
+- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-empiric-ke-v3.0"}`) after SQLite WAL connectivity and ML artifact verification succeed.
 - **Public Landing Endpoint:** `/welcome` requires zero authentication and operates even if analytics tables contain `0` isolates.
 
 ---
 
-## 4. Database Backup & Recovery
+## 4. Database Backup, Model Governance & Recovery
 
 ### Creating Online Backups
 
@@ -88,9 +90,16 @@ Administrators can trigger an atomic online backup without stopping traffic:
 3. Copy the verified backup `.db` file to `AMR_DB_PATH` (removing stale `-wal` and `-shm` sidecar files).
 4. Start the service and verify `GET /ready` returns `200 OK`.
 
+### Controlled ML Retraining, Discrepancy Audit & Report Snapshots
+
+- `GET /api/ml/discrepancies` surfaces live ML-vs-Lab outcome mismatches, Decision-Curve Analysis (DCA) net benefit, live sector fairness metrics, and retraining readiness (`50` confirmed target).
+- `POST /api/ml/retrain` (`admin` only) trains a candidate challenger artifact (`challenger_artifact.json`) using confirmed Kenyan outcomes (`confirmed_mdr IS NOT NULL`) without altering live inference, logging `ML_CHALLENGER_TRAINED` to `audit_events`.
+- Promotion to live champion requires explicit `admin` approval via `POST /api/ml/promote` after reviewing `GET /api/ml/challenger` holdout AUROC, Brier score, and calibration-slope gates, logging `ML_CHALLENGER_PROMOTED`.
+- Versioned surveillance briefings saved via `POST /api/reports/archive` are stored atomically in `report_archive` inside the same SQLite database covered by `POST /api/admin/backup`.
+
 ---
 
-## 5. Security & Kenya Data Protection Act 2019 Controls
+## 5. Security, Kenya Digital Health Act 2023 & DPA 2019 Controls
 
 | Control Area | Implementation |
 | --- | --- |
@@ -99,6 +108,6 @@ Administrators can trigger an atomic online backup without stopping traffic:
 | **Session Tokens** | HS256 JWT with `iss` (`amr-nexus`), `aud` (`amr-nexus-api`), `jti`, `exp`, and database-checked `token_version` (`tv`) for immediate session revocation on password reset/logout-all. Stored in memory in the browser (no `localStorage`). |
 | **Brute-Force Protection** | Bounded thread-safe sliding-window `LoginRateLimiter` (`AMR_LOGIN_RATE_LIMIT` per `AMR_LOGIN_WINDOW_SECONDS`), returning `HTTP 429` + `Retry-After`. |
 | **HTTP Security Headers** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cache-Control: no-store`. |
-| **Data Minimization (DPA 2019)** | No patient names or national ID numbers stored; clinical records keyed by pseudonymized `patient_id_hash`. |
-| **Data Subject Rights** | Self-service `GET /api/user/export-data` and `POST /api/user/delete-request`, plus immutable `audit_events` tracking logins, RBAC denials, user mutations, backups, and exports. |
+| **Data Minimization & Privacy** | No patient names or national ID numbers stored; clinical records keyed by `patient_id_hash`; frontend PII guard (`detectPotentialPii`); ~5.5 km coordinate geomasking on sampling sites; small-cell (`< 5`) suppression on aggregate `viewer` views. |
+| **Data Subject Rights** | Self-service `GET /api/user/export-data` and `POST /api/user/delete-request`, plus immutable `audit_events` tracking logins, RBAC denials, user mutations, interop ingests, backups, and ML promotions. |
 | **Self-Hosted Privacy** | Zero third-party analytics, trackers, advertising scripts, cookies, or external CDN fonts on `/welcome` or inside the application. |

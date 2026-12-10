@@ -239,6 +239,29 @@ def evaluate_ast_rules(payload: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+    specimen_low = str(payload.get("specimen_type", "")).strip().lower()
+    if "nitrofurantoin" in a_low and specimen_low and "urine" not in specimen_low:
+        flags.append(
+            {
+                "code": "SPECIMEN_AGENT_MISMATCH",
+                "severity": "warning",
+                "message": (
+                    f"CLSI M100 urinary-only agent: {antibiotic} does not achieve therapeutic concentrations "
+                    f"in {payload.get('specimen_type')} and should not be reported for systemic therapy."
+                ),
+            }
+        )
+    if "daptomycin" in a_low and ("sputum" in specimen_low or "respiratory" in specimen_low or "bal" in specimen_low):
+        flags.append(
+            {
+                "code": "SPECIMEN_AGENT_MISMATCH",
+                "severity": "warning",
+                "message": (
+                    "CLSI M100 expert rule: Daptomycin is inactivated by pulmonary surfactant and must not be reported for respiratory specimens."
+                ),
+            }
+        )
+
     auto_sir = bp_eval.get("interpreted_sir")
     if auto_sir and reported_sir and auto_sir != reported_sir:
         flags.append(
@@ -265,3 +288,56 @@ def evaluate_ast_rules(payload: dict[str, Any]) -> dict[str, Any]:
         "flags": flags,
         "requires_lab_verification": requires_verification,
     }
+
+
+def evaluate_ast_panel(payload: dict[str, Any]) -> dict[str, Any]:
+    """
+    Evaluates a multi-drug AST panel for a single isolate if payload['ast_panel'] is provided,
+    otherwise delegates to single-agent evaluate_ast_rules().
+    """
+    raw_panel = payload.get("ast_panel")
+    if not isinstance(raw_panel, list) or not raw_panel:
+        return evaluate_ast_rules(payload)
+
+    combined_flags: list[dict[str, str]] = []
+    seen_flag_keys: set[tuple[str, str]] = set()
+    panel_results: list[dict[str, Any]] = []
+    primary_eval: dict[str, Any] | None = None
+
+    for entry in raw_panel[:16]:
+        if not isinstance(entry, dict):
+            continue
+        merged = {
+            **payload,
+            "antibiotic_tested": entry.get("antibiotic_tested") or payload.get("antibiotic_tested"),
+            "antibiotic_class": entry.get("antibiotic_class") or payload.get("antibiotic_class"),
+            "sir_result": entry.get("sir_result") or payload.get("sir_result"),
+            "mic_value": entry.get("mic_value"),
+            "zone_diameter_mm": entry.get("zone_diameter_mm"),
+        }
+        ev = evaluate_ast_rules(merged)
+        if primary_eval is None:
+            primary_eval = ev
+        panel_results.append(
+            {
+                "antibiotic_tested": merged["antibiotic_tested"],
+                "antibiotic_class": merged["antibiotic_class"],
+                "reported_sir": ev["reported_sir"],
+                "auto_interpreted_sir": ev["auto_interpreted_sir"],
+                "breakpoint_basis": ev["breakpoint_basis"],
+            }
+        )
+        for fl in ev["flags"]:
+            k = (fl["code"], fl["message"])
+            if k not in seen_flag_keys:
+                seen_flag_keys.add(k)
+                combined_flags.append(fl)
+
+    base = primary_eval or evaluate_ast_rules(payload)
+    return {
+        **base,
+        "flags": combined_flags,
+        "panel_results": panel_results,
+        "requires_lab_verification": len(combined_flags) > 0,
+    }
+

@@ -318,7 +318,20 @@ CREATE TABLE IF NOT EXISTS interop_sync_log (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS report_archive (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    format TEXT NOT NULL,
+    period TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    summary_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_lab_readiness_county ON lab_readiness(county, reporting_month DESC);
+CREATE INDEX IF NOT EXISTS idx_report_archive_created ON report_archive(created_at DESC);
 """
 
 MIGRATIONS: list[tuple[str, str]] = [
@@ -514,6 +527,7 @@ def run_migrations(conn: sqlite3.Connection) -> None:
             ("resistance_profile", "TEXT"),
             ("priority_phenotypes_json", "TEXT NOT NULL DEFAULT '[]'"),
             ("idempotency_key", "TEXT"),
+            ("ast_panel_json", "TEXT NOT NULL DEFAULT '[]'"),
         ]
         for col_name, col_def in additive_pred_cols:
             if col_name not in pred_cols:
@@ -521,6 +535,34 @@ def run_migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_idempotency ON predictions(idempotency_key) WHERE idempotency_key IS NOT NULL"
         )
+
+        lq_cols = {row[1] for row in conn.execute("PRAGMA table_info(lab_queue)").fetchall()}
+        if "queue_reason" not in lq_cols:
+            conn.execute("ALTER TABLE lab_queue ADD COLUMN queue_reason TEXT")
+            conn.execute(
+                """
+                UPDATE lab_queue
+                SET queue_reason = CASE
+                    WHEN discrepancy_flag = 1 THEN 'Impossible Phenotype Hold'
+                    WHEN priority IN ('Critical', 'Urgent') THEN 'High MDR Escalation'
+                    ELSE 'Borderline ML Risk'
+                END
+                WHERE queue_reason IS NULL
+                """
+            )
+
+        case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)").fetchall()}
+        if "ipc_bundle_json" not in case_cols:
+            conn.execute("ALTER TABLE cases ADD COLUMN ipc_bundle_json TEXT NOT NULL DEFAULT '{}'")
+
+        action_cols = {row[1] for row in conn.execute("PRAGMA table_info(actions)").fetchall()}
+        for col_name, col_def in [
+            ("completed_steps_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("blocker_note", "TEXT"),
+            ("linked_alert_id", "TEXT"),
+        ]:
+            if col_name not in action_cols:
+                conn.execute(f"ALTER TABLE actions ADD COLUMN {col_name} {col_def}")
 
         alert_cols = {row[1] for row in conn.execute("PRAGMA table_info(alerts)").fetchall()}
         if "closure_reason" not in alert_cols:
@@ -534,6 +576,22 @@ def run_migrations(conn: sqlite3.Connection) -> None:
         ]:
             if col_name not in glass_cols:
                 conn.execute(f"ALTER TABLE glass_mappings ADD COLUMN {col_name} {col_def}")
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS report_archive (
+                id TEXT PRIMARY KEY,
+                template_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                format TEXT NOT NULL,
+                period TEXT NOT NULL,
+                created_by TEXT NOT NULL,
+                summary_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         conn.execute("COMMIT")
     except Exception:
         try:

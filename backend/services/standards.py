@@ -39,65 +39,124 @@ WHO_BPPL_2024_RULES: list[dict[str, str]] = [
 def classify_resistance_phenotype(record: dict[str, Any]) -> dict[str, Any]:
     """
     Deterministic classification from AST inputs & susceptibility markers (never ML-predicted):
+    - Supports `submission_mode == 'empiric'` (pending culture AST)
+    - Supports multi-drug `ast_panel` lists for exact Magiorakos et al. (2012) class counting
     - Computes WHO BPPL 2024 priority phenotypes (CRAB, CRE, 3GC-R, CRPA, MRSA, FQ-R Salmonella)
-    - Computes Magiorakos et al. (2012) profile tier (Susceptible, Non-MDR Resistant, MDR, XDR, PDR)
-      from known non-susceptible classes/mechanisms on the isolate.
     """
+    submission_mode = str(record.get("submission_mode") or "post_ast").strip().lower()
+    if submission_mode == "empiric":
+        return {
+            "resistance_profile": "Pending AST (Empiric Pre-Culture)",
+            "priority_phenotypes": [],
+            "who_bppl_2024_tier": "Pending",
+            "tested_classes_count": 0,
+            "non_susceptible_classes_count": 0,
+            "classification_basis": "Pre-culture empiric mode — awaiting phenotypic AST confirmation",
+        }
+
     pathogen = str(record.get("pathogen") or "").lower()
-    abx = str(record.get("antibiotic_tested") or "").lower()
-    abx_class = str(record.get("antibiotic_class") or "").lower()
-    sir = str(record.get("sir_result") or "").upper()
     esbl = str(record.get("esbl_flag") or "").lower() == "yes"
     carb = str(record.get("carbapenemase_flag") or "").lower() == "yes"
     genes = [str(g).lower() for g in (record.get("gene_markers") or [])]
 
+    panel = record.get("ast_panel")
+    items: list[dict[str, str]] = []
+    if isinstance(panel, list) and panel:
+        for entry in panel:
+            if isinstance(entry, dict) and entry.get("antibiotic_tested"):
+                items.append(
+                    {
+                        "abx": str(entry.get("antibiotic_tested") or "").lower(),
+                        "cls": str(entry.get("antibiotic_class") or "").lower(),
+                        "sir": str(entry.get("sir_result") or "").upper(),
+                    }
+                )
+    if not items:
+        items.append(
+            {
+                "abx": str(record.get("antibiotic_tested") or "").lower(),
+                "cls": str(record.get("antibiotic_class") or "").lower(),
+                "sir": str(record.get("sir_result") or "").upper(),
+            }
+        )
+
     phenotypes: list[dict[str, str]] = []
-    is_non_susceptible = sir in {"R", "I"}
+    seen_codes: set[str] = set()
     is_enterobacterales = any(k in pathogen for k in ("klebsiella", "escherichia", "salmonella", "enterobacter", "shigella"))
 
-    is_carb_r = carb or ("carbapenem" in abx_class and is_non_susceptible) or ("meropenem" in abx and is_non_susceptible) or any("ndm" in g or "oxa" in g or "kpc" in g or "vim" in g for g in genes)
-    is_3gc_r = esbl or (("3rd" in abx_class or "ceftriaxone" in abx or "cefotaxime" in abx or "ceftazidime" in abx) and is_non_susceptible)
+    is_carb_r = carb or any("ndm" in g or "oxa" in g or "kpc" in g or "vim" in g for g in genes)
+    is_3gc_r = esbl
+    is_mrsa = any("meca" in g for g in genes)
+    is_fqr_sal = False
+    is_vrsa = False
+    colistin_r = False
+    tested_classes: set[str] = set()
+    non_susceptible_classes: set[str] = set()
+    any_non_susceptible = False
+
+    for it in items:
+        abx = it["abx"]
+        abx_class = it["cls"] or abx
+        sir = it["sir"]
+        tested_classes.add(abx_class)
+        is_ns = sir in {"R", "I"}
+        if is_ns:
+            any_non_susceptible = True
+            non_susceptible_classes.add(abx_class)
+        if ("carbapenem" in abx_class or "meropenem" in abx or "imipenem" in abx) and is_ns:
+            is_carb_r = True
+        if ("3rd" in abx_class or "ceftriaxone" in abx or "cefotaxime" in abx or "ceftazidime" in abx) and is_ns:
+            is_3gc_r = True
+        if "staphylococcus aureus" in pathogen and ("cefoxitin" in abx or "oxacillin" in abx or "penicillinase" in abx_class) and is_ns:
+            is_mrsa = True
+        if "salmonella" in pathogen and ("fluoroquinolone" in abx_class or "ciprofloxacin" in abx) and is_ns:
+            is_fqr_sal = True
+        if "staphylococcus aureus" in pathogen and "vancomycin" in abx and is_ns:
+            is_vrsa = True
+        if "colistin" in abx and sir == "R":
+            colistin_r = True
+
+    def _add_pheno(code: str, label: str, tier: str) -> None:
+        if code not in seen_codes:
+            seen_codes.add(code)
+            phenotypes.append({"code": code, "label": label, "tier": tier})
 
     if "acinetobacter" in pathogen and is_carb_r:
-        phenotypes.append({"code": "CRAB", "label": "Carbapenem-resistant A. baumannii", "tier": "Critical"})
+        _add_pheno("CRAB", "Carbapenem-resistant A. baumannii", "Critical")
     if is_enterobacterales and is_carb_r:
-        phenotypes.append({"code": "CRE", "label": "Carbapenem-resistant Enterobacterales", "tier": "Critical"})
+        _add_pheno("CRE", "Carbapenem-resistant Enterobacterales", "Critical")
     if is_enterobacterales and is_3gc_r:
-        phenotypes.append({"code": "3GC-R", "label": "3rd-gen cephalosporin-resistant Enterobacterales", "tier": "Critical"})
+        _add_pheno("3GC-R", "3rd-gen cephalosporin-resistant Enterobacterales", "Critical")
     if "pseudomonas" in pathogen and is_carb_r:
-        # Moved from Critical to High in WHO BPPL 2024
-        phenotypes.append({"code": "CRPA", "label": "Carbapenem-resistant P. aeruginosa", "tier": "High"})
-    if "staphylococcus aureus" in pathogen and (("cefoxitin" in abx or "oxacillin" in abx or "penicillinase" in abx_class) and is_non_susceptible or any("meca" in g for g in genes)):
-        phenotypes.append({"code": "MRSA", "label": "Methicillin-resistant S. aureus", "tier": "High"})
-    if "salmonella" in pathogen and (("fluoroquinolone" in abx_class or "ciprofloxacin" in abx) and is_non_susceptible):
-        phenotypes.append({"code": "FQ-R_SAL", "label": "Fluoroquinolone-resistant Salmonella", "tier": "High"})
-    if "staphylococcus aureus" in pathogen and "vancomycin" in abx and is_non_susceptible:
-        phenotypes.append({"code": "VRSA", "label": "Vancomycin non-susceptible S. aureus", "tier": "High"})
+        _add_pheno("CRPA", "Carbapenem-resistant P. aeruginosa", "High")
+    if "staphylococcus aureus" in pathogen and is_mrsa:
+        _add_pheno("MRSA", "Methicillin-resistant S. aureus", "High")
+    if is_fqr_sal:
+        _add_pheno("FQ-R_SAL", "Fluoroquinolone-resistant Salmonella", "High")
+    if is_vrsa:
+        _add_pheno("VRSA", "Vancomycin non-susceptible S. aureus", "High")
 
-    # Count distinct antimicrobial category compromises inferred from single-isolate panel & mechanisms
-    non_susceptible_categories = 0
-    if is_non_susceptible:
-        non_susceptible_categories += 1
-    if esbl and not ("3rd" in abx_class or "ceftriaxone" in abx):
-        non_susceptible_categories += 1
-    if carb and not ("carbapenem" in abx_class or "meropenem" in abx):
-        non_susceptible_categories += 1
+    if esbl:
+        non_susceptible_classes.add("3rd gen cephalosporin")
+    if carb:
+        non_susceptible_classes.add("carbapenem")
+    non_susceptible_count = len(non_susceptible_classes)
     if is_carb_r and ("acinetobacter" in pathogen or is_enterobacterales):
-        # Carbapenemase producers are typically non-susceptible across >=3 beta-lactam/co-resistance classes
-        non_susceptible_categories = max(non_susceptible_categories, 3)
-    if esbl and is_non_susceptible:
-        non_susceptible_categories = max(non_susceptible_categories, 3)
+        non_susceptible_count = max(non_susceptible_count, 3)
+    if esbl and any_non_susceptible:
+        non_susceptible_count = max(non_susceptible_count, 3)
 
-    if any("colistin" in abx and sir == "R" for _ in [0]) and is_carb_r:
+    if len(tested_classes) >= 4 and non_susceptible_count >= len(tested_classes) and is_carb_r and colistin_r:
+        resistance_profile = "PDR"
+    elif (colistin_r and is_carb_r) or (len(tested_classes) >= 4 and len(tested_classes) - non_susceptible_count <= 1 and non_susceptible_count >= 3 and is_carb_r):
         resistance_profile = "XDR"
-    elif non_susceptible_categories >= 3 or int(record.get("mdr_flag") or 0) == 1:
+    elif non_susceptible_count >= 3 or int(record.get("mdr_flag") or 0) == 1:
         resistance_profile = "MDR"
-    elif is_non_susceptible:
+    elif any_non_susceptible:
         resistance_profile = "Non-MDR Resistant"
     else:
         resistance_profile = "Susceptible"
 
-    # Highest WHO BPPL 2024 tier from phenotypes
     highest_tier = "None"
     if any(p["tier"] == "Critical" for p in phenotypes):
         highest_tier = "Critical"
@@ -110,6 +169,8 @@ def classify_resistance_phenotype(record: dict[str, Any]) -> dict[str, Any]:
         "resistance_profile": resistance_profile,
         "priority_phenotypes": phenotypes,
         "who_bppl_2024_tier": highest_tier,
+        "tested_classes_count": len(tested_classes),
+        "non_susceptible_classes_count": non_susceptible_count,
         "classification_basis": "Magiorakos et al. (2012) & WHO BPPL 2024 deterministic AST classification",
     }
 

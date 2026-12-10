@@ -138,7 +138,7 @@ export default function App() {
                     <Route
                       path="/data-quality"
                       element={
-                        <ProtectedRoute allowedRoles={ANALYST_AND_ADMIN}>
+                        <ProtectedRoute allowedRoles={CLINICAL_AND_ANALYST}>
                           <DataQualityPage />
                         </ProtectedRoute>
                       }

@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
     create: '/predict',
     bulk: '/predictions/bulk',
     astInterpret: '/ast/interpret',
+    patientHistory: '/predictions/patient-history',
     list: '/predictions',
     stats: '/predictions/stats',
     confirmedStats: '/predictions/confirmed-stats',
@@ -51,6 +52,8 @@ export const API_ENDPOINTS = {
     awareScorecard: '/analytics/aware_scorecard',
     clusters: '/analytics/clusters',
     clustersScan: '/analytics/clusters/scan',
+    reportPreview: '/analytics/report_preview',
+    reportsArchive: '/reports/archive',
     labReadiness: '/lab-readiness',
   },
   interop: {
@@ -66,6 +69,7 @@ export const API_ENDPOINTS = {
     notes: (id: string) => `/cases/${encodeURIComponent(id)}/notes`,
     merge: '/cases/merge',
     split: (id: string) => `/cases/${encodeURIComponent(id)}/split`,
+    ipcBundle: (id: string) => `/cases/${encodeURIComponent(id)}/ipc-bundle`,
     close: (id: string) => `/cases/${encodeURIComponent(id)}/close`,
     reopen: (id: string) => `/cases/${encodeURIComponent(id)}/reopen`,
   },
@@ -93,6 +97,7 @@ export const API_ENDPOINTS = {
   },
   actions: {
     list: '/actions',
+    create: '/actions',
     update: (id: string) => `/actions/${encodeURIComponent(id)}`,
   },
   ml: {
@@ -104,6 +109,7 @@ export const API_ENDPOINTS = {
     drift: '/ml/drift',
     recentPredictions: '/ml/recent-predictions',
     challenger: '/ml/challenger',
+    discrepancies: '/ml/discrepancies',
     retrain: '/ml/retrain',
     promote: '/ml/promote',
   },
@@ -114,6 +120,7 @@ export const API_ENDPOINTS = {
     auditEvents: '/audit/events',
     auditStats: '/audit/stats',
     glassMappings: '/admin/glass-mappings',
+    glassMappingsUnmapped: '/admin/glass-mappings/unmapped',
     glassMappingById: (id: string) => `/admin/glass-mappings/${encodeURIComponent(id)}`,
   },
   notifications: {

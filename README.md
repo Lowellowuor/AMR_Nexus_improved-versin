@@ -2,70 +2,77 @@
 
 **Kenya National Antimicrobial Resistance (AMR) Surveillance & Clinical Decision-Support Platform**
 
-> **Clinical Safety Notice:** Decision support only. Not a diagnosis. Confirm with laboratory culture and susceptibility results before changing treatment.
+> **Clinical Safety Notice:** Decision support only. Not a diagnosis. Confirm with laboratory culture and antimicrobial susceptibility testing (AST) results before changing treatment.
 
-AMR Nexus unifies isolate records, microbiology laboratory confirmation queues, One Health surveillance (Human, Animal, and Environment), explainable Multidrug Resistance (MDR) risk stratification, Early Warning System (EWS) forecasting, and WHO GLASS-aligned reporting across Kenya's 47 counties and 290+ sub-counties.
+AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, SLA-tracked microbiology confirmation queues, One Health surveillance (Human, Animal, and Environment), leak-free pre-AST Multidrug Resistance (MDR) risk stratification, spatiotemporal ward outbreak detection, Early Warning System (EWS) forecasting, and WHONET / HL7 FHIR R4 / Kenya KHIS (DHIS2) / WHO GLASS interoperability across Kenya's 47 counties.
 
 ---
 
 ## Key Capabilities
 
-- **One Health Surveillance (47 Counties & 290+ Sub-Counties):** Unified visibility across Human clinical facilities, Animal/veterinary sites, and Environmental sampling points (rivers, boreholes, wastewater), with county hotspot classification and antimicrobial use (AMU) correlation.
-- **Explainable MDR Risk Stratification (`amr-xgb-ke-v2.4`):** Trained Hybrid L2-Regularized Logistic + Gradient-Boosted Interaction Stump model with Platt calibration, exact centered additive SHAP-style feature attributions, confidence tiers (`High`, `Moderate`, `Borderline`), anomaly flagging, and a deterministic rule-based fallback.
-- **Closed-Loop Laboratory Confirmation:** Clinician submissions flow into SLA-tracked Lab Confirmation Queues (`acknowledge`, `assign`, `escalate`, `complete`, `reject`, `bulk-confirm`) and linked Case Management timelines, feeding model calibration and drift checks.
-- **Early Warning & Operational Routing:** Epidemiological 4-week EWS projections, severity-ranked alerts, county action playbooks, and role-based notification routing (In-App + live SMTP `STARTTLS`).
-- **WHO GLASS & Kenya Data Protection Act 2019 Alignment:** Pseudonymized patient identifiers (`patient_id_hash`), configurable local-to-GLASS ontology mappings, full privileged-action audit logs, and self-service user data export/deletion workflows.
-- **Public Ministry Landing Portal (`/welcome`):** Standalone, self-hosted, WCAG AA-compliant landing experience in dark and light themes with responsive WebP/JPEG assets and zero third-party trackers.
+- **Standards-Compliant Clinical Microbiology (`CLSI M100 36th Ed. 2026` & `EUCAST v16.1 2026`):** Automatic `S / I / R` interpretation from raw MIC (`mg/L`) or Kirby-Bauer disk-diffusion zone diameters (`mm`), `CLSI VET01 / EUCAST ECOFF` differentiation for Animal/Environment isolates, structured multi-drug AST panel verification inside the SLA-tracked **Lab Queue** (with CLSI hold overrides), and WHONET-style intrinsic-resistance & impossible-phenotype alerts.
+- **Antibiogram-Grounded & PK/PD-Aware Clinical Guidance (`/guidance`):** Deterministic treatment recommendations grounded in live county CLSI M39 `%S` susceptibility (`local_pct_s`, `local_n`), county reagent stockout warnings, and explicit patient contraindication filtering (renal impairment, pregnancy/lactation, penicillin anaphylaxis, fluoroquinolone intolerance).
+- **Deterministic Phenotyping vs. Leak-Free Empiric ML (`amr-empiric-ke-v3.0`):**
+  - **Deterministic AST Classifier:** Separates laboratory-observed resistance tiers per **Magiorakos et al. (2012)** (`Susceptible`, `Non-MDR Resistant`, `MDR`, `XDR`, `PDR`) and **WHO BPPL 2024** priority phenotypes (`CRAB`, `CRE`, `3GC-R`, `CRPA` [reclassified to High], `MRSA`, `FQ-R_SAL`, `VRSA`).
+  - **Pre-AST Empiric Risk Engine (`TRIPOD+AI`):** Calibrated L2-Logistic + Gradient-Boosted Interaction Stump model trained strictly on **18 pre-AST clinical & epidemiological features** + **4 interaction stumps** (zero S/I/R, MIC, or zone leakage), providing centered additive SHAP-style attributions, Decision-Curve Analysis (DCA) clinical net benefit, live confirmed ML-vs-Lab discrepancy audits, and rule-based fallback.
+  - **Champion vs. Challenger Retraining:** Tracks retraining cohort readiness (`50+` confirmed outcomes) and retrains challenger artifacts using confirmed Kenyan laboratory outcomes (`confirmed_mdr IS NOT NULL`) with automated calibration-slope, AUROC, and Brier promotion gates (`/model-card`).
+- **CLSI M39 Antibiograms & WHO AWaRe 2025 Scorecards:** Automated 365-day first-isolate-per-patient deduplication (`patient_id_hash + pathogen`), human diagnostic eligibility filtering, selective cascade tiering (`Access` / `Watch` / `Reserve`), intrinsic resistance `R*` markers, prior-period `delta_pct_s` shifts, county reagent stockout flags, `< 30 isolates` statistical caution flags, and dual **WHO AWaRe 2025** tracking (hospital pharmacy DDD/1,000 vs. isolate AST proxy) against the UNGA 2024 **>= 70% Access** benchmark.
+- **Hospital-Acquired Ward Cluster Detection & IPC Bundles:** Rolling 14-day spatiotemporal rules detect nosocomial transmission clusters (`>= 2` isolates sharing facility, ward, pathogen, and resistance mechanism, or immediate single-case escalation for `VISA/VRSA`), auto-opening `CASE-IPC-*` outbreak dossiers with ward patient/isolate swimlanes, interactive 5-item **WHO IPC Containment Bundles**, explicit isolate case splitting, and one-click County Action Playbooks.
+- **Lab Readiness & Interoperability:** Monthly facility **Lab Readiness & Disk Stockout Check-Ins** (including 6-month readiness history and CLSI failure tracking) separate true `0%` resistance from diagnostic blind spots, alongside extended CSV bulk validation, pre-flight **Dry-Run Preview** (`dry_run: true`) for native **WHONET** CSV/TSV and **HL7 FHIR R4** (`Bundle` / `DiagnosticReport` / `Observation`) ingestion, auto-discovered **Unmapped GLASS Terminology** suggestions, **Kenya KHIS / DHIS2** period/county aggregate push, and persistent **Versioned Report Snapshot Archiving**.
+- **Offline-First PWA Field Capture:** Installable Vite PWA (`vite-plugin-pwa`) with IndexedDB background queueing, live queue badges in Sampling Sites, `idempotency_key` deduplication, and browser geolocation capture (with ~5.5 km coordinate geomasking) for veterinary and environmental field teams.
+- **One Health, EWS & Epidemiological Rigor:** Wilson 95% intervals, Newcombe-Wilson difference CIs, Empirical-Bayes shrinkage, Benjamini-Hochberg FDR, Levin Population Attributable Fraction (`PAF %`), Spearman rank correlation (`rho` + Fisher CI), Mantel-Haenszel adjusted OR, Tricycle *E. coli* drug-class overlap, and 90-day (3-month) EWS exceedance forecasting.
+- **Kenya Digital Health Act 2023 & Kenya DPA 2019 Alignment:** Pseudonymized `patient_id_hash`, PII detection warnings, small-cell (`< 5`) suppression for aggregate `viewer` roles, immutable `audit_events`, and self-service data export/deletion workflows.
 
 ---
 
 ## Architecture Overview
 
-AMR Nexus runs as a single-origin Node.js/Express gateway fronting a standalone, standard-library Python 3.11 surveillance & ML API backed by WAL-mode SQLite.
+AMR Nexus runs as a single-origin Node.js/Express gateway fronting a standard-library Python 3.11 surveillance & ML API backed by WAL-mode SQLite, with an automatic Node.js persistent fallback runtime if Python is unavailable.
 
 ```text
 +-------------------------------------------------------------------+
-|  Browser (React 19 + TypeScript + Vite 8 + Tailwind CSS v4)       |
+|  Browser (React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + PWA) |
 |  - Public: /welcome, /login, /privacy                             |
-|  - Protected SPA: TanStack Query + RBAC Route Guards              |
+|  - Protected SPA: TanStack Query + RBAC Guards + RouteErrorBoundary
+|  - Offline-First: IndexedDB Isolate Queue + Auto Sync             |
 +---------------------------------+---------------------------------+
                                   | Same-origin HTTP (:3000)
 +---------------------------------v---------------------------------+
 |  Node.js / Express Gateway (server.ts)                            |
-|  - Serves Vite middleware (dev) or static dist/ (prod)            |
+|  - Serves Vite middleware (dev) or static dist/ & public/ (prod)  |
 |  - Proxies /health, /ready, and /api/* -> Python API              |
-|  - Manages Python child process lifecycle & graceful SIGTERM      |
+|  - Resilient fallback to serverFallback.ts if Python unavailable  |
 +---------------------------------+---------------------------------+
                                   | Localhost HTTP (:8001)
 +---------------------------------v---------------------------------+
 |  Python 3.11 HTTP API (backend/main.py)                           |
 |  - ThreadingHTTPServer + security headers + request IDs           |
 |  - scrypt + HS256 JWT auth + sliding-window login rate limiter    |
-|  - Typed payload validation + JSON structured logging             |
+|  - Clinical, statistical & interop engines (backend/services/*)   |
 +----------------+--------------------------------+-----------------+
                  |                                |
 +----------------v----------------+  +------------v-----------------+
 |  SQLite WAL Engine (backend/db) |  |  ML Engine (backend/ml)      |
-|  - Thread-local connections     |  |  - GAM-GBDT artifact v2.4    |
-|  - BEGIN IMMEDIATE transactions |  |  - Centered SHAP explainer   |
-|  - Versioned schema_migrations  |  |  - 5-dimension PSI drift     |
-|  - Online sqlite3.Connection    |  |  - Rule-based fallback       |
-|    backups & retention pruning  |  +------------------------------+
-+---------------------------------+
+|  - Thread-local connections     |  |  - Leak-free v3.0 pre-AST    |
+|  - BEGIN IMMEDIATE transactions |  |  - Champion/Challenger gate  |
+|  - 3 versioned migrations       |  |  - Centered SHAP & DCA utility|
+|  - 20 relational tables         |  |  - Discrepancy & 5-dim PSI    |
+|  - Online sqlite3 backups       |  |  - Rule-based fallback        |
++---------------------------------+  +------------------------------+
 ```
 
 ---
 
 ## Role-Based Access Control (RBAC)
 
-Access is enforced both in the UI router and authoritatively on every backend endpoint:
+Access is enforced both in the UI router (`src/config/navigation.ts`, `src/App.tsx`) and authoritatively on every backend endpoint:
 
 | Role | Scope | Permitted Modules & Operations | Restricted From |
 | --- | --- | --- | --- |
-| **`admin`** | National (47 counties) | Unrestricted access across Surveillance, Clinical, Operations, Governance, User Provisioning/Resets, Audit Logs, Online Backups, GLASS Mappings, and Notification Routing | None |
-| **`analyst`** | National or assigned county | All Surveillance modules, EWS Forecast, AMU, Data Quality audits, Bulk Import, Cases, Lab Queue, Predict MDR, Alerts, Actions, and CSV/PDF/GLASS reports | User Management, Audit Log, GLASS Mapping, Notification Routing, DB Backups |
-| **`clinician`** | Assigned county / facility | Predict MDR, Prediction History, Clinical Guidance, Cases, Lab Queue confirmation, Bulk Import, Alerts, Action Tracker, and county Surveillance views | Data Quality audits, Notification Routing, all `/admin/*` endpoints |
-| **`viewer`** | National read-only observer | All 10 Surveillance views, Prediction History, Alerts, Reports & GLASS exports, Model Card, Modelling Approach, and personal Settings | Any write/clinical workflow (`Predict`, `Cases`, `Lab Queue`, `Bulk Import`, `Actions`), `Data Quality`, and all `/admin/*` endpoints |
+| **`admin`** | National (47 counties) | Unrestricted access across Surveillance, Clinical, Operations, Governance, Notification Routing, User Management, Audit Log, Online Backups, GLASS Mapping, KHIS/DHIS2 Push, and ML Challenger Retrain/Promote | None |
+| **`analyst`** | National or assigned county | All Surveillance modules (incl. Compare Scopes, CLSI Antibiograms, One Health, EWS Forecast), Data Quality audits, Bulk Import, WHONET/FHIR/DHIS2 interop, Lab Readiness, Cases, Lab Queue, Predict MDR, Alerts (`+ simulate`), Actions, and Reports/GLASS | User Management, Audit Log, GLASS Mapping, Notification Routing, DB Backups, ML Retrain/Promote |
+| **`clinician`** | Assigned county / facility | Predict MDR, Prediction History, Clinical Guidance, Cases (+ WHO IPC Bundle), Lab Queue (structured AST panels), Bulk Import, WHONET/FHIR dry-run & import, Lab Readiness & Reagent Check-In (`/data-quality`), Alerts, Action Tracker, and Surveillance views (Antibiograms, Compare, Hotspots, EWS, One Health) | National/county completeness diagnostics, DHIS2 Push, Alert Simulate, Notification Routing, and all `/admin/*` & ML retrain/promote endpoints |
+| **`viewer`** | National read-only observer (small cells `< 5` suppressed) | Surveillance views (Dashboard, Analytics, Compare Scopes, Pathogen Explorer, CLSI Antibiograms, Hotspots, One Health, EWS Forecast, Contributing Factors, AMU, Sampling Sites), Prediction History, Alerts, Reports & GLASS, Model Health & Card, Modelling Approach, Settings | Any write/clinical workflow (`Predict`, `Guidance`, `Cases`, `Lab Queue`, `Bulk Import`, `Actions`, `Interop`, `Lab Readiness`), `Data Quality`, and all `/admin/*` endpoints |
 
 ---
 
@@ -98,7 +105,7 @@ Express starts on `http://localhost:3000` (or `PORT`) and spawns the Python API 
 On a fresh database:
 
 1. Open `http://localhost:3000/login` (the sign-in page checks `GET /api/auth/bootstrap-status`).
-2. Complete the **Initial Administrator Setup** form with your work email, full name, and a strong password (`>= 12` characters including uppercase, lowercase, numeric, and symbol characters).
+2. Complete the **Initial Administrator Setup** form (providing `bootstrap_token` if `AMR_BOOTSTRAP_TOKEN` is set on the server) with your work email, full name, and a strong password (`>= 12` characters including uppercase, lowercase, numeric, and symbol characters).
 3. Once the first administrator exists, `POST /api/auth/bootstrap-admin` permanently locks (`HTTP 403`) to prevent unauthorized account takeover.
 4. Provision additional `analyst`, `clinician`, and `viewer` accounts from **Admin -> User Management** (`/admin/users`), which generates single-use CSPRNG temporary passwords requiring an immediate password change at first sign-in.
 
@@ -116,9 +123,10 @@ export AMR_ENV=production
 export AMR_JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
 
-# Optional: non-interactive initial admin bootstrap & SMTP alerts
+# Optional: non-interactive initial admin bootstrap, bootstrap guard token & SMTP alerts
 export AMR_BOOTSTRAP_ADMIN_EMAIL="admin@health.go.ke"
 export AMR_BOOTSTRAP_ADMIN_PASSWORD="<strong-12+-char-secret>"
+export AMR_BOOTSTRAP_TOKEN="<one-time-setup-token>"
 export AMR_SMTP_HOST="smtp.example.org"
 
 # 3. Start production gateway + Python API
@@ -150,6 +158,7 @@ npm start
 | `AMR_SEED_DEMO_DATA` | `true` in dev, `false` in prod | Controls seeding of synthetic Kenyan surveillance isolates/alerts |
 | `AMR_BOOTSTRAP_ADMIN_EMAIL` | `admin@health.go.ke` | Email for non-interactive initial admin seeding |
 | `AMR_BOOTSTRAP_ADMIN_PASSWORD` | `""` | If set on an empty `users` table, creates initial admin at startup |
+| `AMR_BOOTSTRAP_TOKEN` | `""` | Optional one-time token required by `POST /api/auth/bootstrap-admin` |
 | `AMR_LOGIN_RATE_LIMIT` | `8` | Max failed login attempts per IP+email window before `HTTP 429` |
 | `AMR_LOGIN_WINDOW_SECONDS` | `300` | Sliding window duration in seconds for login throttling |
 | `AMR_SMTP_HOST` | `""` | Outbound SMTP hostname (`STARTTLS`); when unset, email alerts log to `notification_log` |
@@ -166,13 +175,15 @@ npm start
 # TypeScript type-checking
 npm run lint
 
-# Production bundle build
+# Production bundle + PWA service worker build
 npm run build
 
-# Python syntax verification
+# Python syntax verification across all backend modules
 python3 -m py_compile backend/config.py backend/security.py backend/db.py backend/main.py \
   backend/ml/predictor.py backend/ml/train_model.py \
-  backend/services/analytics.py backend/services/notifications.py backend/services/validation.py
+  backend/services/analytics.py backend/services/antibiogram.py backend/services/clsi_rules.py \
+  backend/services/clusters.py backend/services/interop.py backend/services/notifications.py \
+  backend/services/standards.py backend/services/validation.py
 ```
 
 ---
@@ -183,20 +194,25 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 .
 ├── backend/
 │   ├── config.py                 # Immutable Settings dataclass & env validation
-│   ├── db.py                     # Thread-local WAL SQLite manager, migrations, backups, seeding
+│   ├── db.py                     # Thread-local WAL SQLite manager, migrations (001-003), backups, seeding
 │   ├── main.py                   # ThreadingHTTPServer API, RBAC, security headers, routing
 │   ├── security.py               # scrypt hashing, password policy, HS256 JWT, rate limiter
 │   ├── ml/
-│   │   ├── train_model.py        # L2-Logistic + Interaction Stump training & Platt calibration
-│   │   ├── predictor.py          # Inference, exact SHAP attributions, PSI drift, fallback
-│   │   ├── model_artifact.json   # Trained v2.4 weights, metrics, calibration & PSI baselines
+│   │   ├── train_model.py        # Leak-free pre-AST L2-Logistic + Interaction Stumps + Challenger trainer
+│   │   ├── predictor.py          # Inference, deterministic AST separation, SHAP, PSI drift, fallback
+│   │   ├── model_artifact.json   # Active champion v3.0 pre-AST weights, metrics & baselines
 │   │   └── registry.json         # Model lineage registry
 │   └── services/
-│       ├── analytics.py          # County/pathogen hydration, Wilson CI, EWS, clinical guidance
+│       ├── analytics.py          # County/pathogen hydration, Wilson CI, 90d EWS, guidance, reports
+│       ├── antibiogram.py        # CLSI M39 deduplication, stockout flags & WHO AWaRe scorecard
+│       ├── clsi_rules.py         # CLSI M100 Ed36 / EUCAST v16.1 / VET01 breakpoints & expert rules
+│       ├── clusters.py           # 14-day spatiotemporal ward cluster detection & IPC dossiers
+│       ├── interop.py            # WHONET CSV/TSV, HL7 FHIR R4 (dry-run + GLASS), KHIS/DHIS2 adapters
 │       ├── notifications.py      # SMTP STARTTLS + SQLite notification gateway
+│       ├── standards.py          # Standards registry, Magiorakos/BPPL classifier & biostatistics
 │       └── validation.py         # Typed JSON payload validators & InputValidationError
 ├── docs/
-│   ├── ARCHITECTURE.md           # Deep-dive system, database & ML design
+│   ├── ARCHITECTURE.md           # System, database, clinical standards & ML architecture
 │   ├── API_REFERENCE.md          # Complete REST API & RBAC endpoint catalog
 │   ├── DEPLOYMENT_AND_SECURITY.md# Production checklist, backups, probes & DPA 2019 controls
 │   ├── ASSUMED_API_CONTRACT.md   # Public /welcome health probe contract
@@ -204,12 +220,15 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 ├── public/images/                # Self-hosted WebP/JPEG responsive photography
 ├── src/
 │   ├── api/                      # Typed API client & endpoint registry
-│   ├── components/               # AppShell, route guards, charts, maps & shared primitives
+│   ├── components/               # AppShell (with RouteErrorBoundary), auth guards, charts, maps
 │   ├── config/                   # Role metadata (roles.ts) & RBAC navigation (navigation.ts)
 │   ├── contexts/                 # AuthContext & in-memory JWT session state
 │   ├── design-system/            # ThemeProvider, tokens & UI primitives
-│   └── pages/                    # Public (/welcome, /login, /privacy) & authenticated modules
-├── server.ts                     # Express gateway & Python process supervisor
+│   ├── lib/                      # Offline IndexedDB queue, CLSI preview, PDF export, stats helpers
+│   └── pages/                    # Public (/welcome, /login, /privacy) & protected modules
+├── server.ts                     # Express gateway, static/Vite mount & Python supervisor
+├── serverFallback.ts             # Built-in Node.js JSON-store fallback runtime
+├── vite.config.ts                # Vite 8 + Tailwind v4 + VitePWA manifest/service-worker config
 ├── .env.example                  # Server-side configuration template
 └── package.json                  # Scripts & frontend/gateway dependencies
 ```

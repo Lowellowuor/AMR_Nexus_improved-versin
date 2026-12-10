@@ -53,6 +53,10 @@ export const queryKeys = {
     list: (filters?: Record<string, unknown>) => ['alerts', 'list', filters ?? {}] as const,
     stats: (filters?: Record<string, unknown>) => ['alerts', 'stats', filters ?? {}] as const,
   },
+  actions: {
+    all: ['actions'] as const,
+    list: (filters?: Record<string, unknown>) => ['actions', 'list', filters ?? {}] as const,
+  },
   ml: {
     modelCard: ['ml', 'model-card'] as const,
     registry: ['ml', 'registry'] as const,

@@ -1,8 +1,10 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CheckCircle2, RefreshCw } from 'lucide-react';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -26,7 +28,7 @@ import {
 import { useAuth } from '@/src/hooks/useAuth';
 import { getChartTheme } from '@/src/lib/chartTheme';
 import { STALE_TIMES } from '@/src/lib/queryClient';
-import type { ChallengerComparison } from '@/src/types/amr';
+import type { ChallengerComparison, MlDiscrepanciesResponse } from '@/src/types/amr';
 
 interface ModelCardResponse {
   model_id: string;
@@ -141,6 +143,12 @@ export function ModelCardPage() {
     staleTime: STALE_TIMES.analytics,
   });
 
+  const discrepanciesQuery = useQuery({
+    queryKey: ['ml', 'discrepancies'] as const,
+    queryFn: () => apiClient.get<MlDiscrepanciesResponse>(API_ENDPOINTS.ml.discrepancies),
+    staleTime: STALE_TIMES.analytics,
+  });
+
   const retrainMutation = useMutation({
     mutationFn: () => apiClient.post<{ status: string; model_id: string }>(API_ENDPOINTS.ml.retrain),
     onSuccess: (res) => {
@@ -185,6 +193,7 @@ export function ModelCardPage() {
   const calibrationBins = calQuery.data?.bins ?? [];
   const driftDimensions = driftQuery.data?.dimensions ?? [];
   const challenger = challengerQuery.data;
+  const disc = discrepanciesQuery.data;
 
   return (
     <div className="space-y-6">
@@ -194,10 +203,10 @@ export function ModelCardPage() {
             ML Governance · {card.reporting_standard || 'TRIPOD+AI (BMJ 2024) & PROBAST+AI'}
           </p>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            Model Card & Live Model Health
+            Model Card &amp; Live Model Health
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Active {card.architecture} ({card.model_scope === 'empiric_pre_ast' ? 'Pre-AST Empiric Risk' : 'Decision Support'}), calibration, subgroup equity, and 5-dimension PSI drift monitoring.
+            Active {card.architecture} ({card.model_scope === 'empiric_pre_ast' ? 'Pre-AST Empiric Risk' : 'Decision Support'}), calibration, Decision-Curve Net Benefit, subgroup fairness, and PSI drift monitoring.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +239,7 @@ export function ModelCardPage() {
           </p>
         </div>
         <div>
-          <p className="text-[var(--text-muted)]">Calibration & Decision-Curve Utility</p>
+          <p className="text-[var(--text-muted)]">Calibration &amp; Decision-Curve Utility</p>
           <p className="mt-1 text-[var(--text-primary)]">
             Threshold = {card.threshold.toFixed(2)} (Borderline {card.borderline_zone[0]}–{card.borderline_zone[1]}).
             {card.validation_metrics.calibration_slope != null && (
@@ -335,12 +344,86 @@ export function ModelCardPage() {
         </Card>
       </div>
 
+      {/* Decision-Curve Analysis & Live Subgroup Equity */}
+      {disc && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card padding="md">
+            <h2 className="font-display text-base font-semibold mb-1">
+              Decision-Curve Analysis (Clinical Net Benefit)
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mb-3">
+              Net clinical utility across decision thresholds compared with treat-all and treat-none strategies (n={disc.confirmed_total} confirmed).
+            </p>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={disc.dca_curve}>
+                  <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
+                  <XAxis dataKey="threshold" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
+                  <YAxis domain={['auto', 'auto']} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: palette.tooltipBg,
+                      borderColor: palette.tooltipBorder,
+                      color: palette.tooltipText,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Line type="monotone" dataKey="model_net_benefit" name="AMR Nexus Model" stroke={palette.primaryTeal} strokeWidth={2.5} />
+                  <Line type="monotone" dataKey="treat_all_net_benefit" name="Treat All" stroke={palette.warningAmber} strokeDasharray="4 4" strokeWidth={1.8} />
+                  <Line type="monotone" dataKey="treat_none_net_benefit" name="Treat None" stroke={palette.mutedSlate} strokeDasharray="2 2" strokeWidth={1.5} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+
+          <Card padding="md" className="space-y-3">
+            <div>
+              <h2 className="font-display text-base font-semibold">Live Sector Fairness Performance</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Real-time accuracy, sensitivity, and specificity stratified across confirmed Human, Animal, and Environment outcomes.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                    <th className="py-2 pr-3 font-medium">Sector</th>
+                    <th className="py-2 px-3 font-medium text-right">Confirmed n</th>
+                    <th className="py-2 px-3 font-medium text-right">Accuracy</th>
+                    <th className="py-2 px-3 font-medium text-right">Sensitivity</th>
+                    <th className="py-2 pl-3 font-medium text-right">Specificity</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-primary)]">
+                  {disc.subgroup_live.map((sg) => (
+                    <tr key={sg.subgroup}>
+                      <td className="py-2 pr-3 font-medium">{sg.subgroup}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">
+                        {sg.accuracy != null ? `${sg.accuracy.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">
+                        {sg.sensitivity != null ? `${sg.sensitivity.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="py-2 pl-3 text-right font-mono tabular-nums">
+                        {sg.specificity != null ? `${sg.specificity.toFixed(1)}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {/* Subgroup Equity & Performance Table (TRIPOD+AI) */}
       {card.subgroup_metrics && card.subgroup_metrics.length > 0 && (
         <Card padding="md" className="space-y-3">
           <div>
             <h2 className="font-display text-base font-semibold">
-              TRIPOD+AI Subgroup Fairness &amp; Performance Audit
+              TRIPOD+AI Holdout Subgroup Fairness &amp; Performance Audit
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
               Stratified holdout discrimination across age (&lt;5 vs &ge;5), One Health sectors, and key priority pathogens.
@@ -373,6 +456,54 @@ export function ModelCardPage() {
         </Card>
       )}
 
+      {/* Confirmed ML-vs-Lab Discrepancy Audit */}
+      {disc && (
+        <Card padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold">
+                Confirmed ML-vs-Lab Discrepancy Audit ({disc.mismatch_count})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Isolates where the empiric MDR prediction disagreed with confirmed reference laboratory AST outcomes.
+              </p>
+            </div>
+            <Badge
+              tone={disc.mismatch_count > 0 ? 'warning' : 'success'}
+              label={`${disc.mismatch_count} of ${disc.confirmed_total} confirmed`}
+            />
+          </div>
+          {disc.mismatches.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">
+              No ML-vs-Lab outcome discrepancies among confirmed isolates.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border-primary)] text-xs">
+              {disc.mismatches.map((m) => (
+                <div key={m.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold">{m.id}</span>
+                      <span className="italic">{m.pathogen}</span>
+                      <span className="text-[var(--text-muted)]">({m.county} · {m.antibiotic_tested})</span>
+                    </div>
+                    <p className="text-[11px] font-mono text-[var(--text-secondary)]">
+                      Empiric p={(m.mdr_probability * 100).toFixed(0)}% ({m.mdr_flag ? 'Predicted MDR' : 'Predicted Non-MDR'}) vs Confirmed: <strong>{m.confirmed_mdr ? 'MDR' : 'Non-MDR'}</strong>
+                    </p>
+                  </div>
+                  <Link
+                    to={`/history?record=${encodeURIComponent(m.id)}`}
+                    className="text-xs font-medium text-[var(--accent-teal-text)] hover:underline"
+                  >
+                    Inspect Record &rarr;
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* Champion vs Challenger Closed-Loop Retraining */}
       <Card padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -402,6 +533,23 @@ export function ModelCardPage() {
             )}
           </div>
         </div>
+
+        {disc && (
+          <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium">Retraining Cohort Readiness</span>
+              <span className="font-mono tabular-nums">
+                {disc.retrain_readiness.confirmed_count} / {disc.retrain_readiness.target_count} confirmed ({disc.retrain_readiness.pct}%)
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--accent-teal)]"
+                style={{ width: `${disc.retrain_readiness.pct}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {!challenger?.has_challenger || !challenger.challenger ? (
           <EmptyState

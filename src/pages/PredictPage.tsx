@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -19,11 +19,13 @@ import {
   CheckCircle2,
   FileDown,
   FlaskConical,
+  History,
   MapPin,
   Printer,
   Send,
   ShieldAlert,
   Sparkles,
+  Stethoscope,
   WifiOff,
 } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
@@ -41,12 +43,24 @@ import {
 import { useAuth } from '@/src/hooks/useAuth';
 import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { getChartTheme } from '@/src/lib/chartTheme';
-import { previewClsiRules } from '@/src/lib/clsiRules';
+import {
+  evaluateClientAstPanel,
+  getPresetPanelForPathogen,
+  previewClsiRules,
+} from '@/src/lib/clsiRules';
 import { enqueueIsolate, generateIdempotencyKey } from '@/src/lib/offlineQueue';
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
 import { detectPotentialPii } from '@/src/lib/standards';
-import type { LabQueueItem, PredictionRecord, SectorType, SirResult } from '@/src/types/amr';
+import type {
+  AntibiogramResponse,
+  AstPanelEntry,
+  LabQueueItem,
+  PatientHistoryResponse,
+  PredictionRecord,
+  SectorType,
+  SirResult,
+} from '@/src/types/amr';
 
 const predictSchema = z.object({
   patient_id_hash: z
@@ -63,9 +77,9 @@ const predictSchema = z.object({
   specimen_type: z.string().min(1, 'Specimen type is required.'),
   pathogen: z.string().min(1, 'Pathogen is required.'),
   test_method: z.string().min(1, 'Test method is required.'),
-  antibiotic_tested: z.string().min(1, 'Antibiotic tested is required.'),
-  antibiotic_class: z.string().min(1, 'Antibiotic class is required.'),
-  sir_result: z.enum(['S', 'I', 'R'], { message: 'S/I/R result is mandatory.' }),
+  antibiotic_tested: z.string().min(1),
+  antibiotic_class: z.string().min(1),
+  sir_result: z.enum(['S', 'I', 'R']),
   breakpoint_standard: z.enum(['CLSI', 'EUCAST']),
   isolate_eligibility: z.enum(['diagnostic', 'screening']),
   collection_date: z.string().min(1, 'Collection date is required.'),
@@ -92,6 +106,15 @@ const predictSchema = z.object({
 
 type PredictFormValues = z.infer<typeof predictSchema>;
 
+function inferAwareLabel(antibiotic: string): 'Access' | 'Watch' | 'Reserve' {
+  const low = antibiotic.toLowerCase();
+  if (low.includes('colistin') || low.includes('linezolid')) return 'Reserve';
+  if (low.includes('ceftriaxone') || low.includes('meropenem') || low.includes('ciprofloxacin') || low.includes('ceftazidime') || low.includes('vancomycin') || low.includes('erythromycin')) {
+    return 'Watch';
+  }
+  return 'Access';
+}
+
 export function PredictPage() {
   const { user } = useAuth();
   const { theme } = useTheme();
@@ -100,6 +123,17 @@ export function PredictPage() {
   const { isOnline } = useOnlineStatus();
   const rqClient = useQueryClient();
 
+  const [submissionMode, setSubmissionMode] = useState<'post_ast' | 'empiric'>('post_ast');
+  const [astInputMode, setAstInputMode] = useState<'single' | 'panel'>('single');
+  const [panelEntries, setPanelEntries] = useState<AstPanelEntry[]>(() =>
+    getPresetPanelForPathogen('Klebsiella pneumoniae', 'Blood').map((p) => ({
+      antibiotic_tested: p.antibiotic_tested,
+      antibiotic_class: p.antibiotic_class,
+      sir_result: p.default_sir,
+      mic_value: null,
+      zone_diameter_mm: null,
+    }))
+  );
   const [createdResult, setCreatedResult] = useState<PredictionRecord | null>(null);
   const [sentToLab, setSentToLab] = useState(false);
   const [capturingGps, setCapturingGps] = useState(false);
@@ -153,6 +187,9 @@ export function PredictPage() {
   });
 
   const watchedSector = watch('sector');
+  const watchedCounty = watch('county');
+  const watchedWard = watch('ward_type');
+  const watchedSpecimen = watch('specimen_type');
   const watchedPriorAbx = watch('prior_antibiotic_exposure');
   const watchedPatientHash = watch('patient_id_hash');
   const watchedPathogen = watch('pathogen');
@@ -169,6 +206,72 @@ export function PredictPage() {
   const watchedEnvMatrix = watch('environmental_matrix');
   const watchedAnimalSpecies = watch('animal_species');
   const watchedPriorDrug = watch('prior_antibiotic_drug');
+
+  // Debounced patient_id_hash for prospective colonization & cluster intelligence
+  const [debouncedPid, setDebouncedPid] = useState(watchedPatientHash);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedPid(watchedPatientHash.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [watchedPatientHash]);
+
+  const patientHistoryQuery = useQuery({
+    queryKey: ['predictions', 'patient-history', debouncedPid, watchedFacility, watchedWard, watchedCounty] as const,
+    queryFn: () =>
+      apiClient.get<PatientHistoryResponse>(API_ENDPOINTS.predictions.patientHistory, {
+        params: {
+          patient_id_hash: debouncedPid,
+          facility_name: watchedFacility || '',
+          ward_type: watchedWard || '',
+          county: watchedCounty || '',
+        },
+      }),
+    enabled: debouncedPid.length >= 4 && isOnline,
+    staleTime: STALE_TIMES.predictions,
+  });
+
+  // Fetch local CLSI M39 Antibiogram when in Pre-Culture Empiric mode to guide bedside choices
+  const antibiogramQuery = useQuery({
+    queryKey: ['analytics', 'antibiogram', 'empiric-guide', watchedCounty] as const,
+    queryFn: () =>
+      apiClient.get<AntibiogramResponse>(API_ENDPOINTS.analytics.antibiogram, {
+        params: {
+          county: watchedCounty,
+          deduplicate: 'true',
+          human_diagnostic_only: 'true',
+        },
+      }),
+    enabled: submissionMode === 'empiric' && isOnline,
+    staleTime: STALE_TIMES.analytics,
+  });
+
+  const localEmpiricOptions = useMemo(() => {
+    const data = antibiogramQuery.data;
+    if (!data) return [];
+    const row = data.matrix.find((m) => m.pathogen.toLowerCase() === watchedPathogen.toLowerCase()) || data.matrix[0];
+    if (!row) return [];
+    return Object.entries(row.cells)
+      .filter(([, cell]) => cell !== null && cell.n > 0)
+      .map(([antibiotic, cell]) => ({
+        antibiotic,
+        aware: inferAwareLabel(antibiotic),
+        pctSusceptible: cell!.pct_susceptible,
+        n: cell!.n,
+        lowNCaution: cell!.low_n_caution,
+      }))
+      .sort((a, b) => b.pctSusceptible - a.pctSusceptible);
+  }, [antibiogramQuery.data, watchedPathogen]);
+
+  const loadPanelPreset = () => {
+    setPanelEntries(
+      getPresetPanelForPathogen(watchedPathogen, watchedSpecimen).map((p) => ({
+        antibiotic_tested: p.antibiotic_tested,
+        antibiotic_class: p.antibiotic_class,
+        sir_result: p.default_sir,
+        mic_value: null,
+        zone_diameter_mm: null,
+      }))
+    );
+  };
 
   const piiWarnings = useMemo(() => {
     const combined = [
@@ -188,6 +291,7 @@ export function PredictPage() {
     const zoneNum = watchedZone && watchedZone.trim() !== '' ? Number(watchedZone) : null;
     return previewClsiRules({
       pathogen: watchedPathogen,
+      specimen_type: watchedSpecimen,
       antibiotic_tested: watchedAntibiotic,
       antibiotic_class: watchedAntibioticClass,
       sir_result: watchedSir,
@@ -200,6 +304,7 @@ export function PredictPage() {
     });
   }, [
     watchedPathogen,
+    watchedSpecimen,
     watchedAntibiotic,
     watchedAntibioticClass,
     watchedSir,
@@ -210,6 +315,22 @@ export function PredictPage() {
     watchedBreakpointStd,
     watchedSector,
   ]);
+
+  const panelPreview = useMemo(() => {
+    const valid = panelEntries.filter(
+      (e): e is { antibiotic_tested: string; antibiotic_class: string; sir_result: SirResult; mic_value?: number | null; zone_diameter_mm?: number | null } =>
+        e.sir_result === 'S' || e.sir_result === 'I' || e.sir_result === 'R'
+    );
+    return evaluateClientAstPanel({
+      pathogen: watchedPathogen,
+      specimen_type: watchedSpecimen,
+      esbl_flag: watchedEsbl,
+      carbapenemase_flag: watchedCarb,
+      breakpoint_standard: watchedBreakpointStd,
+      sector: watchedSector,
+      panel: valid,
+    });
+  }, [panelEntries, watchedPathogen, watchedSpecimen, watchedEsbl, watchedCarb, watchedBreakpointStd, watchedSector]);
 
   const handleCaptureGps = () => {
     if (!navigator.geolocation) {
@@ -279,8 +400,13 @@ export function PredictPage() {
   });
 
   const onSubmit = async (values: PredictFormValues) => {
+    const validPanel = panelEntries.filter((e) => e.sir_result === 'S' || e.sir_result === 'I' || e.sir_result === 'R');
+    const usePanel = submissionMode === 'post_ast' && astInputMode === 'panel' && validPanel.length > 0;
+    const primaryPanelRow = usePanel ? validPanel[0] : null;
+
     const payload: Record<string, unknown> = {
       patient_id_hash: values.patient_id_hash,
+      submission_mode: submissionMode,
       county: values.county,
       sub_county: values.sub_county,
       facility_name: values.facility_name,
@@ -289,16 +415,38 @@ export function PredictPage() {
       sub_sector: values.sub_sector,
       specimen_type: values.specimen_type,
       pathogen: values.pathogen,
-      test_method: values.test_method,
-      antibiotic_tested: values.antibiotic_tested,
-      antibiotic_class: values.antibiotic_class,
-      sir_result: values.sir_result as SirResult,
+      test_method: submissionMode === 'empiric' ? 'Pre-Culture Bedside Assessment' : values.test_method,
+      antibiotic_tested:
+        submissionMode === 'empiric'
+          ? 'Empiric (Pending Culture)'
+          : primaryPanelRow
+            ? primaryPanelRow.antibiotic_tested
+            : values.antibiotic_tested,
+      antibiotic_class:
+        submissionMode === 'empiric'
+          ? 'Pre-AST Empiric'
+          : primaryPanelRow
+            ? primaryPanelRow.antibiotic_class
+            : values.antibiotic_class,
+      sir_result:
+        submissionMode === 'empiric'
+          ? 'Pending'
+          : primaryPanelRow
+            ? primaryPanelRow.sir_result
+            : (values.sir_result as SirResult),
       breakpoint_standard: values.breakpoint_standard,
-      isolate_eligibility: values.isolate_eligibility,
+      isolate_eligibility: submissionMode === 'empiric' ? 'empiric' : values.isolate_eligibility,
       collection_date: values.collection_date,
       admission_date: values.admission_date || null,
-      zone_diameter_mm: values.zone_diameter_mm ? Number(values.zone_diameter_mm) : null,
-      mic_value: values.mic_value ? Number(values.mic_value) : null,
+      zone_diameter_mm:
+        submissionMode === 'post_ast' && !usePanel && values.zone_diameter_mm
+          ? Number(values.zone_diameter_mm)
+          : null,
+      mic_value:
+        submissionMode === 'post_ast' && !usePanel && values.mic_value
+          ? Number(values.mic_value)
+          : null,
+      ast_panel: usePanel ? validPanel : undefined,
       esbl_flag: values.esbl_flag,
       carbapenemase_flag: values.carbapenemase_flag,
       age_years: values.age_years ? Number(values.age_years) : null,
@@ -372,6 +520,8 @@ export function PredictPage() {
   const inputClass =
     'mt-1 w-full min-h-[38px] px-3 py-1.5 text-sm bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]';
 
+  const ptHist = patientHistoryQuery.data;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -381,30 +531,66 @@ export function PredictPage() {
             Isolate MDR Risk Prediction
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Submit pseudonymous isolate data (<code className="font-mono">patient_id_hash</code> only; no names or national IDs).
+            Switch between bedside Pre-Culture Empiric risk scoring and Post-AST multi-drug laboratory verification (<code className="font-mono">patient_id_hash</code> only).
           </p>
         </div>
 
-        {result && (
-          <div className="flex items-center gap-2 no-print">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => window.print()}
-              leftIcon={<Printer className="h-3.5 w-3.5" aria-hidden="true" />}
+        <div className="flex flex-wrap items-center gap-3 no-print">
+          {/* Clinical Submission Mode Switcher */}
+          <div
+            className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden text-xs"
+            role="group"
+            aria-label="Clinical submission workflow"
+          >
+            <button
+              type="button"
+              onClick={() => setSubmissionMode('post_ast')}
+              aria-pressed={submissionMode === 'post_ast'}
+              className={`px-3 py-2 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                submissionMode === 'post_ast'
+                  ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+              }`}
             >
-              Print
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleExportPdf()}
-              leftIcon={<FileDown className="h-3.5 w-3.5" aria-hidden="true" />}
+              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+              Post-AST Lab Bench
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubmissionMode('empiric')}
+              aria-pressed={submissionMode === 'empiric'}
+              className={`px-3 py-2 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                submissionMode === 'empiric'
+                  ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+              }`}
             >
-              Download PDF
-            </Button>
+              <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
+              Pre-Culture Empiric
+            </button>
           </div>
-        )}
+
+          {result && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.print()}
+                leftIcon={<Printer className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Print
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleExportPdf()}
+                leftIcon={<FileDown className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Download PDF
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
       <DisclaimerBanner />
@@ -413,11 +599,44 @@ export function PredictPage() {
         {/* Form Column */}
         <Card padding="lg" className="xl:col-span-7 no-print">
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-            {/* Section 1: Isolate Details */}
+            {/* Section 1: Isolate & Laboratory Profile */}
             <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[var(--border-primary)] pb-2">
-                <h2 className="font-display text-base font-semibold">1. Isolate & Laboratory Profile</h2>
-                <span className="text-xs text-[var(--text-muted)]">* Required fields</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-primary)] pb-2">
+                <h2 className="font-display text-base font-semibold">
+                  1. {submissionMode === 'empiric' ? 'Clinical Specimen & Presumptive Organism' : 'Isolate & Laboratory Profile'}
+                </h2>
+                {submissionMode === 'post_ast' ? (
+                  <div className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setAstInputMode('single')}
+                      aria-pressed={astInputMode === 'single'}
+                      className={`px-2.5 py-1 cursor-pointer ${
+                        astInputMode === 'single'
+                          ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                          : 'bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      Single Agent
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAstInputMode('panel')}
+                      aria-pressed={astInputMode === 'panel'}
+                      className={`px-2.5 py-1 cursor-pointer ${
+                        astInputMode === 'panel'
+                          ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                          : 'bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      Multi-Drug Panel
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs font-medium text-[var(--accent-teal-text)]">
+                    AST deferred until culture results return
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -494,19 +713,21 @@ export function PredictPage() {
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="isolate_eligibility" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Isolate Eligibility (GLASS) *
-                  </label>
-                  <select id="isolate_eligibility" {...register('isolate_eligibility')} className={inputClass}>
-                    <option value="diagnostic">Diagnostic specimen (CLSI M39 eligible)</option>
-                    <option value="screening">Active surveillance / carriage screening</option>
-                  </select>
-                </div>
+                {submissionMode === 'post_ast' && (
+                  <div>
+                    <label htmlFor="isolate_eligibility" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Isolate Eligibility (GLASS) *
+                    </label>
+                    <select id="isolate_eligibility" {...register('isolate_eligibility')} className={inputClass}>
+                      <option value="diagnostic">Diagnostic specimen (CLSI M39 eligible)</option>
+                      <option value="screening">Active surveillance / carriage screening</option>
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="pathogen" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Pathogen *
+                    {submissionMode === 'empiric' ? 'Suspected / Target Pathogen *' : 'Pathogen *'}
                   </label>
                   <select id="pathogen" {...register('pathogen')} className={inputClass}>
                     <option value="Klebsiella pneumoniae">Klebsiella pneumoniae</option>
@@ -533,111 +754,117 @@ export function PredictPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label htmlFor="antibiotic_tested" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Antibiotic Tested *
-                  </label>
-                  <select id="antibiotic_tested" {...register('antibiotic_tested')} className={inputClass}>
-                    <option value="Ceftriaxone">Ceftriaxone</option>
-                    <option value="Ciprofloxacin">Ciprofloxacin</option>
-                    <option value="Meropenem">Meropenem</option>
-                    <option value="Cefoxitin">Cefoxitin</option>
-                    <option value="Gentamicin">Gentamicin</option>
-                    <option value="Amikacin">Amikacin</option>
-                    <option value="Nitrofurantoin">Nitrofurantoin</option>
-                    <option value="Ampicillin">Ampicillin</option>
-                    <option value="Vancomycin">Vancomycin</option>
-                    <option value="Ceftazidime">Ceftazidime</option>
-                    <option value="Azithromycin">Azithromycin</option>
-                  </select>
-                </div>
+                {/* Single-Agent AST fields */}
+                {submissionMode === 'post_ast' && astInputMode === 'single' && (
+                  <>
+                    <div>
+                      <label htmlFor="antibiotic_tested" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Antibiotic Tested *
+                      </label>
+                      <select id="antibiotic_tested" {...register('antibiotic_tested')} className={inputClass}>
+                        <option value="Ceftriaxone">Ceftriaxone</option>
+                        <option value="Ciprofloxacin">Ciprofloxacin</option>
+                        <option value="Meropenem">Meropenem</option>
+                        <option value="Cefoxitin">Cefoxitin</option>
+                        <option value="Gentamicin">Gentamicin</option>
+                        <option value="Amikacin">Amikacin</option>
+                        <option value="Nitrofurantoin">Nitrofurantoin</option>
+                        <option value="Ampicillin">Ampicillin</option>
+                        <option value="Vancomycin">Vancomycin</option>
+                        <option value="Ceftazidime">Ceftazidime</option>
+                        <option value="Azithromycin">Azithromycin</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label htmlFor="antibiotic_class" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Antibiotic Class *
-                  </label>
-                  <select id="antibiotic_class" {...register('antibiotic_class')} className={inputClass}>
-                    <option value="3rd Gen Cephalosporin">3rd Gen Cephalosporin</option>
-                    <option value="Fluoroquinolone">Fluoroquinolone</option>
-                    <option value="Carbapenem">Carbapenem</option>
-                    <option value="Penicillin">Penicillin</option>
-                    <option value="Glycopeptide">Glycopeptide</option>
-                    <option value="2nd Gen Cephalosporin">2nd Gen Cephalosporin</option>
-                    <option value="Aminoglycoside">Aminoglycoside</option>
-                    <option value="Nitrofuran">Nitrofuran</option>
-                    <option value="Macrolide">Macrolide</option>
-                  </select>
-                </div>
+                    <div>
+                      <label htmlFor="antibiotic_class" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Antibiotic Class *
+                      </label>
+                      <select id="antibiotic_class" {...register('antibiotic_class')} className={inputClass}>
+                        <option value="3rd Gen Cephalosporin">3rd Gen Cephalosporin</option>
+                        <option value="Fluoroquinolone">Fluoroquinolone</option>
+                        <option value="Carbapenem">Carbapenem</option>
+                        <option value="Penicillin">Penicillin</option>
+                        <option value="Glycopeptide">Glycopeptide</option>
+                        <option value="2nd Gen Cephalosporin">2nd Gen Cephalosporin</option>
+                        <option value="Aminoglycoside">Aminoglycoside</option>
+                        <option value="Nitrofuran">Nitrofuran</option>
+                        <option value="Macrolide">Macrolide</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label htmlFor="mic_value" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    MIC Value (mg/L)
-                  </label>
-                  <input
-                    id="mic_value"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g., 8"
-                    {...register('mic_value')}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
+                    <div>
+                      <label htmlFor="mic_value" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        MIC Value (mg/L)
+                      </label>
+                      <input
+                        id="mic_value"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="e.g., 8"
+                        {...register('mic_value')}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
 
-                <div>
-                  <label htmlFor="zone_diameter_mm" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Disk Zone Diameter (mm)
-                  </label>
-                  <input
-                    id="zone_diameter_mm"
-                    type="number"
-                    step="1"
-                    min="6"
-                    max="60"
-                    placeholder="e.g., 14"
-                    {...register('zone_diameter_mm')}
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
+                    <div>
+                      <label htmlFor="zone_diameter_mm" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Disk Zone Diameter (mm)
+                      </label>
+                      <input
+                        id="zone_diameter_mm"
+                        type="number"
+                        step="1"
+                        min="6"
+                        max="60"
+                        placeholder="e.g., 14"
+                        {...register('zone_diameter_mm')}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
 
-                <div>
-                  <label htmlFor="sir_result" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    S / I / R Susceptibility Result *
-                  </label>
-                  <select id="sir_result" {...register('sir_result')} className={inputClass}>
-                    <option value="R">R — Resistant</option>
-                    <option value="I">I — Intermediate</option>
-                    <option value="S">S — Susceptible</option>
-                  </select>
-                  {errors.sir_result && (
-                    <p className="mt-1 text-xs text-[var(--status-critical-text)]">{errors.sir_result.message}</p>
-                  )}
-                </div>
+                    <div>
+                      <label htmlFor="sir_result" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        S / I / R Susceptibility Result *
+                      </label>
+                      <select id="sir_result" {...register('sir_result')} className={inputClass}>
+                        <option value="R">R — Resistant</option>
+                        <option value="I">I — Intermediate</option>
+                        <option value="S">S — Susceptible</option>
+                      </select>
+                    </div>
+                  </>
+                )}
 
-                <div>
-                  <label htmlFor="test_method" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Test Method *
-                  </label>
-                  <select id="test_method" {...register('test_method')} className={inputClass}>
-                    <option value="Vitek 2 Automated MIC">Vitek 2 Automated MIC</option>
-                    <option value="Kirby-Bauer Disk Diffusion">Kirby-Bauer Disk Diffusion</option>
-                    <option value="Broth Microdilution">Broth Microdilution</option>
-                  </select>
-                </div>
+                {submissionMode === 'post_ast' && (
+                  <>
+                    <div>
+                      <label htmlFor="test_method" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Test Method *
+                      </label>
+                      <select id="test_method" {...register('test_method')} className={inputClass}>
+                        <option value="Vitek 2 Automated MIC">Vitek 2 Automated MIC</option>
+                        <option value="Kirby-Bauer Disk Diffusion">Kirby-Bauer Disk Diffusion</option>
+                        <option value="Broth Microdilution">Broth Microdilution</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label htmlFor="breakpoint_standard" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Breakpoint Standard *
-                  </label>
-                  <select id="breakpoint_standard" {...register('breakpoint_standard')} className={inputClass}>
-                    <option value="CLSI">CLSI M100 36th Ed. (2026)</option>
-                    <option value="EUCAST">EUCAST v16.1 (2026)</option>
-                  </select>
-                </div>
+                    <div>
+                      <label htmlFor="breakpoint_standard" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Breakpoint Standard *
+                      </label>
+                      <select id="breakpoint_standard" {...register('breakpoint_standard')} className={inputClass}>
+                        <option value="CLSI">CLSI M100 36th Ed. (2026)</option>
+                        <option value="EUCAST">EUCAST v16.1 (2026)</option>
+                      </select>
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <label htmlFor="esbl_flag" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    ESBL Flag
+                    {submissionMode === 'empiric' ? 'Prior ESBL Colonization' : 'ESBL Flag'}
                   </label>
                   <select id="esbl_flag" {...register('esbl_flag')} className={inputClass}>
                     <option value="yes">Yes</option>
@@ -648,7 +875,7 @@ export function PredictPage() {
 
                 <div>
                   <label htmlFor="carbapenemase_flag" className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Carbapenemase Flag
+                    {submissionMode === 'empiric' ? 'Prior Carbapenemase Colonization' : 'Carbapenemase Flag'}
                   </label>
                   <select id="carbapenemase_flag" {...register('carbapenemase_flag')} className={inputClass}>
                     <option value="yes">Yes</option>
@@ -657,6 +884,114 @@ export function PredictPage() {
                   </select>
                 </div>
               </div>
+
+              {/* Multi-Drug AST Panel Grid */}
+              {submissionMode === 'post_ast' && astInputMode === 'panel' && (
+                <div className="p-3.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold">Multi-Drug AST Panel Grid (Magiorakos &ge;3-Class Engine)</h3>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Enter S/I/R, MIC, or zone across tested classes for deterministic MDR/XDR/PDR classification.
+                      </p>
+                    </div>
+                    <Button type="button" variant="secondary" size="sm" onClick={loadPanelPreset}>
+                      Load {watchedPathogen.split(' ')[0]} Preset
+                    </Button>
+                  </div>
+
+                  <div className="overflow-x-auto border border-[var(--border-primary)] rounded-[var(--radius-card)]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+                        <tr>
+                          <th className="px-2.5 py-2 font-medium">Agent (Class)</th>
+                          <th className="px-2.5 py-2 font-medium">MIC (mg/L)</th>
+                          <th className="px-2.5 py-2 font-medium">Zone (mm)</th>
+                          <th className="px-2.5 py-2 font-medium">S / I / R</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-primary)]">
+                        {panelEntries.map((row, idx) => (
+                          <tr key={`${row.antibiotic_tested}-${idx}`}>
+                            <td className="px-2.5 py-2">
+                              <p className="font-medium">{row.antibiotic_tested}</p>
+                              <p className="text-[10px] text-[var(--text-muted)]">{row.antibiotic_class}</p>
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                aria-label={`${row.antibiotic_tested} MIC`}
+                                value={row.mic_value ?? ''}
+                                onChange={(e) => {
+                                  const next = [...panelEntries];
+                                  next[idx] = { ...row, mic_value: e.target.value ? Number(e.target.value) : null };
+                                  setPanelEntries(next);
+                                }}
+                                className="w-20 px-2 py-1 text-xs font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded"
+                              />
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <input
+                                type="number"
+                                step="1"
+                                min="6"
+                                max="60"
+                                aria-label={`${row.antibiotic_tested} Zone`}
+                                value={row.zone_diameter_mm ?? ''}
+                                onChange={(e) => {
+                                  const next = [...panelEntries];
+                                  next[idx] = { ...row, zone_diameter_mm: e.target.value ? Number(e.target.value) : null };
+                                  setPanelEntries(next);
+                                }}
+                                className="w-20 px-2 py-1 text-xs font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded"
+                              />
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <select
+                                aria-label={`${row.antibiotic_tested} SIR`}
+                                value={row.sir_result}
+                                onChange={(e) => {
+                                  const next = [...panelEntries];
+                                  next[idx] = { ...row, sir_result: e.target.value as SirResult | '' };
+                                  setPanelEntries(next);
+                                }}
+                                className="px-2 py-1 text-xs font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded"
+                              >
+                                <option value="">Not tested</option>
+                                <option value="S">S</option>
+                                <option value="I">I</option>
+                                <option value="R">R</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+                    <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                      Non-susceptible classes: <strong>{panelPreview.nonSusceptibleClasses}/{panelPreview.testedClasses}</strong>
+                    </span>
+                    <Badge
+                      tone={panelPreview.predictedProfile === 'Susceptible' ? 'success' : panelPreview.predictedProfile === 'Non-MDR Resistant' ? 'warning' : 'critical'}
+                      label={`Preview: ${panelPreview.predictedProfile}`}
+                    />
+                  </div>
+                  {panelPreview.flags.map((flag, i) => (
+                    <div
+                      key={`${flag.code}-${i}`}
+                      role="alert"
+                      className="flex items-start gap-2 p-2.5 rounded border bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border-[var(--status-critical-border)] text-xs"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{flag.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {watchedSector !== 'Human' && (
                 <div
@@ -672,55 +1007,57 @@ export function PredictPage() {
                 </div>
               )}
 
-              {/* Automated CLSI/EUCAST Breakpoint & Expert Rule Validator */}
-              <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-2 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
-                    <span className="font-semibold">
-                      Breakpoint &amp; Expert Validator ({clsiPreview.breakpoint_standard})
-                    </span>
-                  </div>
-                  {clsiPreview.auto_interpreted_sir && (
+              {/* Automated Single-Agent Breakpoint & Expert Rule Validator */}
+              {submissionMode === 'post_ast' && astInputMode === 'single' && (
+                <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Badge
-                        tone={clsiPreview.auto_interpreted_sir === watchedSir ? 'success' : 'warning'}
-                        label={`Auto S/I/R: ${clsiPreview.auto_interpreted_sir}`}
-                      />
-                      {clsiPreview.auto_interpreted_sir !== watchedSir && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setValue('sir_result', clsiPreview.auto_interpreted_sir!)}
-                        >
-                          Apply &apos;{clsiPreview.auto_interpreted_sir}&apos;
-                        </Button>
-                      )}
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
+                      <span className="font-semibold">
+                        Breakpoint &amp; Expert Validator ({clsiPreview.breakpoint_standard})
+                      </span>
                     </div>
-                  )}
-                </div>
-                {clsiPreview.breakpoint_basis && (
-                  <p className="text-[var(--text-muted)] font-mono">{clsiPreview.breakpoint_basis}</p>
-                )}
-                {clsiPreview.exposure_note && (
-                  <p className="text-[var(--accent-teal-text)] font-medium">{clsiPreview.exposure_note}</p>
-                )}
-                {clsiPreview.flags.map((flag) => (
-                  <div
-                    key={flag.code}
-                    role="alert"
-                    className={`flex items-start gap-2 p-2.5 rounded border ${
-                      flag.severity === 'critical'
-                        ? 'bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border-[var(--status-critical-border)]'
-                        : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
-                    }`}
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{flag.message}</span>
+                    {clsiPreview.auto_interpreted_sir && (
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          tone={clsiPreview.auto_interpreted_sir === watchedSir ? 'success' : 'warning'}
+                          label={`Auto S/I/R: ${clsiPreview.auto_interpreted_sir}`}
+                        />
+                        {clsiPreview.auto_interpreted_sir !== watchedSir && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setValue('sir_result', clsiPreview.auto_interpreted_sir!)}
+                          >
+                            Apply &apos;{clsiPreview.auto_interpreted_sir}&apos;
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
+                  {clsiPreview.breakpoint_basis && (
+                    <p className="text-[var(--text-muted)] font-mono">{clsiPreview.breakpoint_basis}</p>
+                  )}
+                  {clsiPreview.exposure_note && (
+                    <p className="text-[var(--accent-teal-text)] font-medium">{clsiPreview.exposure_note}</p>
+                  )}
+                  {clsiPreview.flags.map((flag) => (
+                    <div
+                      key={flag.code}
+                      role="alert"
+                      className={`flex items-start gap-2 p-2.5 rounded border ${
+                        flag.severity === 'critical'
+                          ? 'bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border-[var(--status-critical-border)]'
+                          : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
+                      }`}
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{flag.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* Section 2: Pseudonymous Host / Patient Context */}
@@ -802,7 +1139,7 @@ export function PredictPage() {
                 {watchedSector === 'Environment' && (
                   <div className="sm:col-span-2">
                     <label htmlFor="environmental_matrix" className="block text-xs font-medium text-[var(--text-secondary)]">
-                      Environmental Matrix & Discharge Context
+                      Environmental Matrix &amp; Discharge Context
                     </label>
                     <input
                       id="environmental_matrix"
@@ -850,7 +1187,7 @@ export function PredictPage() {
                 {watchedPriorAbx === 'yes' && (
                   <div>
                     <label htmlFor="prior_antibiotic_drug" className="block text-xs font-medium text-[var(--text-secondary)]">
-                      Prior Drug & Days
+                      Prior Drug &amp; Days
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -869,6 +1206,56 @@ export function PredictPage() {
                     </div>
                   </div>
                 )}
+
+                {/* Prospective Patient Colonization & Ward Cluster Lookup */}
+                {ptHist && (ptHist.patient_found || ptHist.matching_ward_clusters.length > 0) && (
+                  <div className="sm:col-span-2 space-y-2">
+                    {ptHist.patient_found && (
+                      <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-semibold">
+                            <History className="h-3.5 w-3.5" aria-hidden="true" />
+                            Prior Surveillance History Detected ({ptHist.prior_count} prior {ptHist.prior_count === 1 ? 'isolate' : 'isolates'})
+                          </span>
+                          {(ptHist.prior_esbl || ptHist.prior_carbapenemase) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                if (ptHist.prior_esbl) setValue('esbl_flag', 'yes');
+                                if (ptHist.prior_carbapenemase) setValue('carbapenemase_flag', 'yes');
+                                pushToast({ title: 'Applied prior colonization risk flags', tone: 'info' });
+                              }}
+                            >
+                              Apply Prior ESBL/CRE Flags
+                            </Button>
+                          )}
+                        </div>
+                        <p>
+                          Prior MDR episodes: <strong className="font-mono">{ptHist.prior_mdr_count}</strong> ·
+                          Pathogens: <span className="italic">{ptHist.prior_pathogens.join(', ')}</span>
+                          {ptHist.last_seen ? ` · Last seen ${ptHist.last_seen}` : ''}
+                        </p>
+                      </div>
+                    )}
+
+                    {ptHist.matching_ward_clusters.length > 0 && (
+                      <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] text-xs">
+                        <p className="font-semibold">
+                          Active 14-Day Ward Outbreak Cluster in {watchedFacility} ({watchedWard || 'Target Ward'})
+                        </p>
+                        {ptHist.matching_ward_clusters.map((cl) => (
+                          <p key={cl.cluster_id} className="mt-1">
+                            <span className="italic">{cl.pathogen}</span> ({cl.mechanism}) · {cl.patient_count} patients ·{' '}
+                            {cl.first_seen} to {cl.last_seen}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="sm:col-span-2 flex flex-wrap items-end gap-3 pt-1">
                   <div className="flex-1 min-w-[140px]">
                     <label htmlFor="latitude" className="block text-xs font-medium text-[var(--text-secondary)]">
@@ -940,7 +1327,11 @@ export function PredictPage() {
                   )
                 }
               >
-                {isOnline ? 'Run MDR prediction' : 'Queue offline for sync'}
+                {!isOnline
+                  ? 'Queue offline for sync'
+                  : submissionMode === 'empiric'
+                    ? 'Score Pre-Culture Empiric Risk'
+                    : 'Run MDR Prediction'}
               </Button>
             </div>
           </form>
@@ -948,14 +1339,56 @@ export function PredictPage() {
 
         {/* Result + Side Panels Column */}
         <div className="xl:col-span-5 space-y-4">
+          {submissionMode === 'empiric' && (
+            <Card padding="md" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--accent-teal-text)]">
+                    Local CLSI M39 Antibiogram Guide
+                  </p>
+                  <h2 className="font-display text-sm font-semibold">
+                    {watchedCounty} · <span className="italic">{watchedPathogen}</span>
+                  </h2>
+                </div>
+                <Link to="/antibiograms" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+                  Full Matrix
+                </Link>
+              </div>
+              {localEmpiricOptions.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Insufficient local diagnostic isolates in {watchedCounty} for <span className="italic">{watchedPathogen}</span>; draw paired cultures prior to empiric dosing.
+                </p>
+              ) : (
+                <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)] text-xs">
+                  {localEmpiricOptions.slice(0, 5).map((opt) => (
+                    <div key={opt.antibiotic} className="px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-medium">{opt.antibiotic}</span>
+                        <span className="ml-2 text-[11px] text-[var(--text-muted)]">WHO {opt.aware}</span>
+                      </div>
+                      <span className="font-mono tabular-nums font-semibold">
+                        {opt.pctSusceptible.toFixed(0)}% S{' '}
+                        <span className="font-normal text-[var(--text-muted)]">
+                          (n={opt.n}{opt.lowNCaution ? ', <30' : ''})
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
           {result && (
             <>
-              {/* Panel A: Deterministic Post-AST Classification */}
-              <Card padding="md" className="space-y-3 border-l-4 border-l-[var(--accent-teal)]">
+              {/* Panel A: Deterministic Classification or Pending AST Notice (clean hairline card) */}
+              <Card padding="md" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--accent-teal-text)]">
-                      Deterministic AST Classification
+                      {result.submission_mode === 'empiric' || result.sir_result === 'Pending'
+                        ? 'Pre-Culture Bedside Episode'
+                        : 'Deterministic AST Classification'}
                     </p>
                     <h2 className="mt-0.5 font-display text-base font-semibold">
                       Phenotype: {result.resistance_profile || (result.mdr_flag ? 'MDR (Presumptive)' : 'Non-MDR')}
@@ -963,13 +1396,25 @@ export function PredictPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge
-                      tone={result.resistance_profile && result.resistance_profile !== 'Non-MDR' ? 'critical' : 'success'}
+                      tone={
+                        result.resistance_profile === 'Pending AST (Empiric Pre-Culture)'
+                          ? 'info'
+                          : result.resistance_profile && !['Susceptible', 'Non-MDR'].includes(result.resistance_profile)
+                            ? 'critical'
+                            : 'success'
+                      }
                       label={result.resistance_profile || (result.mdr_flag ? 'MDR' : 'Non-MDR')}
                     />
                     {result.isolate_eligibility && (
                       <Badge
                         tone={result.isolate_eligibility === 'diagnostic' ? 'info' : 'neutral'}
-                        label={result.isolate_eligibility === 'diagnostic' ? 'Diagnostic' : 'Screening'}
+                        label={
+                          result.isolate_eligibility === 'empiric'
+                            ? 'Empiric Pre-AST'
+                            : result.isolate_eligibility === 'diagnostic'
+                              ? 'Diagnostic'
+                              : 'Screening'
+                        }
                       />
                     )}
                   </div>
@@ -1003,7 +1448,7 @@ export function PredictPage() {
                     <p className="text-xs font-mono text-[var(--text-muted)]">
                       {result.id} · {result.patient_id_hash}
                     </p>
-                    <h2 className="mt-1 font-display text-lg font-semibold">
+                    <h2 className="mt-1 font-display text-lg font-semibold tabular-nums">
                       Empiric MDR Risk: {((result.empiric_mdr_probability ?? result.mdr_probability) * 100).toFixed(0)}%
                     </h2>
                   </div>
@@ -1037,9 +1482,9 @@ export function PredictPage() {
 
                 {result.ast_flags && result.ast_flags.length > 0 && (
                   <div className="space-y-2">
-                    {result.ast_flags.map((flag) => (
+                    {result.ast_flags.map((flag, idx) => (
                       <div
-                        key={flag.code}
+                        key={`${flag.code}-${idx}`}
                         role="alert"
                         className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] text-xs"
                       >
@@ -1139,7 +1584,7 @@ export function PredictPage() {
 
               {/* Next Actions & Outbreak Context */}
               <Card padding="md" className="space-y-3">
-                <h3 className="font-display text-sm font-semibold">Recommended clinical & surveillance actions</h3>
+                <h3 className="font-display text-sm font-semibold">Recommended clinical &amp; surveillance actions</h3>
                 <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--text-secondary)]">
                   {result.mdr_flag ? (
                     <>

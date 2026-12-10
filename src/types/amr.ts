@@ -32,7 +32,7 @@ export interface PredictionRecord {
   antibiotic_tested: string;
   antibiotic_class: string;
   aware_class: AwareClass;
-  sir_result: SirResult;
+  sir_result: SirResult | 'Pending';
   collection_date: string;
   created_at: string;
   zone_diameter_mm?: number | null;
@@ -71,9 +71,17 @@ export interface PredictionRecord {
   breakpoint_version?: string;
   interpreted_at?: string;
   admission_date?: string | null;
-  isolate_eligibility?: 'diagnostic' | 'screening';
+  isolate_eligibility?: 'diagnostic' | 'screening' | 'empiric';
+  submission_mode?: 'post_ast' | 'empiric';
   resistance_profile?: string;
   priority_phenotypes?: Array<{ code: string; label: string; tier: string }>;
+  ast_panel_results?: Array<{
+    antibiotic_tested: string;
+    antibiotic_class: string;
+    reported_sir: SirResult;
+    auto_interpreted_sir: SirResult | null;
+    breakpoint_basis: string | null;
+  }>;
   empiric_mdr_probability?: number;
   model_scope?: string;
   idempotency_key?: string | null;
@@ -131,6 +139,7 @@ export interface AlertItem {
   id: string;
   title: string;
   description: string;
+  alert_type?: string;
   severity: AlertSeverity;
   status: AlertStatus;
   sla_status: SlaStatus;
@@ -165,6 +174,25 @@ export interface CaseNote {
   text: string;
 }
 
+export interface IpcBundleChecklist {
+  contact_precautions: boolean;
+  environmental_cleaning: boolean;
+  cohorting_or_isolation: boolean;
+  active_ward_screening: boolean;
+  antimicrobial_stewardship_review: boolean;
+}
+
+export interface CaseIsolateTimelineItem {
+  id: string;
+  patient_id_hash: string;
+  collection_date: string;
+  specimen_type: string;
+  sir_result: string;
+  ward_type?: string | null;
+  resistance_profile?: string;
+  mdr_flag: boolean;
+}
+
 export interface CaseRecord {
   id: string;
   patient_id_hash: string;
@@ -174,6 +202,12 @@ export interface CaseRecord {
   primary_pathogen: string;
   validation_state: 'pending' | 'confirmed' | 'discrepancy';
   status: 'open' | 'closed';
+  clinical_summary?: string;
+  is_ipc_cluster?: boolean;
+  ipc_bundle?: IpcBundleChecklist;
+  patient_count?: number;
+  ward_type?: string | null;
+  isolate_timeline?: CaseIsolateTimelineItem[];
   isolate_ids: string[];
   sampling_site_id?: string | null;
   alert_ids: string[];
@@ -200,7 +234,7 @@ export interface LabQueueItem {
   facility_name: string;
   pathogen: string;
   specimen_type: string;
-  priority: 'Urgent' | 'High' | 'Routine';
+  priority: 'Urgent' | 'High' | 'Routine' | 'Critical';
   sla_status: SlaStatus;
   status: 'queued' | 'acknowledged' | 'completed' | 'rejected';
   assigned_to?: string | null;
@@ -211,8 +245,10 @@ export interface LabQueueItem {
   lab_confirmed_mdr?: boolean | null;
   discrepancy_flag?: boolean;
   discrepancy_reason?: string | null;
+  queue_reason?: string;
   drugs_tested?: string[];
   technician?: string | null;
+  rejection_reason?: string | null;
 }
 
 export interface PathogenProfile {
@@ -222,6 +258,10 @@ export interface PathogenProfile {
   who_bppl_2024_phenotype?: string;
   isolates_n: number;
   mdr_count: number;
+  mdr_rate?: number;
+  ci_low?: number;
+  ci_high?: number;
+  key_mechanisms?: string[];
   aware_resistance: Array<{ aware_class: AwareClass; resistant_n: number; total_n: number }>;
   antibiogram: Array<{
     antibiotic: string;
@@ -231,9 +271,17 @@ export interface PathogenProfile {
     intermediate_n: number;
     resistant_n: number;
     total_n: number;
+    pct_s?: number;
+    pct_i?: number;
+    pct_r?: number;
+    ci_s_low?: number;
+    ci_s_high?: number;
+    ci_r_low?: number;
+    ci_r_high?: number;
   }>;
   top_counties: Array<{ county: string; n: number; mdr_count: number }>;
   monthly_trend: Array<{ month: string; mdr_rate: number; n: number }>;
+  mechanism_trend?: Array<Record<string, string | number>>;
 }
 
 export interface RootCauseDriver {
@@ -249,6 +297,7 @@ export interface RootCauseDriver {
   adjusted_or?: number;
   ci_low?: number;
   ci_high?: number;
+  paf_pct?: number;
   confounding_note?: string;
   annotations: Array<{ id: string; author: string; text: string; created_at: string }>;
 }
@@ -266,6 +315,9 @@ export interface SamplingSite {
   active: boolean;
   isolates_90d: number;
   last_submission_at: string;
+  stale_days?: number;
+  readiness_status?: 'operational' | 'low_stock' | 'stockout';
+  missing_agents?: string[];
 }
 
 export interface ActionItem {
@@ -278,6 +330,9 @@ export interface ActionItem {
   sla_status: SlaStatus;
   status: 'open' | 'in_progress' | 'completed';
   playbook_steps: string[];
+  completed_steps?: string[];
+  blocker_note?: string | null;
+  linked_alert_id?: string | null;
 }
 
 export interface AuditEvent {
@@ -325,6 +380,11 @@ export interface AntibiogramCell {
   ci_low?: number;
   ci_high?: number;
   low_n_caution: boolean;
+  intrinsic_r?: boolean;
+  delta_pct_s?: number | null;
+  cascade_tier?: '1st-line Access' | '2nd-line Watch' | 'Reserve / Restricted' | string;
+  stockout_flagged?: boolean;
+  stockout_sites?: string[];
 }
 
 export interface AntibiogramResponse {
@@ -336,6 +396,8 @@ export interface AntibiogramResponse {
   duplicates_removed: number;
   unlinkable_patient_ids?: number;
   antibiotics: string[];
+  antibiotic_tiers?: Record<string, string>;
+  stockout_agents?: string[];
   facilities: string[];
   wards: string[];
   matrix: Array<{
@@ -423,3 +485,278 @@ export interface ChallengerComparison {
     };
   };
 }
+
+export interface AstPanelEntry {
+  antibiotic_tested: string;
+  antibiotic_class: string;
+  sir_result: SirResult | '';
+  mic_value?: number | null;
+  zone_diameter_mm?: number | null;
+}
+
+export interface PatientHistoryResponse {
+  patient_found: boolean;
+  prior_count: number;
+  prior_mdr_count: number;
+  prior_esbl: boolean;
+  prior_carbapenemase: boolean;
+  prior_pathogens: string[];
+  last_seen: string | null;
+  recent_records: Array<{
+    id: string;
+    collection_date: string;
+    pathogen: string;
+    specimen_type: string;
+    resistance_profile: string;
+    mdr_flag: boolean;
+    facility_name: string;
+  }>;
+  matching_ward_clusters: WardClusterItem[];
+  active_county_clusters: number;
+}
+
+export interface DashboardSummaryResponse {
+  national_baseline_rate: number;
+  total_isolates: number;
+  total_mdr: number;
+  mdr_ci: { rate: number; low: number; high: number; n: number; k: number };
+  delta_vs_prev_period_pp: number;
+  open_alerts: number;
+  confirmed_outcomes: number;
+  completeness_rate: number;
+  active_filters?: {
+    window: 'all' | '30d' | '90d' | '180d';
+    sector: 'all' | SectorType;
+    origin: 'all' | 'hospital' | 'community';
+    deduplicate: boolean;
+  };
+  m39_summary?: {
+    deduplicated: boolean;
+    raw_records: number;
+    dedup_records: number;
+    duplicates_removed: number;
+    unlinkable_hashes: number;
+  };
+  lab_readiness_summary?: {
+    total_sites: number;
+    operational: number;
+    low_stock: number;
+    stockout: number;
+    blind_spot_counties: Array<{
+      county: string;
+      status: 'operational' | 'low_stock' | 'stockout';
+      missing_agents: string[];
+      facility_name: string;
+    }>;
+  };
+  operational_pulse?: {
+    active_clusters: number;
+    cluster_items: WardClusterItem[];
+    lab_queue_pending: number;
+    lab_queue_breached: number;
+    discrepancies_open: number;
+  };
+  stewardship_and_reporting?: {
+    amu_ddd: {
+      access_pct: number;
+      watch_pct: number;
+      reserve_pct: number;
+      mean_ddd_per_1000: number;
+      who_target_access_pct: number;
+      cohorts_reporting: number;
+    };
+    khis_sync: {
+      reporting_counties: number;
+      target_counties: number;
+      last_sync_at: string | null;
+      last_system: string | null;
+    };
+  };
+  aware_consumption: {
+    accessPct: number;
+    watchPct: number;
+    reservePct: number;
+    n: number;
+    targetAccessPct?: number;
+    metricBasis?: string;
+  };
+  testing_intensity?: {
+    cultures_per_1000_admissions: number;
+    blood_culture_rate_pct: number;
+    ast_completeness_pct?: number;
+    facilities_reporting: number;
+  };
+  data_as_of?: string;
+  glass_ris_rows?: Array<{
+    pathogen_code: string;
+    pathogen: string;
+    antibiotic: string;
+    aware_class: string;
+    tested_n: number;
+    susceptible_n: number;
+    intermediate_n: number;
+    resistant_n: number;
+    pct_resistant: number;
+    pct_susceptible: number;
+    deduplicated: boolean;
+    county_scope: string;
+  }>;
+  priority_phenotypes?: Array<{
+    code: string;
+    label: string;
+    tier?: 'Critical' | 'High' | 'Medium';
+    who_tier?: 'Critical' | 'High' | 'Medium';
+    n?: number;
+    tested_n?: number;
+    pct?: number;
+    rate?: number;
+  }>;
+  mdr_trend: Array<{ month: string; mdr_rate: number; ci_low: number; ci_high: number; n: number }>;
+  by_sector: Array<{ sector: SectorType; n: number; mdr_count: number; mdr_rate: number; ci_low: number; ci_high: number; breakpoint_basis?: string }>;
+  by_pathogen: PathogenProfile[];
+  glass_indicators: Array<{
+    code: string;
+    name: string;
+    who_priority: 'Critical' | 'High' | 'Medium';
+    n: number;
+    mdr_rate: number;
+    ci_low: number;
+    ci_high: number;
+  }>;
+  counties: CountyMetric[];
+}
+
+export interface CompareCohortMetric extends CountyMetric {
+  label?: string;
+  period_label?: string;
+}
+
+export interface ComparePeriodsResponse {
+  mode: 'counties' | 'periods';
+  filters?: {
+    sector: string;
+    origin: string;
+    deduplicate: boolean;
+  };
+  counties: CompareCohortMetric[];
+  scope_a: CompareCohortMetric;
+  scope_b: CompareCohortMetric;
+  delta_pp: number;
+  diff_ci: {
+    diff_pp: number;
+    ci_low_pp: number;
+    ci_high_pp: number;
+    p_value: number;
+    statistically_distinguishable: boolean;
+  };
+  case_mix_adjusted?: {
+    adjusted_or: number;
+    ci_low: number;
+    ci_high: number;
+    strata_count: number;
+    note: string;
+  };
+  phenotype_deltas?: Array<{
+    antibiotic_class: string;
+    rate_a: number;
+    n_a: number;
+    rate_b: number;
+    n_b: number;
+    delta_pp: number;
+    p_value: number;
+    fdr_q_value: number;
+    significant: boolean;
+  }>;
+  aware_delta?: {
+    a: { access: number; watch: number; reserve: number };
+    b: { access: number; watch: number; reserve: number };
+    access_delta_pp: number;
+  };
+  min_n_warning?: string | null;
+  intensity_warning?: string | null;
+  blind_spot_warning?: string | null;
+  definition_note?: string;
+}
+
+export interface ClinicalGuidanceResponse {
+  syndrome: string;
+  county: string;
+  sector: string;
+  pathogen: string;
+  specimen_type: string;
+  county_mdr_rate: number;
+  county_isolates_n: number;
+  recommended_first_line: string;
+  aware_category: string;
+  stewardship_caution: string;
+  pk_pd_exclusions: string[];
+  antibiogram_grounded_options: Array<{
+    antibiotic: string;
+    aware_class: string;
+    local_pct_s: number | null;
+    local_n: number;
+    low_n_caution: boolean;
+    clinical_note: string;
+  }>;
+  antibiogram_standard?: string;
+  stockout_agents?: string[];
+  escalation_note: string;
+  disclaimer: string;
+}
+
+export interface UnmappedGlassTerm {
+  source_field: 'pathogen' | 'antibiotic' | 'specimen';
+  local_value: string;
+  occurrences: number;
+  suggested_code: string;
+  suggested_label: string;
+  terminology_system: string;
+}
+
+export interface ReportPreviewResponse {
+  template_id: string;
+  title: string;
+  period: string;
+  scope: string;
+  headline_metrics: Array<{ label: string; value: string }>;
+  key_findings: string[];
+  summary: DashboardSummaryResponse;
+}
+
+export interface ReportArchiveItem {
+  id: string;
+  template_id: string;
+  title: string;
+  scope: string;
+  format: string;
+  period: string;
+  created_by: string;
+  summary: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface MlDiscrepanciesResponse {
+  mismatches: PredictionRecord[];
+  mismatch_count: number;
+  confirmed_total: number;
+  subgroup_live: Array<{
+    subgroup: string;
+    n: number;
+    accuracy: number | null;
+    sensitivity: number | null;
+    specificity: number | null;
+  }>;
+  dca_curve: Array<{
+    threshold: number;
+    model_net_benefit: number;
+    treat_all_net_benefit: number;
+    treat_none_net_benefit: number;
+  }>;
+  retrain_readiness: {
+    confirmed_count: number;
+    target_count: number;
+    ready: boolean;
+    pct: number;
+  };
+}
+

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Download, FileDown, Printer } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Archive, Download, FileDown, Printer } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
+import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
 import {
   Badge,
   Button,
@@ -12,48 +13,68 @@ import {
   Skeleton,
   useToast,
 } from '@/src/design-system/primitives';
+import { useAuth } from '@/src/hooks/useAuth';
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
-import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
-
-interface ReportSummaryResponse {
-  total_isolates: number;
-  mdr_ci: { rate: number; low: number; high: number; n: number; k: number };
-  completeness_rate: number;
-  open_alerts: number;
-  glass_indicators: Array<{
-    code: string;
-    name: string;
-    who_priority: 'Critical' | 'High' | 'Medium';
-    n: number;
-    mdr_rate: number;
-    ci_low: number;
-    ci_high: number;
-  }>;
-}
+import { STALE_TIMES } from '@/src/lib/queryClient';
+import type { ReportArchiveItem, ReportPreviewResponse } from '@/src/types/amr';
 
 const REPORT_TEMPLATES = [
-  { id: 'glass', name: 'WHO GLASS National Submission', cadence: 'Quarterly', scope: 'National Human Blood/Urine/Stool' },
-  { id: 'moh', name: 'Ministry of Health Surveillance Brief', cadence: 'Monthly', scope: '47 Counties · All Sectors' },
-  { id: 'county', name: 'County AMR Executive Report', cadence: 'Monthly', scope: 'County-Scoped Facilities & Sub-Counties' },
-  { id: 'one_health', name: 'One Health Integrated Tripartite Report', cadence: 'Quarterly', scope: 'Human + DVS Animal + NEMA Environment' },
+  { id: 'monthly_amr', name: 'Monthly National AMR Surveillance Summary', cadence: 'Monthly', scope: '47 Counties · All Sectors' },
+  { id: 'quarterly_policy', name: 'National Antimicrobial Policy & AWaRe Brief', cadence: 'Quarterly', scope: 'UNGA 70% Access & Stewardship' },
+  { id: 'county_scorecard', name: 'County AMR Executive Scorecard', cadence: 'Monthly', scope: 'County Facilities, Readiness & Clusters' },
+  { id: 'one_health', name: 'One Health Tricycle & Cross-Sector Dossier', cadence: 'Quarterly', scope: 'Human + DVS Animal + NEMA Environment' },
 ] as const;
 
-const ARCHIVE_VERSIONS = [
-  { id: 'rep_2026_11', title: 'MoH Monthly AMR Brief — Nov 2026', format: 'PDF + CSV', published_at: '2026-11-28', version: 'v1.2' },
-  { id: 'rep_2026_q3', title: 'WHO GLASS Q3 2026 Submission', format: 'GLASS CSV', published_at: '2026-10-15', version: 'v2.0' },
-];
-
 export function ReportsPage() {
+  const { user } = useAuth();
   const { pushToast } = useToast();
-  const [selectedId, setSelectedId] = useState<string>('glass');
+  const queryClient = useQueryClient();
+  const [selectedId, setSelectedId] = useState<string>('monthly_amr');
+  const [countyFilter, setCountyFilter] = useState<string>(user?.county || '');
+  const [selectedArchive, setSelectedArchive] = useState<ReportArchiveItem | null>(null);
 
-  const summaryQuery = useQuery({
-    queryKey: queryKeys.analytics.dashboard(),
-    queryFn: () => apiClient.get<ReportSummaryResponse>(API_ENDPOINTS.analytics.dashboardSummary),
+  const previewQuery = useQuery({
+    queryKey: ['analytics', 'report-preview', selectedId, countyFilter] as const,
+    queryFn: () => {
+      const params = new URLSearchParams({ template: selectedId });
+      if (countyFilter) params.set('county', countyFilter);
+      return apiClient.get<ReportPreviewResponse>(`${API_ENDPOINTS.analytics.reportPreview}?${params.toString()}`);
+    },
     staleTime: STALE_TIMES.analytics,
   });
 
-  if (summaryQuery.isLoading) {
+  const archiveQuery = useQuery({
+    queryKey: ['reports', 'archive'] as const,
+    queryFn: () => apiClient.get<{ items: ReportArchiveItem[] }>(API_ENDPOINTS.analytics.reportsArchive),
+    staleTime: STALE_TIMES.analytics,
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: (preview: ReportPreviewResponse) =>
+      apiClient.post<ReportArchiveItem>(API_ENDPOINTS.analytics.reportsArchive, {
+        template_id: preview.template_id,
+        title: preview.title,
+        scope: preview.scope,
+        format: 'PDF + CSV',
+        period: preview.period,
+        summary: {
+          headline_metrics: preview.headline_metrics,
+          key_findings: preview.key_findings,
+          total_isolates: preview.summary.total_isolates,
+          mdr_rate: preview.summary.mdr_ci.rate,
+        },
+      }),
+    onSuccess: (created) => {
+      setSelectedArchive(created);
+      void queryClient.invalidateQueries({ queryKey: ['reports', 'archive'] });
+      pushToast({ title: `Saved archive snapshot ${created.id}`, tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to save report snapshot.', tone: 'error' });
+    },
+  });
+
+  if (previewQuery.isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
@@ -62,30 +83,33 @@ export function ReportsPage() {
     );
   }
 
-  if (summaryQuery.isError || !summaryQuery.data) {
+  if (previewQuery.isError || !previewQuery.data) {
     return (
       <ErrorState
-        message={isApiError(summaryQuery.error) ? summaryQuery.error.message : 'Failed to load surveillance report data.'}
-        requestId={isApiError(summaryQuery.error) ? summaryQuery.error.requestId : undefined}
-        onRetry={() => void summaryQuery.refetch()}
+        message={isApiError(previewQuery.error) ? previewQuery.error.message : 'Failed to load surveillance report data.'}
+        requestId={isApiError(previewQuery.error) ? previewQuery.error.requestId : undefined}
+        onRetry={() => void previewQuery.refetch()}
       />
     );
   }
 
-  const dash = summaryQuery.data;
+  const preview = previewQuery.data;
+  const dash = preview.summary;
   const activeTemplate = REPORT_TEMPLATES.find((r) => r.id === selectedId) ?? REPORT_TEMPLATES[0];
+  const archivedItems = archiveQuery.data?.items ?? [];
 
   const handleExportPdf = async () => {
     await exportClinicalPdf({
-      title: activeTemplate.name,
-      subtitle: `Scope: ${activeTemplate.scope} · Cadence: ${activeTemplate.cadence}`,
+      title: preview.title,
+      subtitle: `Scope: ${preview.scope} · Period: ${preview.period} · Cadence: ${activeTemplate.cadence}`,
       sections: [
         {
-          heading: 'Executive Summary',
-          lines: [
-            `Total Isolates: n=${dash.total_isolates.toLocaleString()} | National MDR Prevalence: ${dash.mdr_ci.rate.toFixed(1)}% [95% CI ${dash.mdr_ci.low.toFixed(1)}%–${dash.mdr_ci.high.toFixed(1)}%]`,
-            `Field Completeness: ${dash.completeness_rate}% | Active Alerts: ${dash.open_alerts}`,
-          ],
+          heading: 'Headline Surveillance Metrics',
+          lines: preview.headline_metrics.map((m) => `${m.label}: ${m.value}`),
+        },
+        {
+          heading: 'Key Epidemiological Findings',
+          lines: preview.key_findings,
         },
         {
           heading: 'WHO GLASS Priority Pathogens',
@@ -94,12 +118,13 @@ export function ReportsPage() {
           ),
         },
       ],
-      filename: `amr-nexus-${activeTemplate.id}-report.pdf`,
+      filename: `amr-nexus-${preview.template_id}-${preview.scope.toLowerCase().replace(/\s+/g, '-')}.pdf`,
     });
   };
 
   const handleExportCsv = () => {
     const lines = [
+      `# TEMPLATE=${preview.template_id},SCOPE=${preview.scope},PERIOD=${preview.period}`,
       'pathogen_code,pathogen_name,who_priority,isolates_n,mdr_rate_pct,ci_low_pct,ci_high_pct',
       ...dash.glass_indicators.map((g) =>
         [g.code, g.name, g.who_priority, g.n, g.mdr_rate, g.ci_low, g.ci_high].join(',')
@@ -109,10 +134,29 @@ export function ReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `amr-nexus-${activeTemplate.id}.csv`;
+    link.download = `amr-nexus-${preview.template_id}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    pushToast({ title: `${activeTemplate.name} CSV exported`, tone: 'success' });
+    pushToast({ title: `${preview.title} CSV exported`, tone: 'success' });
+  };
+
+  const handleExportArchiveSnapshot = async (item: ReportArchiveItem) => {
+    const metrics = Array.isArray(item.summary?.headline_metrics)
+      ? (item.summary.headline_metrics as Array<{ label: string; value: string }>).map((m) => `${m.label}: ${m.value}`)
+      : [`MDR Rate: ${String(item.summary?.mdr_rate ?? '—')}%`, `Total Isolates: ${String(item.summary?.total_isolates ?? '—')}`];
+    const findings = Array.isArray(item.summary?.key_findings)
+      ? (item.summary.key_findings as string[])
+      : ['Archived surveillance snapshot retrieved from repository.'];
+
+    await exportClinicalPdf({
+      title: `${item.title} (Archived Snapshot)`,
+      subtitle: `Snapshot ${item.id} · Scope: ${item.scope} · Period: ${item.period} · Created by ${item.created_by}`,
+      sections: [
+        { heading: 'Archived Headline Metrics', lines: metrics },
+        { heading: 'Archived Findings', lines: findings },
+      ],
+      filename: `${item.id}-${item.template_id}.pdf`,
+    });
   };
 
   return (
@@ -121,19 +165,40 @@ export function ReportsPage() {
         <div>
           <p className="text-xs font-medium text-[var(--accent-teal-text)]">Official Reporting</p>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            Reports & WHO GLASS Exports
+            Reports &amp; WHO GLASS Exports
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Generate print-ready reports and GLASS-compliant CSV submissions with confidence intervals and clinical disclaimers.
+            Generate live template-specific previews, save versioned snapshots, and export print-ready PDF and GLASS CSV submissions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 no-print">
+          <select
+            aria-label="Filter report county scope"
+            value={countyFilter}
+            disabled={Boolean(user?.county)}
+            onChange={(e) => setCountyFilter(e.target.value)}
+            className="min-h-[36px] px-2.5 text-xs bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          >
+            <option value="">National Scope</option>
+            {KENYA_COUNTIES_LIST.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
           <Button variant="secondary" size="sm" onClick={() => window.print()} leftIcon={<Printer className="h-3.5 w-3.5" aria-hidden="true" />}>
             Print
           </Button>
           <Button variant="secondary" size="sm" onClick={handleExportCsv} leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}>
             Export CSV
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={archiveMutation.isPending}
+            onClick={() => archiveMutation.mutate(preview)}
+            leftIcon={<Archive className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            Save Snapshot
           </Button>
           <Button variant="primary" size="sm" onClick={() => void handleExportPdf()} leftIcon={<FileDown className="h-3.5 w-3.5" aria-hidden="true" />}>
             Export PDF
@@ -151,7 +216,10 @@ export function ReportsPage() {
               <button
                 key={tpl.id}
                 type="button"
-                onClick={() => setSelectedId(tpl.id)}
+                onClick={() => {
+                  setSelectedId(tpl.id);
+                  setSelectedArchive(null);
+                }}
                 className={`w-full text-left p-3.5 rounded-[var(--radius-card)] border transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--accent-teal-surface)] border-[var(--accent-teal-border)]'
@@ -167,21 +235,42 @@ export function ReportsPage() {
           })}
         </div>
 
-        <Card padding="lg" className="lg:col-span-2 space-y-4">
+        <Card padding="lg" className="lg:col-span-2 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-primary)] pb-3">
             <div>
-              <h2 className="font-display text-lg font-semibold">{activeTemplate.name}</h2>
-              <p className="text-xs text-[var(--text-muted)]">{activeTemplate.scope}</p>
+              <h2 className="font-display text-lg font-semibold">{preview.title}</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Scope: {preview.scope} · Period: {preview.period}
+              </p>
             </div>
             <Badge tone="info" label={`Schedule: ${activeTemplate.cadence}`} />
           </div>
 
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {preview.headline_metrics.map((m) => (
+              <div
+                key={m.label}
+                className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)]"
+              >
+                <p className="text-[11px] text-[var(--text-muted)]">{m.label}</p>
+                <p className="mt-1 font-mono tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                  {m.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
           <div className="text-xs space-y-2 text-[var(--text-secondary)]">
-            <p>
-              <strong>Summary metrics:</strong> Total isolates n={dash.total_isolates.toLocaleString()},
-              MDR prevalence {dash.mdr_ci.rate.toFixed(1)}% [95% CI {dash.mdr_ci.low.toFixed(1)}%–
-              {dash.mdr_ci.high.toFixed(1)}%], field completeness {dash.completeness_rate}%.
-            </p>
+            <p className="font-semibold text-[var(--text-primary)]">Key Surveillance Findings</p>
+            <ul className="list-disc pl-5 space-y-1">
+              {preview.key_findings.map((finding, idx) => (
+                <li key={idx}>{finding}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="text-xs space-y-2 text-[var(--text-secondary)]">
+            <p className="font-semibold text-[var(--text-primary)]">WHO GLASS Priority Pathogens</p>
             <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
               {dash.glass_indicators.map((g) => (
                 <div key={g.code} className="px-3 py-2 flex items-center justify-between">
@@ -194,20 +283,52 @@ export function ReportsPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-primary)]">
-            <h3 className="font-display text-sm font-semibold mb-2">Versioned Report Archive</h3>
-            <div className="divide-y divide-[var(--border-primary)]">
-              {ARCHIVE_VERSIONS.map((v) => (
-                <div key={v.id} className="py-2 flex items-center justify-between text-xs">
-                  <span>
-                    {v.title} ({v.version})
-                  </span>
-                  <span className="font-mono text-[var(--text-muted)]">
-                    {v.published_at} · {v.format}
-                  </span>
-                </div>
-              ))}
+          <div className="pt-3 border-t border-[var(--border-primary)] space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-sm font-semibold">Saved Report Archive ({archivedItems.length})</h3>
+              <span className="text-[11px] text-[var(--text-muted)]">Click an archived snapshot to export PDF</span>
             </div>
+            {archivedItems.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                No report snapshots archived yet. Click &ldquo;Save Snapshot&rdquo; above to freeze this briefing.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-primary)]">
+                {archivedItems.map((v) => {
+                  const isActive = selectedArchive?.id === v.id;
+                  return (
+                    <div
+                      key={v.id}
+                      className={`py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                        isActive ? 'bg-[var(--bg-primary)] px-2 rounded-[var(--radius-btn)]' : ''
+                      }`}
+                    >
+                      <div>
+                        <p className="font-medium text-[var(--text-primary)]">{v.title}</p>
+                        <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                          {v.id} · {v.scope} · {v.period} · by {v.created_by}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {v.created_at.slice(0, 10)} · {v.format}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedArchive(v);
+                            void handleExportArchiveSnapshot(v);
+                          }}
+                        >
+                          Export Snapshot
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </Card>
       </div>

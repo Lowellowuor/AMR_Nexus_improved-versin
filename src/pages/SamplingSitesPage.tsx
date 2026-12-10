@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { CloudOff } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { RegionDetailDrawer } from '@/src/components/geo/RegionDetailDrawer';
@@ -13,6 +14,7 @@ import {
   FilterBar,
   Skeleton,
 } from '@/src/design-system/primitives';
+import { getQueuedIsolates } from '@/src/lib/offlineQueue';
 import { STALE_TIMES } from '@/src/lib/queryClient';
 import type { CountyMetric, SamplingSite } from '@/src/types/amr';
 
@@ -20,6 +22,26 @@ export function SamplingSitesPage() {
   const [search, setSearch] = useState('');
   const [sector, setSector] = useState('');
   const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
+  const [offlineCount, setOfflineCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const refreshQueueCount = () => {
+      void getQueuedIsolates()
+        .then((items) => {
+          if (active) setOfflineCount(items.length);
+        })
+        .catch(() => {
+          if (active) setOfflineCount(0);
+        });
+    };
+    refreshQueueCount();
+    window.addEventListener('amr-offline-queue-updated', refreshQueueCount);
+    return () => {
+      active = false;
+      window.removeEventListener('amr-offline-queue-updated', refreshQueueCount);
+    };
+  }, []);
 
   const sitesQuery = useQuery({
     queryKey: ['analytics', 'sampling_sites'] as const,
@@ -84,7 +106,45 @@ export function SamplingSitesPage() {
       align: 'right',
       sortable: true,
       sortValue: (s) => s.isolates_90d,
-      render: (s) => <span className="font-mono tabular-nums text-xs">n={s.isolates_90d}</span>,
+      render: (s) => (
+        <div className="text-right font-mono tabular-nums text-xs">
+          <span>n={s.isolates_90d}</span>
+          {s.stale_days != null && s.stale_days >= 30 && (
+            <span className="block text-[10px] text-[var(--status-warning-text)]">
+              Stale ({s.stale_days}d)
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'readiness_status',
+      header: 'Reagent Readiness',
+      render: (s) => (
+        <div className="space-y-0.5 text-xs">
+          <Badge
+            tone={
+              s.readiness_status === 'stockout'
+                ? 'critical'
+                : s.readiness_status === 'low_stock'
+                  ? 'warning'
+                  : 'success'
+            }
+            label={
+              s.readiness_status === 'stockout'
+                ? 'Stockout'
+                : s.readiness_status === 'low_stock'
+                  ? 'Low Stock'
+                  : 'Operational'
+            }
+          />
+          {s.missing_agents && s.missing_agents.length > 0 && (
+            <p className="text-[10px] text-[var(--text-muted)] truncate max-w-[160px]" title={s.missing_agents.join(', ')}>
+              Out: {s.missing_agents.join(', ')}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
       key: 'eqa_status',
@@ -129,12 +189,20 @@ export function SamplingSitesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium text-[var(--accent-teal-text)]">Sentinel Network</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">Sampling Sites</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Human hospitals, veterinary laboratories, livestock abattoirs, and environmental sentinel points.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Sentinel Network</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">Sampling Sites</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Human hospitals, veterinary laboratories, livestock abattoirs, and environmental sentinel points with live reagent &amp; stale-site monitoring.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs">
+          <CloudOff className="h-3.5 w-3.5 text-[var(--accent-teal-text)]" aria-hidden="true" />
+          <span className="text-[var(--text-secondary)]">Offline Queue:</span>
+          <span className="font-mono font-semibold tabular-nums">{offlineCount} isolate(s)</span>
+        </div>
       </div>
 
       <FilterBar

@@ -246,6 +246,72 @@ def parse_fhir_bundle(bundle: dict[str, Any], conn: sqlite3.Connection | None = 
     return items
 
 
+CANONICAL_GLASS_SUGGESTIONS: dict[tuple[str, str], dict[str, str]] = {
+    ("pathogen", "klebsiella pneumoniae"): {"code": "KPN", "label": "Klebsiella pneumoniae", "system": "SNOMED CT"},
+    ("pathogen", "escherichia coli"): {"code": "ECO", "label": "Escherichia coli", "system": "SNOMED CT"},
+    ("pathogen", "staphylococcus aureus"): {"code": "SAU", "label": "Staphylococcus aureus", "system": "SNOMED CT"},
+    ("pathogen", "acinetobacter baumannii"): {"code": "ABA", "label": "Acinetobacter baumannii", "system": "SNOMED CT"},
+    ("pathogen", "pseudomonas aeruginosa"): {"code": "PAE", "label": "Pseudomonas aeruginosa", "system": "SNOMED CT"},
+    ("pathogen", "salmonella enterica"): {"code": "SEN", "label": "Salmonella enterica", "system": "SNOMED CT"},
+    ("specimen", "blood"): {"code": "BLOOD", "label": "Bloodstream (GLASS-SPEC-01)", "system": "SNOMED CT"},
+    ("specimen", "urine"): {"code": "URINE", "label": "Urinary tract (GLASS-SPEC-02)", "system": "SNOMED CT"},
+    ("specimen", "stool"): {"code": "STOOL", "label": "Stool / Enteric (GLASS-SPEC-03)", "system": "SNOMED CT"},
+    ("specimen", "wound / pus"): {"code": "WOUND", "label": "Purulent / Wound exudate (GLASS-SPEC-04)", "system": "SNOMED CT"},
+    ("specimen", "sputum"): {"code": "RESP", "label": "Lower respiratory tract (GLASS-SPEC-05)", "system": "SNOMED CT"},
+    ("specimen", "milk (mastitis)"): {"code": "MILK", "label": "Veterinary Mastitis Milk", "system": "WHO Tricycle / VET"},
+    ("specimen", "wastewater"): {"code": "WWATER", "label": "Environmental Wastewater Effluent", "system": "WHO Tricycle"},
+    ("antibiotic", "ceftriaxone"): {"code": "CRO", "label": "Ceftriaxone (J01DD04)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "ceftazidime"): {"code": "CAZ", "label": "Ceftazidime (J01DD02)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "meropenem"): {"code": "MEM", "label": "Meropenem (J01DH02)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "ciprofloxacin"): {"code": "CIP", "label": "Ciprofloxacin (J01MA02)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "gentamicin"): {"code": "GEN", "label": "Gentamicin (J01GB03)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "amikacin"): {"code": "AMK", "label": "Amikacin (J01GB06)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "oxacillin"): {"code": "OXA", "label": "Oxacillin (J01CF04)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "cefoxitin"): {"code": "FOX", "label": "Cefoxitin (J01DC01)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "vancomycin"): {"code": "VAN", "label": "Vancomycin (J01XA01)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "colistin"): {"code": "COL", "label": "Colistin (J01XB01)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "ampicillin"): {"code": "AMP", "label": "Ampicillin (J01CA01)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "nitrofurantoin"): {"code": "NIT", "label": "Nitrofurantoin (J01XE01)", "system": "WHO ATC / LOINC"},
+    ("antibiotic", "azithromycin"): {"code": "AZM", "label": "Azithromycin (J01FA10)", "system": "WHO ATC / LOINC"},
+}
+
+
+def find_unmapped_terms(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    mapped_rows = conn.execute("SELECT source_field, local_value FROM glass_mappings WHERE mapped = 1").fetchall()
+    mapped_set = {(str(r["source_field"]).lower(), str(r["local_value"]).lower()) for r in mapped_rows}
+    counts: dict[tuple[str, str], int] = {}
+    display_val: dict[tuple[str, str], str] = {}
+
+    for row in rows:
+        checks = [
+            ("pathogen", str(row.get("pathogen") or "").strip()),
+            ("antibiotic", str(row.get("antibiotic_tested") or "").strip()),
+            ("specimen", str(row.get("specimen_type") or "").strip()),
+        ]
+        for sf, val in checks:
+            if not val or val.lower() in {"pending", "empiric (pending culture)"}:
+                continue
+            key = (sf, val.lower())
+            if key not in mapped_set:
+                counts[key] = counts.get(key, 0) + 1
+                display_val[key] = val
+
+    out: list[dict[str, Any]] = []
+    for (sf, low_val), occ in sorted(counts.items(), key=lambda x: -x[1]):
+        sug = CANONICAL_GLASS_SUGGESTIONS.get((sf, low_val))
+        out.append(
+            {
+                "source_field": sf,
+                "local_value": display_val[(sf, low_val)],
+                "occurrences": occ,
+                "suggested_code": sug["code"] if sug else display_val[(sf, low_val)][:4].upper(),
+                "suggested_label": sug["label"] if sug else display_val[(sf, low_val)],
+                "terminology_system": sug["system"] if sug else ("SNOMED CT" if sf in {"pathogen", "specimen"} else "WHO ATC / LOINC"),
+            }
+        )
+    return out
+
+
 def build_dhis2_payload(conn: sqlite3.Connection, *, period: str | None = None, county: str | None = None) -> dict[str, Any]:
     pe = period or datetime.now(timezone.utc).strftime("%Y%m")
     params: list[Any] = []

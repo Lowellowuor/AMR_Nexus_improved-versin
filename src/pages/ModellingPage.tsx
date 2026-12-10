@@ -21,10 +21,14 @@ export function ModellingPage() {
           1. How predictions are computed
         </h2>
         <p>
-          When an isolate is submitted with its mandatory S/I/R susceptibility phenotype, specimen
-          source, clinical or sector context, and resistance flags (ESBL, carbapenemase), the
-          gradient-boosted classifier outputs a calibrated MDR probability between 0.00 and 1.00
-          along with per-feature SHAP contributions.
+          AMR Nexus separates pre-AST empiric risk prediction from laboratory susceptibility
+          classification to prevent target leakage. In pre-AST mode, the calibrated
+          <code className="font-mono"> amr-empiric-ke-v3.0</code> classifier scores multidrug
+          resistance probability (0.00 to 1.00) with per-feature SHAP contributions using solely
+          patient demographics, clinical ward/hospitalization exposure, specimen source, One
+          Health sector, and county geography. Once AST results arrive, deterministic{' '}
+          <code className="font-mono">CLSI M100 / EUCAST v16.1</code> breakpoints and Magiorakos
+          MDR/XDR/PDR rules evaluate the submitted multi-drug panel independently.
         </p>
 
         <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">

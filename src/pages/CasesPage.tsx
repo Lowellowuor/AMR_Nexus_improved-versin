@@ -13,6 +13,7 @@ import {
   ErrorState,
   FilterBar,
   LoadingSkeleton,
+  Tabs,
   useToast,
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
@@ -24,6 +25,7 @@ export function CasesPage() {
   const navigate = useNavigate();
   const { pushToast } = useToast();
 
+  const [episodeTab, setEpisodeTab] = useState<'all' | 'patient' | 'ipc_cluster'>('all');
   const [search, setSearch] = useState('');
   const [validationFilter, setValidationFilter] = useState('all');
 
@@ -33,26 +35,47 @@ export function CasesPage() {
     staleTime: STALE_TIMES.cases,
   });
 
+  const scopedCases = useMemo(
+    () => (casesQuery.data?.items ?? []).filter((c) => !user?.county || c.county === user.county),
+    [casesQuery.data?.items, user?.county]
+  );
+
+  const isCluster = (c: CaseRecord) => Boolean(c.is_ipc_cluster || c.id.startsWith('CASE-IPC-'));
+
   const cases = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (casesQuery.data?.items ?? []).filter((c) => {
-      if (user?.county && c.county !== user.county) return false;
+    return scopedCases.filter((c) => {
+      if (episodeTab === 'ipc_cluster' && !isCluster(c)) return false;
+      if (episodeTab === 'patient' && isCluster(c)) return false;
       if (validationFilter !== 'all' && c.validation_state !== validationFilter) return false;
       if (!q) return true;
       return (
         c.id.toLowerCase().includes(q) ||
         c.patient_id_hash.toLowerCase().includes(q) ||
         c.primary_pathogen.toLowerCase().includes(q) ||
-        c.facility_name.toLowerCase().includes(q)
+        c.facility_name.toLowerCase().includes(q) ||
+        (c.ward_type ?? '').toLowerCase().includes(q)
       );
     });
-  }, [casesQuery.data?.items, search, validationFilter, user?.county]);
+  }, [scopedCases, episodeTab, search, validationFilter]);
 
   const handleBulkExport = () => {
     const lines = [
-      'case_id,patient_id_hash,county,sector,primary_pathogen,validation_state,status,isolates_n',
+      'case_id,dossier_type,patient_id_hash,county,sector,ward_type,patient_count,primary_pathogen,validation_state,status,isolates_n',
       ...cases.map((c) =>
-        [c.id, c.patient_id_hash, c.county, c.sector, c.primary_pathogen, c.validation_state, c.status, c.isolate_ids.length].join(',')
+        [
+          c.id,
+          isCluster(c) ? 'IPC_Cluster' : 'Patient_Episode',
+          c.patient_id_hash,
+          c.county,
+          c.sector,
+          c.ward_type || '',
+          c.patient_count ?? 1,
+          c.primary_pathogen,
+          c.validation_state,
+          c.status,
+          c.isolate_ids.length,
+        ].join(',')
       ),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -72,8 +95,11 @@ export function CasesPage() {
       sortable: true,
       sortValue: (c) => c.id,
       render: (c) => (
-        <div className="text-xs">
-          <p className="font-mono font-semibold">{c.id}</p>
+        <div className="text-xs space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono font-semibold">{c.id}</span>
+            {isCluster(c) && <Badge tone="critical" label="IPC Outbreak" />}
+          </div>
           <p className="font-mono text-[11px] text-[var(--text-muted)]">{c.patient_id_hash}</p>
         </div>
       ),
@@ -86,6 +112,18 @@ export function CasesPage() {
           <p className="font-medium italic">{c.primary_pathogen}</p>
           <p className="text-[11px] text-[var(--text-muted)]">
             {c.facility_name} ({c.county} · {c.sector})
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'ward_patients',
+      header: 'Ward / Patients',
+      render: (c) => (
+        <div className="text-xs">
+          <p>{c.ward_type || 'General / Mixed'}</p>
+          <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+            {c.patient_count ?? 1} patient(s)
           </p>
         </div>
       ),
@@ -125,14 +163,17 @@ export function CasesPage() {
     );
   }
 
+  const clusterCount = scopedCases.filter(isCluster).length;
+  const patientCount = scopedCases.length - clusterCount;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Episode Surveillance</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">AMR Cases</h1>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Episode &amp; Outbreak Surveillance</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">AMR Cases &amp; IPC Dossiers</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Grouped patient/host episodes linked across serial isolates, alerts, and lab confirmations.
+            Grouped patient episodes and nosocomial ward outbreak dossiers linked across serial isolates, alerts, and IPC bundles.
           </p>
         </div>
         <Button
@@ -145,10 +186,21 @@ export function CasesPage() {
         </Button>
       </div>
 
+      <Tabs
+        ariaLabel="Case dossier scope"
+        activeId={episodeTab}
+        onChange={(tab) => setEpisodeTab(tab as typeof episodeTab)}
+        items={[
+          { id: 'all', label: 'All Cases', count: scopedCases.length },
+          { id: 'patient', label: 'Patient Episodes', count: patientCount },
+          { id: 'ipc_cluster', label: 'IPC Outbreak Dossiers', count: clusterCount },
+        ]}
+      />
+
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search by case ID, patient hash, pathogen, or facility..."
+        searchPlaceholder="Search by case ID, ward, patient hash, pathogen, or facility..."
         hasActiveFilters={Boolean(search || validationFilter !== 'all')}
         onReset={() => {
           setSearch('');
@@ -173,11 +225,11 @@ export function CasesPage() {
         rows={cases}
         rowKey={(c) => c.id}
         onRowClick={(c) => navigate(`/cases/${encodeURIComponent(c.id)}`)}
-        caption="AMR case episodes"
+        caption="AMR case episodes and IPC outbreak dossiers"
         emptySlot={
           <EmptyState
             title="No cases match current filters"
-            description="Adjust the validation state filter or search query."
+            description="Adjust the dossier tab, validation state filter, or search query."
           />
         }
       />

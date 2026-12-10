@@ -16,18 +16,30 @@ import {
 import { useAuth } from '@/src/hooks/useAuth';
 import { STALE_TIMES } from '@/src/lib/queryClient';
 import { wilsonInterval } from '@/src/lib/stats';
-import type { RootCauseDriver } from '@/src/types/amr';
+import type { PathogenProfile, RootCauseDriver } from '@/src/types/amr';
 
 export function RootCausesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isReadOnly = user?.role === 'viewer';
   const { pushToast } = useToast();
+
+  const [sector, setSector] = useState('all');
+  const [pathogen, setPathogen] = useState('all');
   const [annotationDrafts, setAnnotationDrafts] = useState<Record<string, string>>({});
 
+  const pathogensQuery = useQuery({
+    queryKey: ['analytics', 'pathogens'] as const,
+    queryFn: () => apiClient.get<{ items: PathogenProfile[] }>(API_ENDPOINTS.analytics.pathogens),
+    staleTime: STALE_TIMES.analytics,
+  });
+
   const driversQuery = useQuery({
-    queryKey: ['analytics', 'root_causes'] as const,
-    queryFn: () => apiClient.get<{ items: RootCauseDriver[] }>(API_ENDPOINTS.analytics.rootCauses),
+    queryKey: ['analytics', 'root_causes', sector, pathogen] as const,
+    queryFn: () =>
+      apiClient.get<{ items: RootCauseDriver[] }>(API_ENDPOINTS.analytics.rootCauses, {
+        params: { sector, pathogen },
+      }),
     staleTime: STALE_TIMES.analytics,
   });
 
@@ -81,17 +93,18 @@ export function RootCausesPage() {
   }
 
   const drivers = driversQuery.data?.items ?? [];
+  const pathogenList = pathogensQuery.data?.items ?? [];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Driver Attribution</p>
+          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Driver Attribution · MH Adjusted OR &amp; Levin PAF</p>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            Contributing Factors & Root Causes
+            Contributing Factors &amp; Root Causes
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            MDR prevalence comparing isolates with vs. without each recorded clinical or environmental driver.
+            MDR prevalence comparing isolates with vs. without each recorded driver, stratified by sector and pathogen.
           </p>
         </div>
 
@@ -103,6 +116,44 @@ export function RootCausesPage() {
           </Link>
         )}
       </div>
+
+      <Card padding="md" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="rc-sector" className="block text-[11px] font-medium text-[var(--text-muted)]">
+            One Health Sector
+          </label>
+          <select
+            id="rc-sector"
+            value={sector}
+            onChange={(e) => setSector(e.target.value)}
+            className="mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          >
+            <option value="all">All Sectors</option>
+            <option value="Human">Human</option>
+            <option value="Animal">Animal</option>
+            <option value="Environment">Environment</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="rc-pathogen" className="block text-[11px] font-medium text-[var(--text-muted)]">
+            Pathogen Stratification
+          </label>
+          <select
+            id="rc-pathogen"
+            value={pathogen}
+            onChange={(e) => setPathogen(e.target.value)}
+            className="mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          >
+            <option value="all">All Pathogens</option>
+            {pathogenList.map((p) => (
+              <option key={p.code} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </Card>
 
       <div className="space-y-4">
         {drivers.map((drv) => {
@@ -126,6 +177,13 @@ export function RootCausesPage() {
                           ? ` [${drv.ci_low.toFixed(2)}–${drv.ci_high.toFixed(2)}]`
                           : ''
                       }`}
+                    />
+                  )}
+                  {drv.paf_pct != null && (
+                    <Badge
+                      tone="neutral"
+                      label={`Levin PAF ${drv.paf_pct.toFixed(1)}%`}
+                      title="Population Attributable Fraction estimated via Levin formula"
                     />
                   )}
                   <DeltaPill deltaPp={deltaPp} contextLabel="with vs without" />

@@ -33,7 +33,18 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { getChartTheme } from '@/src/lib/chartTheme';
 import { STALE_TIMES } from '@/src/lib/queryClient';
 import { wilsonInterval } from '@/src/lib/stats';
-import type { CountyMetric, PathogenProfile } from '@/src/types/amr';
+import type { CountyMetric, DashboardSummaryResponse, PathogenProfile } from '@/src/types/amr';
+
+function inferWindowFromDates(range: DateRangeValue): 'all' | '30d' | '90d' | '180d' {
+  const start = Date.parse(range.startDate);
+  const end = Date.parse(range.endDate);
+  if (Number.isNaN(start) || Number.isNaN(end)) return 'all';
+  const days = Math.max(1, Math.round((end - start) / 86_400_000));
+  if (days <= 35) return '30d';
+  if (days <= 100) return '90d';
+  if (days <= 185) return '180d';
+  return 'all';
+}
 
 export function AnalyticsPage() {
   const { user } = useAuth();
@@ -48,49 +59,40 @@ export function AnalyticsPage() {
   const [sector, setSector] = useState('');
   const [county, setCounty] = useState(user?.county || '');
   const [pathogen, setPathogen] = useState('');
+  const [origin, setOrigin] = useState<'all' | 'hospital' | 'community'>('all');
+  const [deduplicate, setDeduplicate] = useState(true);
   const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
 
-  const countiesQuery = useQuery({
-    queryKey: ['analytics', 'county_mdr'] as const,
-    queryFn: () => apiClient.get<{ items: CountyMetric[] }>(API_ENDPOINTS.analytics.countyMdr),
+  const windowParam = inferWindowFromDates(dateRange);
+
+  const summaryQuery = useQuery({
+    queryKey: ['analytics', 'dashboard_summary', windowParam, sector, county, pathogen, origin, deduplicate] as const,
+    queryFn: () =>
+      apiClient.get<DashboardSummaryResponse>(API_ENDPOINTS.analytics.dashboardSummary, {
+        params: {
+          window: windowParam,
+          ...(sector ? { sector } : {}),
+          ...(county ? { county } : {}),
+          ...(pathogen ? { pathogen } : {}),
+          origin,
+          deduplicate: deduplicate ? 'true' : 'false',
+        },
+      }),
     staleTime: STALE_TIMES.analytics,
   });
 
   const pathogensQuery = useQuery({
-    queryKey: ['analytics', 'pathogens'] as const,
-    queryFn: () => apiClient.get<{ items: PathogenProfile[] }>(API_ENDPOINTS.analytics.pathogens),
+    queryKey: ['analytics', 'pathogens', deduplicate] as const,
+    queryFn: () =>
+      apiClient.get<{ items: PathogenProfile[] }>(API_ENDPOINTS.analytics.pathogens, {
+        params: { deduplicate: deduplicate ? 'true' : 'false' },
+      }),
     staleTime: STALE_TIMES.analytics,
   });
 
-  const allCounties = useMemo(
-    () => countiesQuery.data?.items ?? [],
-    [countiesQuery.data?.items]
-  );
-
-  const pathogens = useMemo(
-    () => pathogensQuery.data?.items ?? [],
-    [pathogensQuery.data?.items]
-  );
-
-  const filteredCounties = useMemo(() => {
-    return allCounties.filter((c) => !county || c.county === county);
-  }, [allCounties, county]);
-
-  const totals = useMemo(() => {
-    let n = 0;
-    let mdr = 0;
-    for (const c of filteredCounties) {
-      if (sector) {
-        const s = c.sector_split.find((x) => x.sector === sector);
-        n += s?.n ?? 0;
-        mdr += s?.mdr_count ?? 0;
-      } else {
-        n += c.isolates_n;
-        mdr += c.mdr_count;
-      }
-    }
-    return wilsonInterval(mdr, n);
-  }, [filteredCounties, sector]);
+  const summary = summaryQuery.data;
+  const filteredCounties = useMemo(() => summary?.counties ?? [], [summary?.counties]);
+  const pathogens = useMemo(() => pathogensQuery.data?.items ?? [], [pathogensQuery.data?.items]);
 
   const classBars = useMemo(() => {
     const classes = ['3rd Gen Cephalosporin', 'Fluoroquinolone', 'Aminoglycoside', 'Carbapenem'];
@@ -114,35 +116,79 @@ export function AnalyticsPage() {
   }, [filteredCounties]);
 
   const handleExportGlassCsv = () => {
-    const headers = ['county', 'isolates_n', 'mdr_count', 'mdr_rate_pct', 'ci_low_pct', 'ci_high_pct', 'period_start', 'period_end'];
-    const lines = [
-      headers.join(','),
-      ...filteredCounties.map((c) =>
-        [c.county, c.isolates_n, c.mdr_count, c.mdr_rate, c.ci_low, c.ci_high, dateRange.startDate, dateRange.endDate].join(',')
-      ),
-    ];
+    const glassRows = summary?.glass_ris_rows ?? [];
+    let lines: string[];
+    if (glassRows.length > 0) {
+      const headers = [
+        'pathogen_code',
+        'pathogen',
+        'antibiotic',
+        'aware_class',
+        'tested_n',
+        'susceptible_n',
+        'intermediate_n',
+        'resistant_n',
+        'pct_susceptible',
+        'pct_resistant',
+        'deduplicated',
+        'county_scope',
+        'period_start',
+        'period_end',
+      ];
+      lines = [
+        headers.join(','),
+        ...glassRows.map((r) =>
+          [
+            r.pathogen_code,
+            `"${r.pathogen}"`,
+            `"${r.antibiotic}"`,
+            r.aware_class,
+            r.tested_n,
+            r.susceptible_n,
+            r.intermediate_n,
+            r.resistant_n,
+            r.pct_susceptible,
+            r.pct_resistant,
+            r.deduplicated,
+            `"${r.county_scope}"`,
+            dateRange.startDate,
+            dateRange.endDate,
+          ].join(',')
+        ),
+      ];
+    } else {
+      const headers = ['county', 'isolates_n', 'mdr_count', 'mdr_rate_pct', 'ci_low_pct', 'ci_high_pct', 'period_start', 'period_end'];
+      lines = [
+        headers.join(','),
+        ...filteredCounties.map((c) =>
+          [c.county, c.isolates_n, c.mdr_count, c.mdr_rate, c.ci_low, c.ci_high, dateRange.startDate, dateRange.endDate].join(',')
+        ),
+      ];
+    }
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `amr-nexus-glass-analytics-${dateRange.endDate}.csv`;
+    link.download = `amr-nexus-glass-ris-${dateRange.endDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    pushToast({ title: 'GLASS CSV exported', tone: 'success' });
+    pushToast({ title: `Exported WHO GLASS RIS CSV (${glassRows.length || filteredCounties.length} rows)`, tone: 'success' });
   };
 
-  if (countiesQuery.isLoading || pathogensQuery.isLoading) {
+  if (summaryQuery.isLoading || pathogensQuery.isLoading) {
     return <LoadingSkeleton variant="card" count={3} />;
   }
 
-  if (countiesQuery.isError) {
+  if (summaryQuery.isError || !summary) {
     return (
       <ErrorState
-        message={isApiError(countiesQuery.error) ? countiesQuery.error.message : 'Failed to load analytics.'}
-        onRetry={() => void countiesQuery.refetch()}
+        message={isApiError(summaryQuery.error) ? summaryQuery.error.message : 'Failed to load analytics.'}
+        onRetry={() => void summaryQuery.refetch()}
       />
     );
   }
+
+  const deltaPp = summary.delta_vs_prev_period_pp ?? 0;
 
   return (
     <div className="space-y-6">
@@ -153,7 +199,7 @@ export function AnalyticsPage() {
             Surveillance Analytics
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Every resistance rate displays its denominator (n) and 95% Wilson confidence interval.
+            Live server-stratified denominators, 95% Wilson confidence intervals, CLSI M39 deduplication, and WHO GLASS RIS export.
           </p>
         </div>
 
@@ -174,17 +220,19 @@ export function AnalyticsPage() {
             onClick={handleExportGlassCsv}
             leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            Export GLASS CSV
+            Export GLASS RIS CSV
           </Button>
         </div>
       </div>
 
       <FilterBar
-        hasActiveFilters={Boolean(sector || (!user?.county && county) || pathogen)}
+        hasActiveFilters={Boolean(sector || (!user?.county && county) || pathogen || origin !== 'all' || !deduplicate)}
         onReset={() => {
           setSector('');
           setCounty(user?.county || '');
           setPathogen('');
+          setOrigin('all');
+          setDeduplicate(true);
         }}
       >
         <DateRangePicker value={dateRange} onChange={setDateRange} />
@@ -229,20 +277,43 @@ export function AnalyticsPage() {
             </option>
           ))}
         </select>
+
+        <select
+          aria-label="Filter by infection origin"
+          value={origin}
+          onChange={(e) => setOrigin(e.target.value as typeof origin)}
+          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+        >
+          <option value="all">All Origins</option>
+          <option value="hospital">Hospital-onset (&gt;2d)</option>
+          <option value="community">Community-onset (&le;2d)</option>
+        </select>
+
+        <label className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={deduplicate}
+            onChange={(e) => setDeduplicate(e.target.checked)}
+            className="accent-[var(--accent-teal)]"
+          />
+          <span>M39 Dedup</span>
+        </label>
       </FilterBar>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
           label="Filtered cohort MDR rate"
-          value={`${totals.rate.toFixed(1)}%`}
-          n={totals.n}
-          subtitle={`95% Wilson CI [${totals.low.toFixed(1)}%–${totals.high.toFixed(1)}%]`}
+          value={`${summary.mdr_ci.rate.toFixed(1)}%`}
+          n={summary.mdr_ci.n}
+          subtitle={`95% Wilson CI [${summary.mdr_ci.low.toFixed(1)}%–${summary.mdr_ci.high.toFixed(1)}%]`}
         />
         <Card padding="md" className="flex flex-col justify-between">
           <p className="text-xs font-medium text-[var(--text-muted)]">Period-over-period shift</p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="font-display text-2xl font-semibold tabular-nums">+2.1 pp</span>
-            <DeltaPill deltaPp={2.1} contextLabel="vs prior 6m" />
+            <span className="font-display text-2xl font-semibold tabular-nums">
+              {deltaPp > 0 ? `+${deltaPp.toFixed(1)}` : deltaPp.toFixed(1)} pp
+            </span>
+            <DeltaPill deltaPp={deltaPp} contextLabel={`window: ${windowParam}`} />
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
             {dateRange.startDate} to {dateRange.endDate}
@@ -251,7 +322,11 @@ export function AnalyticsPage() {
         <StatCard
           label="Reporting counties"
           value={filteredCounties.length}
-          subtitle="Active surveillance regions in filter"
+          subtitle={
+            summary.m39_summary?.duplicates_removed
+              ? `${summary.m39_summary.duplicates_removed} repeat isolates removed`
+              : 'Active surveillance regions in filter'
+          }
         />
       </div>
 
@@ -266,7 +341,7 @@ export function AnalyticsPage() {
               <BarChart data={classBars}>
                 <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
                 <XAxis dataKey="antibiotic_class" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 10 }} />
-                <YAxis domain={[0, 70]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
+                <YAxis domain={[0, 'auto']} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: palette.tooltipBg,

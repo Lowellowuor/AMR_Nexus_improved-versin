@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, FileDown, GitMerge, Lock, Printer, Split } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, FileDown, GitMerge, Lock, Printer, ShieldCheck, Split } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
@@ -18,7 +18,35 @@ import {
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
 import { detectPotentialPii } from '@/src/lib/standards';
-import type { CaseRecord } from '@/src/types/amr';
+import type { CaseRecord, IpcBundleChecklist } from '@/src/types/amr';
+
+const IPC_BUNDLE_STEPS: Array<{ key: keyof IpcBundleChecklist; label: string; detail: string }> = [
+  {
+    key: 'contact_precautions',
+    label: 'Contact Precautions & PPE Enforced',
+    detail: 'Dedicated gown/gloves, hand hygiene compliance, and room signage active.',
+  },
+  {
+    key: 'environmental_cleaning',
+    label: 'Enhanced Environmental Disinfection',
+    detail: 'Twice-daily sporicidal/chlorine terminal cleaning on high-touch ward surfaces.',
+  },
+  {
+    key: 'cohorting_or_isolation',
+    label: 'Patient Cohorting / Single-Room Isolation',
+    detail: 'Index and linked cases physically cohorted with dedicated nursing staff.',
+  },
+  {
+    key: 'active_ward_screening',
+    label: 'Active Ward Contact Screening',
+    detail: 'Rectal/axillary/wound surveillance swabs collected for exposed bay patients.',
+  },
+  {
+    key: 'antimicrobial_stewardship_review',
+    label: 'Antimicrobial Stewardship Audit',
+    detail: '48-hour de-escalation & Reserve/Carbapenem audit completed with ID/pharmacist.',
+  },
+];
 
 export function CaseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +56,7 @@ export function CaseDetailPage() {
   const [noteInput, setNoteInput] = useState('');
   const [mergeOpen, setMergeOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
+  const [selectedSplitIds, setSelectedSplitIds] = useState<string[]>([]);
   const [mergeTargetId, setMergeTargetId] = useState('');
   const notePiiWarnings = useMemo(() => detectPotentialPii(noteInput), [noteInput]);
 
@@ -65,6 +94,18 @@ export function CaseDetailPage() {
     },
   });
 
+  const ipcBundleMutation = useMutation({
+    mutationFn: (patch: Partial<IpcBundleChecklist>) =>
+      apiClient.post<CaseRecord>(API_ENDPOINTS.cases.ipcBundle(id || ''), patch),
+    onSuccess: () => {
+      invalidateCase();
+      pushToast({ title: 'IPC outbreak bundle updated', tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({ title: isApiError(err) ? err.message : 'Unable to update IPC bundle.', tone: 'error' });
+    },
+  });
+
   const toggleStatusMutation = useMutation({
     mutationFn: (action: 'close' | 'reopen') =>
       apiClient.post<CaseRecord>(
@@ -97,14 +138,16 @@ export function CaseDetailPage() {
   });
 
   const splitMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (isolateIds: string[]) =>
       apiClient.post<{ parent_case: CaseRecord; new_case_id: string }>(
-        API_ENDPOINTS.cases.split(id || '')
+        API_ENDPOINTS.cases.split(id || ''),
+        isolateIds.length > 0 ? { selected_isolate_ids: isolateIds } : {}
       ),
     onSuccess: (res) => {
       setSplitOpen(false);
+      setSelectedSplitIds([]);
       invalidateCase();
-      pushToast({ title: `Split isolate into ${res.new_case_id}`, tone: 'success' });
+      pushToast({ title: `Split isolate(s) into ${res.new_case_id}`, tone: 'success' });
     },
     onError: (err) => {
       setSplitOpen(false);
@@ -143,20 +186,56 @@ export function CaseDetailPage() {
   const caseRecord = caseQuery.data;
   if (!caseRecord) return null;
 
+  const isIpcDossier = Boolean(caseRecord.is_ipc_cluster || caseRecord.id.startsWith('CASE-IPC-'));
+  const ipcBundle: IpcBundleChecklist = caseRecord.ipc_bundle ?? {
+    contact_precautions: false,
+    environmental_cleaning: false,
+    cohorting_or_isolation: false,
+    active_ward_screening: false,
+    antimicrobial_stewardship_review: false,
+  };
+  const ipcCompletedCount = IPC_BUNDLE_STEPS.filter((s) => Boolean(ipcBundle[s.key])).length;
+  const timeline = caseRecord.isolate_timeline ?? [];
   const otherCases = (allCasesQuery.data?.items ?? []).filter((c) => c.id !== caseRecord.id);
+
+  const openSplitModal = () => {
+    if (caseRecord.isolate_ids.length > 1) {
+      setSelectedSplitIds([caseRecord.isolate_ids[caseRecord.isolate_ids.length - 1]]);
+    } else {
+      setSelectedSplitIds([]);
+    }
+    setSplitOpen(true);
+  };
+
+  const toggleSplitSelection = (isoId: string) => {
+    setSelectedSplitIds((prev) =>
+      prev.includes(isoId) ? prev.filter((x) => x !== isoId) : [...prev, isoId]
+    );
+  };
 
   const handleExportPdf = async () => {
     await exportClinicalPdf({
-      title: `Case Report (${caseRecord.id})`,
+      title: `${isIpcDossier ? 'IPC Outbreak Dossier' : 'Case Report'} (${caseRecord.id})`,
       subtitle: `${caseRecord.patient_id_hash} · ${caseRecord.facility_name} (${caseRecord.county})`,
       sections: [
         {
           heading: 'Case Overview',
           lines: [
             `Pathogen: ${caseRecord.primary_pathogen} | Sector: ${caseRecord.sector} | Status: ${caseRecord.status}`,
+            `Ward: ${caseRecord.ward_type || 'N/A'} | Patients: ${caseRecord.patient_count ?? 1}`,
             `Validation State: ${caseRecord.validation_state} | Linked Isolates: ${caseRecord.isolate_ids.join(', ')}`,
           ],
         },
+        ...(isIpcDossier
+          ? [
+              {
+                heading: `WHO IPC Bundle (${ipcCompletedCount}/5 completed)`,
+                lines: IPC_BUNDLE_STEPS.map(
+                  (s) => `[${ipcBundle[s.key] ? 'DONE' : 'OPEN'}] ${s.label}`
+                ),
+              },
+            ]
+          : []),
         {
           heading: 'Case Antibiogram',
           lines: caseRecord.antibiogram.map(
@@ -181,12 +260,14 @@ export function CaseDetailPage() {
             <h1 className="font-display text-2xl font-semibold tracking-tight font-mono">
               {caseRecord.id}
             </h1>
+            {isIpcDossier && <Badge tone="critical" label="IPC Outbreak Dossier" />}
             <Badge preset="validation" label={caseRecord.validation_state} />
             <Badge tone={caseRecord.status === 'open' ? 'info' : 'neutral'} label={caseRecord.status} />
           </div>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             <span className="font-mono">{caseRecord.patient_id_hash}</span> ·{' '}
             <span className="italic">{caseRecord.primary_pathogen}</span> · {caseRecord.facility_name} ({caseRecord.county})
+            {caseRecord.ward_type ? ` · ${caseRecord.ward_type}` : ''}
           </p>
         </div>
 
@@ -200,7 +281,13 @@ export function CaseDetailPage() {
           <Button variant="secondary" size="sm" onClick={() => setMergeOpen(true)} leftIcon={<GitMerge className="h-3.5 w-3.5" aria-hidden="true" />}>
             Merge
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setSplitOpen(true)} leftIcon={<Split className="h-3.5 w-3.5" aria-hidden="true" />}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={caseRecord.isolate_ids.length <= 1}
+            onClick={openSplitModal}
+            leftIcon={<Split className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
             Split
           </Button>
           <Button
@@ -216,6 +303,87 @@ export function CaseDetailPage() {
       </div>
 
       <DisclaimerBanner />
+
+      {isIpcDossier && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Interactive 5-Item WHO IPC Outbreak Bundle Checklist */}
+          <Card padding="md" className="space-y-3 border-[var(--status-critical-border)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[var(--accent-teal-text)]" aria-hidden="true" />
+                <h2 className="font-display text-base font-semibold">WHO IPC Containment Bundle</h2>
+              </div>
+              <Badge
+                tone={ipcCompletedCount === 5 ? 'success' : 'warning'}
+                label={`${ipcCompletedCount}/5 complete`}
+              />
+            </div>
+            <div className="space-y-2">
+              {IPC_BUNDLE_STEPS.map((step) => {
+                const checked = Boolean(ipcBundle[step.key]);
+                return (
+                  <label
+                    key={step.key}
+                    className="flex items-start gap-2.5 p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs cursor-pointer hover:border-[var(--accent-teal-border)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={ipcBundleMutation.isPending}
+                      onChange={() => ipcBundleMutation.mutate({ [step.key]: !checked })}
+                      className="mt-0.5 accent-[var(--accent-teal)]"
+                    />
+                    <div>
+                      <p className={`font-semibold ${checked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
+                        {step.label}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">{step.detail}</p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Ward Epi-Curve / Patient Swimlane */}
+          <Card padding="md" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-semibold">Ward Patient &amp; Isolate Swimlane</h2>
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
+                {caseRecord.patient_count ?? timeline.length} patient(s) · {timeline.length} isolate(s)
+              </span>
+            </div>
+            {timeline.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">No serial isolate timeline items linked yet.</p>
+            ) : (
+              <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)] max-h-80 overflow-y-auto">
+                {timeline.map((iso) => (
+                  <div key={iso.id} className="p-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-semibold tabular-nums">{iso.collection_date}</span>
+                        <span className="font-mono text-[var(--text-muted)]">{iso.patient_id_hash}</span>
+                        {iso.resistance_profile && (
+                          <Badge tone={iso.mdr_flag ? 'critical' : 'neutral'} label={iso.resistance_profile} />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {iso.specimen_type} · {iso.ward_type || caseRecord.ward_type || 'Ward'} · SIR: {iso.sir_result}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/history?record=${encodeURIComponent(iso.id)}`}
+                      className="font-mono text-[var(--accent-teal-text)] hover:underline shrink-0"
+                    >
+                      {iso.id}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -274,7 +442,7 @@ export function CaseDetailPage() {
         {/* Right Column: Append-only Notes & Links */}
         <div className="space-y-4">
           <Card padding="md" className="space-y-3">
-            <h2 className="font-display text-base font-semibold">Linked Isolates & Modules</h2>
+            <h2 className="font-display text-base font-semibold">Linked Isolates &amp; Modules</h2>
             <div className="space-y-1.5 text-xs">
               {caseRecord.isolate_ids.map((isoId) => (
                 <Link
@@ -392,12 +560,12 @@ export function CaseDetailPage() {
         </div>
       </Modal>
 
-      {/* Split Confirmation Modal */}
+      {/* Split Confirmation Modal with Explicit Isolate Selection */}
       <Modal
         isOpen={splitOpen}
         onClose={() => setSplitOpen(false)}
-        title="Split isolate into new case"
-        description="Review exactly what will change before confirming."
+        title="Split selected isolates into new case"
+        description={`Select between 1 and ${Math.max(1, caseRecord.isolate_ids.length - 1)} isolate(s) to detach from ${caseRecord.id}.`}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setSplitOpen(false)}>
@@ -407,17 +575,43 @@ export function CaseDetailPage() {
               variant="primary"
               size="sm"
               loading={splitMutation.isPending}
-              onClick={() => splitMutation.mutate()}
+              disabled={
+                selectedSplitIds.length === 0 ||
+                selectedSplitIds.length >= caseRecord.isolate_ids.length
+              }
+              onClick={() => splitMutation.mutate(selectedSplitIds)}
             >
-              Confirm split
+              Confirm split ({selectedSplitIds.length})
             </Button>
           </>
         }
       >
-        <p className="text-xs text-[var(--text-secondary)]">
-          The most recent isolate in {caseRecord.id} will be detached into a separate case episode
-          with a recorded split event in both timelines.
-        </p>
+        <div className="space-y-2 text-xs">
+          {caseRecord.isolate_ids.map((isoId) => {
+            const tl = timeline.find((t) => t.id === isoId);
+            return (
+              <label
+                key={isoId}
+                className="flex items-center justify-between gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedSplitIds.includes(isoId)}
+                    onChange={() => toggleSplitSelection(isoId)}
+                    className="accent-[var(--accent-teal)]"
+                  />
+                  <span className="font-mono font-semibold">{isoId}</span>
+                </div>
+                {tl && (
+                  <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                    {tl.collection_date} · {tl.patient_id_hash}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
       </Modal>
     </div>
   );

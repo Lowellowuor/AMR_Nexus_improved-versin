@@ -11,11 +11,13 @@ Implements:
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from backend.services.clsi_rules import INTRINSIC_RESISTANCE
 from backend.services.standards import STANDARDS_REGISTRY, wilson_ci
 
 
@@ -33,6 +35,25 @@ def _parse_date(raw: str | None) -> datetime:
             return datetime.strptime(raw[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
         except ValueError:
             return datetime.now(timezone.utc)
+
+
+def _is_intrinsic_resistance(pathogen: str, antibiotic: str) -> bool:
+    p_low = (pathogen or "").lower()
+    a_low = (antibiotic or "").lower()
+    for org_kw, abx_set in INTRINSIC_RESISTANCE.items():
+        if org_kw in p_low and any(kw in a_low for kw in abx_set):
+            return True
+    return False
+
+
+def _cascade_tier(antibiotic: str, aware_class: str | None) -> str:
+    a_low = (antibiotic or "").lower()
+    aw = (aware_class or "").strip()
+    if aw == "Reserve" or "colistin" in a_low or "linezolid" in a_low:
+        return "Reserve / Restricted"
+    if aw == "Access" or any(k in a_low for k in ("ampicillin", "amoxicillin", "gentamicin", "nitrofurantoin", "oxacillin", "cefoxitin")):
+        return "1st-line Access"
+    return "2nd-line Watch"
 
 
 def deduplicate_first_isolates(rows: list[sqlite3.Row]) -> tuple[list[sqlite3.Row], int, int]:
@@ -75,7 +96,7 @@ def build_antibiogram(
     deduplicate: bool = True,
     human_diagnostic_only: bool = True,
 ) -> dict[str, Any]:
-    clauses: list[str] = []
+    clauses: list[str] = ["COALESCE(sir_result, '') != 'Pending'"]
     params: list[Any] = []
     if county:
         clauses.append("county = ?")
@@ -109,15 +130,30 @@ def build_antibiogram(
     else:
         rows, duplicates_removed, unlinkable_count = raw_rows, 0, 0
 
-    matrix_counts: dict[str, dict[str, dict[str, int]]] = defaultdict(
-        lambda: defaultdict(lambda: {"s": 0, "i": 0, "r": 0, "total": 0})
+    # Stockout / reagent readiness flags from lab_readiness
+    if county:
+        lr_rows = conn.execute(
+            "SELECT county, facility_name, status, missing_agents_json FROM lab_readiness WHERE county = ? AND status IN ('low_stock', 'stockout')",
+            (county,),
+        ).fetchall()
+    else:
+        lr_rows = conn.execute(
+            "SELECT county, facility_name, status, missing_agents_json FROM lab_readiness WHERE status IN ('low_stock', 'stockout')"
+        ).fetchall()
+    stockout_agents_map: dict[str, list[str]] = defaultdict(list)
+    for lr in lr_rows:
+        for ag in json.loads(lr["missing_agents_json"] or "[]"):
+            stockout_agents_map[str(ag).strip().lower()].append(f"{lr['county']} ({lr['facility_name']})")
+
+    matrix_counts: dict[str, dict[str, dict[str, Any]]] = defaultdict(
+        lambda: defaultdict(lambda: {"s": 0, "i": 0, "r": 0, "total": 0, "aware_class": "Watch", "series": []})
     )
     antibiotics_seen: set[str] = set()
     facilities_seen: set[str] = set()
     wards_seen: set[str] = set()
     specimens_seen: set[str] = set()
 
-    for r in rows:
+    for r in sorted(rows, key=lambda item: (item["collection_date"] or item["created_at"] or "")):
         pathogen = str(r["pathogen"])
         abx = str(r["antibiotic_tested"])
         sir = str(r["sir_result"] or "").upper()
@@ -131,6 +167,8 @@ def build_antibiogram(
 
         cell = matrix_counts[pathogen][abx]
         cell["total"] += 1
+        cell["aware_class"] = str(r["aware_class"] or cell["aware_class"])
+        cell["series"].append(sir)
         if sir == "S":
             cell["s"] += 1
         elif sir == "I":
@@ -146,19 +184,59 @@ def build_antibiogram(
         cells: dict[str, Any] = {}
         for abx in antibiotics:
             c = abx_map.get(abx)
+            intrinsic = _is_intrinsic_resistance(pathogen, abx)
+            tier = _cascade_tier(abx, c["aware_class"] if c else None)
+            abx_low = abx.lower()
+            stockout_sites = [
+                sites
+                for agent_kw, sites in stockout_agents_map.items()
+                if agent_kw in abx_low or abx_low in agent_kw
+            ]
+            flat_stockout = sorted({s for sub in stockout_sites for s in sub})
             if not c or c["total"] == 0:
-                cells[abx] = None
+                if intrinsic:
+                    cells[abx] = {
+                        "n": 0,
+                        "susceptible_n": 0,
+                        "intermediate_n": 0,
+                        "resistant_n": 0,
+                        "pct_susceptible": 0.0,
+                        "ci_low": 0.0,
+                        "ci_high": 0.0,
+                        "low_n_caution": True,
+                        "intrinsic_r": True,
+                        "delta_pct_s": 0.0,
+                        "cascade_tier": tier,
+                        "stockout_flagged": bool(flat_stockout),
+                        "stockout_sites": flat_stockout,
+                    }
+                else:
+                    cells[abx] = None
             else:
                 pct_s, ci_low, ci_high = wilson_ci(c["s"], c["total"])
+                series = c["series"]
+                delta_pct_s = 0.0
+                if len(series) >= 4:
+                    mid = len(series) // 2
+                    earlier = series[:mid]
+                    recent = series[mid:]
+                    early_s = (sum(1 for x in earlier if x == "S") / len(earlier)) * 100.0
+                    recent_s = (sum(1 for x in recent if x == "S") / len(recent)) * 100.0
+                    delta_pct_s = round(recent_s - early_s, 1)
                 cells[abx] = {
                     "n": c["total"],
                     "susceptible_n": c["s"],
                     "intermediate_n": c["i"],
                     "resistant_n": c["r"],
-                    "pct_susceptible": pct_s,
-                    "ci_low": ci_low,
-                    "ci_high": ci_high,
+                    "pct_susceptible": 0.0 if intrinsic else pct_s,
+                    "ci_low": 0.0 if intrinsic else ci_low,
+                    "ci_high": 0.0 if intrinsic else ci_high,
                     "low_n_caution": c["total"] < 30,
+                    "intrinsic_r": intrinsic,
+                    "delta_pct_s": delta_pct_s,
+                    "cascade_tier": tier,
+                    "stockout_flagged": bool(flat_stockout),
+                    "stockout_sites": flat_stockout,
                 }
         pathogens_out.append(
             {
@@ -178,7 +256,22 @@ def build_antibiogram(
         "deduplicated_isolates": len(rows),
         "duplicates_removed": duplicates_removed,
         "unlinkable_patient_ids": unlinkable_count,
+        "stockout_agents": sorted(stockout_agents_map.keys()),
         "antibiotics": antibiotics,
+        "antibiotic_tiers": {
+            abx: _cascade_tier(
+                abx,
+                next(
+                    (
+                        matrix_counts[p][abx]["aware_class"]
+                        for p in matrix_counts
+                        if abx in matrix_counts[p]
+                    ),
+                    "Watch",
+                ),
+            )
+            for abx in antibiotics
+        },
         "facilities": sorted(facilities_seen),
         "wards": sorted(wards_seen),
         "specimens": sorted(specimens_seen),
@@ -190,17 +283,31 @@ def build_aware_scorecard(
     conn: sqlite3.Connection,
     *,
     county: str | None = None,
+    sector: str | None = None,
+    window: str = "all",
 ) -> dict[str, Any]:
     params: list[Any] = []
-    where = "WHERE sector = 'Human'"
+    clauses: list[str] = []
+    if sector and sector.lower() != "all":
+        clauses.append("sector = ?")
+        params.append(sector)
+    else:
+        clauses.append("sector = 'Human'")
     if county:
-        where += " AND county = ?"
+        clauses.append("county = ?")
         params.append(county)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
     rows = conn.execute(
-        f"SELECT county, facility_name, aware_class, mdr_flag FROM predictions {where}",
+        f"SELECT county, facility_name, aware_class, mdr_flag, collection_date, created_at FROM predictions {where}",
         params,
     ).fetchall()
+
+    if window in {"30d", "90d", "180d"} and rows:
+        days = 30 if window == "30d" else (90 if window == "90d" else 180)
+        newest = max(_parse_date(r["collection_date"] or r["created_at"]) for r in rows)
+        cutoff = newest - timedelta(days=days)
+        rows = [r for r in rows if _parse_date(r["collection_date"] or r["created_at"]) >= cutoff]
 
     target_pct = float(STANDARDS_REGISTRY["aware_access_target_pct"])
     by_facility: dict[str, dict[str, Any]] = {}

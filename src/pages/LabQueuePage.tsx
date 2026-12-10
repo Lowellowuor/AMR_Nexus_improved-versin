@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
   Badge,
   Button,
+  Card,
   DataTable,
   type DataTableColumn,
   EmptyState,
@@ -16,8 +17,60 @@ import {
   useToast,
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
+import { evaluateClientAstPanel, getPresetPanelForPathogen } from '@/src/lib/clsiRules';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
-import type { LabQueueItem } from '@/src/types/amr';
+import type { LabQueueItem, SirResult } from '@/src/types/amr';
+
+interface EditableAstRow {
+  antibiotic_tested: string;
+  antibiotic_class: string;
+  sir_result: SirResult;
+  mic_value: string;
+  zone_diameter_mm: string;
+}
+
+const ANTIBIOTIC_CLASS_OPTIONS = [
+  'Penicillin',
+  '3rd Gen Cephalosporin',
+  'Carbapenem',
+  'Fluoroquinolone',
+  'Aminoglycoside',
+  'Polymyxin',
+  'Glycopeptide',
+  'Macrolide',
+  'Nitrofuran',
+  'Beta-lactam / Penicillinase-stable',
+];
+
+function buildInitialPanel(item: LabQueueItem): EditableAstRow[] {
+  const preset = getPresetPanelForPathogen(item.pathogen, item.specimen_type);
+  const existingMap = new Map<string, SirResult>();
+  for (const entry of item.drugs_tested ?? []) {
+    const [abx, sir] = entry.split(':').map((s) => s.trim());
+    if (abx && (sir === 'S' || sir === 'I' || sir === 'R')) {
+      existingMap.set(abx.toLowerCase(), sir);
+    }
+  }
+  const rows: EditableAstRow[] = preset.map((p) => ({
+    antibiotic_tested: p.antibiotic_tested,
+    antibiotic_class: p.antibiotic_class,
+    sir_result: existingMap.get(p.antibiotic_tested.toLowerCase()) ?? p.default_sir,
+    mic_value: '',
+    zone_diameter_mm: '',
+  }));
+  for (const [abxLower, sir] of existingMap.entries()) {
+    if (!rows.some((r) => r.antibiotic_tested.toLowerCase() === abxLower)) {
+      rows.push({
+        antibiotic_tested: abxLower.replace(/\b\w/g, (c) => c.toUpperCase()),
+        antibiotic_class: 'Other',
+        sir_result: sir,
+        mic_value: '',
+        zone_diameter_mm: '',
+      });
+    }
+  }
+  return rows;
+}
 
 export function LabQueuePage() {
   const { user } = useAuth();
@@ -26,10 +79,12 @@ export function LabQueuePage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [queueReasonFilter, setQueueReasonFilter] = useState('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [completeItem, setCompleteItem] = useState<LabQueueItem | null>(null);
   const [labConfirmedMdr, setLabConfirmedMdr] = useState<'true' | 'false'>('true');
-  const [drugsTested, setDrugsTested] = useState('Ceftriaxone:R, Meropenem:S, Amikacin:S');
+  const [panelRows, setPanelRows] = useState<EditableAstRow[]>([]);
+  const [overrideClsiHold, setOverrideClsiHold] = useState(false);
   const [discrepancyReason, setDiscrepancyReason] = useState('');
 
   const queueQuery = useQuery({
@@ -96,20 +151,59 @@ export function LabQueuePage() {
     },
   });
 
-  const queueItems = useMemo(() => {
+  const scopedItems = useMemo(() => {
     const items = queueQuery.data?.items ?? [];
-    return items.filter((item) => {
-      if (user?.county && item.county !== user.county) return false;
+    return items.filter((item) => (!user?.county ? true : item.county === user.county));
+  }, [queueQuery.data?.items, user?.county]);
+
+  const slaSummary = useMemo(() => {
+    let pending = 0;
+    let breachedOrEscalated = 0;
+    let discrepancies = 0;
+    let completed = 0;
+    for (const item of scopedItems) {
+      if (item.status === 'queued' || item.status === 'acknowledged') pending += 1;
+      if (item.sla_status === 'breached' || item.escalated) breachedOrEscalated += 1;
+      if (item.discrepancy_flag) discrepancies += 1;
+      if (item.status === 'completed') completed += 1;
+    }
+    return { pending, breachedOrEscalated, discrepancies, completed };
+  }, [scopedItems]);
+
+  const queueItems = useMemo(() => {
+    return scopedItems.filter((item) => {
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (queueReasonFilter !== 'all' && item.queue_reason !== queueReasonFilter) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
         item.patient_id_hash.toLowerCase().includes(q) ||
         item.pathogen.toLowerCase().includes(q) ||
-        item.facility_name.toLowerCase().includes(q)
+        item.facility_name.toLowerCase().includes(q) ||
+        (item.queue_reason ?? '').toLowerCase().includes(q)
       );
     });
-  }, [queueQuery.data?.items, user?.county, statusFilter, search]);
+  }, [scopedItems, statusFilter, queueReasonFilter, search]);
+
+  const clientAstEvaluation = useMemo(() => {
+    if (!completeItem) return null;
+    const validRows = panelRows.filter((r) => r.antibiotic_tested.trim().length > 0);
+    return evaluateClientAstPanel({
+      pathogen: completeItem.pathogen,
+      specimen_type: completeItem.specimen_type,
+      panel: validRows.map((r) => ({
+        antibiotic_tested: r.antibiotic_tested.trim(),
+        antibiotic_class: r.antibiotic_class,
+        sir_result: r.sir_result,
+        mic_value: r.mic_value.trim() ? Number(r.mic_value) : null,
+        zone_diameter_mm: r.zone_diameter_mm.trim() ? Number(r.zone_diameter_mm) : null,
+      })),
+    });
+  }, [completeItem, panelRows]);
+
+  const hasCriticalClsiFlag = Boolean(
+    clientAstEvaluation?.flags.some((f) => f.severity === 'critical')
+  );
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -152,30 +246,79 @@ export function LabQueuePage() {
     );
   };
 
+  const openCompleteModal = (item: LabQueueItem) => {
+    setCompleteItem(item);
+    setLabConfirmedMdr(item.predicted_mdr ? 'true' : 'false');
+    setPanelRows(buildInitialPanel(item));
+    setOverrideClsiHold(false);
+    setDiscrepancyReason('');
+  };
+
+  const updatePanelRow = (idx: number, patch: Partial<EditableAstRow>) => {
+    setPanelRows((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  };
+
+  const addPanelRow = () => {
+    setPanelRows((prev) => [
+      ...prev,
+      {
+        antibiotic_tested: '',
+        antibiotic_class: '3rd Gen Cephalosporin',
+        sir_result: 'S',
+        mic_value: '',
+        zone_diameter_mm: '',
+      },
+    ]);
+  };
+
+  const removePanelRow = (idx: number) => {
+    setPanelRows((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+  };
+
   const handleCompleteSubmit = () => {
     if (!completeItem) return;
+    if (hasCriticalClsiFlag && !overrideClsiHold) {
+      pushToast({
+        title: 'Critical CLSI/EUCAST alert detected — verify repeat testing or tick the override checkbox.',
+        tone: 'warning',
+      });
+      return;
+    }
+
+    const validPanel = panelRows
+      .filter((r) => r.antibiotic_tested.trim().length > 0)
+      .map((r) => ({
+        antibiotic_tested: r.antibiotic_tested.trim(),
+        antibiotic_class: r.antibiotic_class,
+        sir_result: r.sir_result,
+        mic_value: r.mic_value.trim() ? Number(r.mic_value) : null,
+        zone_diameter_mm: r.zone_diameter_mm.trim() ? Number(r.zone_diameter_mm) : null,
+      }));
+
+    const parsedDrugs = validPanel.map((r) => `${r.antibiotic_tested}:${r.sir_result}`);
     const confirmedBool = labConfirmedMdr === 'true';
     const hasDiscrepancy = confirmedBool !== completeItem.predicted_mdr;
-    const parsedDrugs = drugsTested
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     actionMutation.mutate(
       {
         url: API_ENDPOINTS.labQueue.complete(completeItem.id),
         body: {
           lab_confirmed_mdr: confirmedBool,
+          ast_panel: validPanel,
+          override_clsi_hold: overrideClsiHold,
           drugs_tested: parsedDrugs,
           discrepancy_reason: hasDiscrepancy ? discrepancyReason || 'Phenotypic mismatch' : null,
-          outcome_notes: `Drugs tested: ${drugsTested}${hasDiscrepancy ? ` | Discrepancy: ${discrepancyReason || 'Phenotypic mismatch'}` : ''}`,
+          outcome_notes: `AST Panel (${validPanel.length} agents): ${parsedDrugs.join(', ')}${
+            clientAstEvaluation ? ` | Magiorakos: ${clientAstEvaluation.predictedProfile}` : ''
+          }${hasDiscrepancy ? ` | Discrepancy: ${discrepancyReason || 'Phenotypic mismatch'}` : ''}`,
         },
       },
       {
         onSuccess: () => {
           setCompleteItem(null);
           setDiscrepancyReason('');
-          pushToast({ title: 'Lab confirmation completed', tone: 'success' });
+          setOverrideClsiHold(false);
+          pushToast({ title: 'Structured AST panel & lab confirmation saved', tone: 'success' });
         },
       }
     );
@@ -199,12 +342,23 @@ export function LabQueuePage() {
       key: 'priority',
       header: 'Priority / SLA',
       render: (item) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge
-            tone={item.priority === 'Urgent' ? 'critical' : item.priority === 'High' ? 'warning' : 'neutral'}
-            label={item.priority}
-          />
-          <Badge preset="sla" label={item.sla_status} />
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge
+              tone={
+                item.priority === 'Critical' || item.priority === 'Urgent'
+                  ? 'critical'
+                  : item.priority === 'High'
+                    ? 'warning'
+                    : 'neutral'
+              }
+              label={item.priority}
+            />
+            <Badge preset="sla" label={item.sla_status} />
+          </div>
+          {item.queue_reason && (
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">{item.queue_reason}</p>
+          )}
         </div>
       ),
     },
@@ -248,14 +402,7 @@ export function LabQueuePage() {
           )}
           {item.status !== 'completed' && item.status !== 'rejected' && (
             <>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setCompleteItem(item);
-                  setLabConfirmedMdr(item.predicted_mdr ? 'true' : 'false');
-                }}
-              >
+              <Button variant="primary" size="sm" onClick={() => openCompleteModal(item)}>
                 Complete
               </Button>
               {!item.escalated && (
@@ -305,7 +452,7 @@ export function LabQueuePage() {
             Laboratory Confirmation Queue
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Track specimen confirmation SLAs, assign technicians, record per-drug S/I/R profiles, and flag prediction discrepancies.
+            Track specimen confirmation SLAs, record structured multi-drug AST panels with CLSI M100 checks, and audit ML discrepancies.
           </p>
         </div>
 
@@ -332,14 +479,41 @@ export function LabQueuePage() {
         </div>
       </div>
 
+      {/* Technician Workload & SLA Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card padding="sm" className="space-y-1">
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">Pending / In Progress</p>
+          <p className="font-display text-2xl font-semibold tabular-nums">{slaSummary.pending}</p>
+        </Card>
+        <Card padding="sm" className="space-y-1">
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">SLA Breached / Escalated</p>
+          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-critical-text)]">
+            {slaSummary.breachedOrEscalated}
+          </p>
+        </Card>
+        <Card padding="sm" className="space-y-1">
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">ML Discrepancies Logged</p>
+          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-warning-text)]">
+            {slaSummary.discrepancies}
+          </p>
+        </Card>
+        <Card padding="sm" className="space-y-1">
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">Completed Confirmations</p>
+          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-success-text)]">
+            {slaSummary.completed}
+          </p>
+        </Card>
+      </div>
+
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Filter queue by hash, pathogen, or facility..."
-        hasActiveFilters={Boolean(search || statusFilter !== 'all')}
+        searchPlaceholder="Filter queue by hash, pathogen, reason, or facility..."
+        hasActiveFilters={Boolean(search || statusFilter !== 'all' || queueReasonFilter !== 'all')}
         onReset={() => {
           setSearch('');
           setStatusFilter('all');
+          setQueueReasonFilter('all');
         }}
       >
         <select
@@ -353,6 +527,19 @@ export function LabQueuePage() {
           <option value="acknowledged">Acknowledged</option>
           <option value="completed">Completed</option>
           <option value="rejected">Rejected</option>
+        </select>
+
+        <select
+          aria-label="Filter queue trigger reason"
+          value={queueReasonFilter}
+          onChange={(e) => setQueueReasonFilter(e.target.value)}
+          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+        >
+          <option value="all">All Routing Reasons</option>
+          <option value="Impossible Phenotype Hold">Impossible Phenotype Hold</option>
+          <option value="Pre-Culture Empiric Pending AST">Pre-Culture Empiric Pending AST</option>
+          <option value="High MDR Escalation">High MDR Escalation</option>
+          <option value="Borderline ML Risk">Borderline ML Risk</option>
         </select>
       </FilterBar>
 
@@ -373,7 +560,7 @@ export function LabQueuePage() {
         isOpen={Boolean(completeItem)}
         onClose={() => setCompleteItem(null)}
         title={completeItem ? `Complete Lab Confirmation (${completeItem.id})` : 'Complete Confirmation'}
-        description="Record verified phenotypic AST panel results and flag any discrepancy with the prediction."
+        description="Record verified multi-drug AST panel results with live CLSI M100 rule checking and Magiorakos classification."
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setCompleteItem(null)}>
@@ -383,18 +570,45 @@ export function LabQueuePage() {
               variant="primary"
               size="sm"
               loading={actionMutation.isPending}
+              disabled={hasCriticalClsiFlag && !overrideClsiHold}
               onClick={handleCompleteSubmit}
             >
-              Save confirmation
+              Save AST & confirmation
             </Button>
           </>
         }
       >
         {completeItem && (
           <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)]">
+              <div>
+                <p className="font-semibold italic">{completeItem.pathogen}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {completeItem.specimen_type} · {completeItem.facility_name} ({completeItem.county})
+                </p>
+              </div>
+              {clientAstEvaluation && (
+                <div className="text-right">
+                  <Badge
+                    tone={
+                      clientAstEvaluation.predictedProfile === 'MDR' ||
+                      clientAstEvaluation.predictedProfile === 'XDR' ||
+                      clientAstEvaluation.predictedProfile === 'PDR'
+                        ? 'critical'
+                        : 'success'
+                    }
+                    label={`Live Profile: ${clientAstEvaluation.predictedProfile}`}
+                  />
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)] tabular-nums">
+                    {clientAstEvaluation.nonSusceptibleClasses}/{clientAstEvaluation.testedClasses} classes non-S
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div>
               <label htmlFor="lab-mdr" className="block font-medium text-[var(--text-secondary)]">
-                Lab-confirmed MDR status
+                Final Lab-Confirmed MDR Status
               </label>
               <select
                 id="lab-mdr"
@@ -407,18 +621,113 @@ export function LabQueuePage() {
               </select>
             </div>
 
-            <div>
-              <label htmlFor="drugs-tested" className="block font-medium text-[var(--text-secondary)]">
-                Per-drug S/I/R profile (comma-separated)
-              </label>
-              <input
-                id="drugs-tested"
-                type="text"
-                value={drugsTested}
-                onChange={(e) => setDrugsTested(e.target.value)}
-                className="mt-1.5 w-full min-h-[38px] px-3 py-1.5 font-mono bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-              />
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-[var(--text-secondary)]">
+                  Structured AST Panel ({panelRows.length} agents)
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={addPanelRow}
+                  leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  Add agent
+                </Button>
+              </div>
+
+              <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                {panelRows.map((row, idx) => (
+                  <div
+                    key={`${idx}-${row.antibiotic_tested}`}
+                    className="grid grid-cols-12 gap-1.5 items-center p-2 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)]"
+                  >
+                    <input
+                      type="text"
+                      aria-label={`Agent ${idx + 1} name`}
+                      value={row.antibiotic_tested}
+                      placeholder="Antibiotic"
+                      onChange={(e) => updatePanelRow(idx, { antibiotic_tested: e.target.value })}
+                      className="col-span-3 min-h-[32px] px-2 py-1 bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded text-xs"
+                    />
+                    <select
+                      aria-label={`Agent ${idx + 1} class`}
+                      value={row.antibiotic_class}
+                      onChange={(e) => updatePanelRow(idx, { antibiotic_class: e.target.value })}
+                      className="col-span-3 min-h-[32px] px-1.5 py-1 bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded text-xs"
+                    >
+                      {ANTIBIOTIC_CLASS_OPTIONS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                      {!ANTIBIOTIC_CLASS_OPTIONS.includes(row.antibiotic_class) && (
+                        <option value={row.antibiotic_class}>{row.antibiotic_class}</option>
+                      )}
+                    </select>
+                    <select
+                      aria-label={`Agent ${idx + 1} SIR`}
+                      value={row.sir_result}
+                      onChange={(e) => updatePanelRow(idx, { sir_result: e.target.value as SirResult })}
+                      className="col-span-2 min-h-[32px] px-1.5 py-1 font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded text-xs"
+                    >
+                      <option value="S">S</option>
+                      <option value="I">I</option>
+                      <option value="R">R</option>
+                    </select>
+                    <input
+                      type="number"
+                      step="any"
+                      aria-label={`Agent ${idx + 1} MIC`}
+                      value={row.mic_value}
+                      placeholder="MIC"
+                      onChange={(e) => updatePanelRow(idx, { mic_value: e.target.value })}
+                      className="col-span-2 min-h-[32px] px-1.5 py-1 font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded text-xs tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      step="1"
+                      aria-label={`Agent ${idx + 1} Disk mm`}
+                      value={row.zone_diameter_mm}
+                      placeholder="mm"
+                      onChange={(e) => updatePanelRow(idx, { zone_diameter_mm: e.target.value })}
+                      className="col-span-1 min-h-[32px] px-1 py-1 font-mono bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded text-xs tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove agent ${idx + 1}`}
+                      onClick={() => removePanelRow(idx)}
+                      className="col-span-1 inline-flex items-center justify-center p-1 text-[var(--text-muted)] hover:text-[var(--status-critical-text)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {clientAstEvaluation && clientAstEvaluation.flags.length > 0 && (
+              <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--status-critical-bg)] text-[var(--status-critical-text)] border border-[var(--status-critical-border)] space-y-2">
+                <p className="font-semibold">CLSI M100 / EUCAST Expert Rule Alerts</p>
+                <ul className="list-disc pl-4 space-y-1">
+                  {clientAstEvaluation.flags.map((f, i) => (
+                    <li key={`${f.code}-${i}`}>{f.message}</li>
+                  ))}
+                </ul>
+                {hasCriticalClsiFlag && (
+                  <label className="flex items-start gap-2 pt-1 font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={overrideClsiHold}
+                      onChange={(e) => setOverrideClsiHold(e.target.checked)}
+                      className="mt-0.5 accent-[var(--accent-teal)]"
+                    />
+                    <span>Override CLSI intrinsic/conflict hold after manual repeat verification</span>
+                  </label>
+                )}
+              </div>
+            )}
 
             {(labConfirmedMdr === 'true') !== completeItem.predicted_mdr && (
               <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] space-y-2">

@@ -42,6 +42,7 @@ export function previewClsiRules(input: {
   antibiotic_tested: string;
   antibiotic_class: string;
   sir_result: SirResult;
+  specimen_type?: string;
   mic_value?: number | null;
   zone_diameter_mm?: number | null;
   esbl_flag?: string;
@@ -52,6 +53,7 @@ export function previewClsiRules(input: {
   const pLow = input.pathogen.trim().toLowerCase();
   const aLow = input.antibiotic_tested.trim().toLowerCase();
   const clsLow = input.antibiotic_class.trim().toLowerCase();
+  const specLow = (input.specimen_type || '').trim().toLowerCase();
   const useEucast = input.breakpoint_standard === 'EUCAST';
   const isNonHuman = input.sector === 'Animal' || input.sector === 'Environment';
 
@@ -107,6 +109,22 @@ export function previewClsiRules(input: {
     });
   }
 
+  if (aLow.includes('nitrofurantoin') && specLow && !specLow.includes('urine')) {
+    flags.push({
+      code: 'SPECIMEN_AGENT_MISMATCH',
+      severity: 'warning',
+      message: `CLSI M100 urinary-only agent: ${input.antibiotic_tested} should not be reported for ${input.specimen_type} specimens.`,
+    });
+  }
+
+  if (aLow.includes('daptomycin') && (specLow.includes('sputum') || specLow.includes('respiratory') || specLow.includes('bal'))) {
+    flags.push({
+      code: 'SPECIMEN_AGENT_MISMATCH',
+      severity: 'warning',
+      message: 'CLSI M100 expert rule: Daptomycin is inactivated by pulmonary surfactant in respiratory specimens.',
+    });
+  }
+
   if (autoSir && autoSir !== input.sir_result) {
     flags.push({
       code: 'BREAKPOINT_INTERPRETATION_MISMATCH',
@@ -132,3 +150,131 @@ export function previewClsiRules(input: {
     requires_lab_verification: flags.length > 0,
   };
 }
+
+export interface PanelAgentPreset {
+  antibiotic_tested: string;
+  antibiotic_class: string;
+  default_sir: SirResult;
+}
+
+const ENTEROBACTERALES_PANEL: PanelAgentPreset[] = [
+  { antibiotic_tested: 'Ampicillin', antibiotic_class: 'Penicillin', default_sir: 'R' },
+  { antibiotic_tested: 'Ceftriaxone', antibiotic_class: '3rd Gen Cephalosporin', default_sir: 'S' },
+  { antibiotic_tested: 'Ciprofloxacin', antibiotic_class: 'Fluoroquinolone', default_sir: 'S' },
+  { antibiotic_tested: 'Gentamicin', antibiotic_class: 'Aminoglycoside', default_sir: 'S' },
+  { antibiotic_tested: 'Meropenem', antibiotic_class: 'Carbapenem', default_sir: 'S' },
+  { antibiotic_tested: 'Nitrofurantoin', antibiotic_class: 'Nitrofuran', default_sir: 'S' },
+];
+
+const NON_FERMENTER_PANEL: PanelAgentPreset[] = [
+  { antibiotic_tested: 'Ceftazidime', antibiotic_class: '3rd Gen Cephalosporin', default_sir: 'S' },
+  { antibiotic_tested: 'Ciprofloxacin', antibiotic_class: 'Fluoroquinolone', default_sir: 'S' },
+  { antibiotic_tested: 'Gentamicin', antibiotic_class: 'Aminoglycoside', default_sir: 'S' },
+  { antibiotic_tested: 'Meropenem', antibiotic_class: 'Carbapenem', default_sir: 'S' },
+  { antibiotic_tested: 'Colistin', antibiotic_class: 'Polymyxin', default_sir: 'S' },
+];
+
+const STAPH_PANEL: PanelAgentPreset[] = [
+  { antibiotic_tested: 'Cefoxitin', antibiotic_class: 'Beta-lactam / Penicillinase-stable', default_sir: 'S' },
+  { antibiotic_tested: 'Ciprofloxacin', antibiotic_class: 'Fluoroquinolone', default_sir: 'S' },
+  { antibiotic_tested: 'Gentamicin', antibiotic_class: 'Aminoglycoside', default_sir: 'S' },
+  { antibiotic_tested: 'Erythromycin', antibiotic_class: 'Macrolide', default_sir: 'S' },
+  { antibiotic_tested: 'Vancomycin', antibiotic_class: 'Glycopeptide', default_sir: 'S' },
+];
+
+export function getPresetPanelForPathogen(pathogen: string, specimenType?: string): PanelAgentPreset[] {
+  const pLow = pathogen.toLowerCase();
+  const isUrine = (specimenType || '').toLowerCase().includes('urine');
+  if (pLow.includes('staphylococcus')) {
+    return STAPH_PANEL;
+  }
+  if (pLow.includes('pseudomonas') || pLow.includes('acinetobacter')) {
+    return NON_FERMENTER_PANEL;
+  }
+  return ENTEROBACTERALES_PANEL.filter((item) =>
+    item.antibiotic_tested === 'Nitrofurantoin' ? isUrine : true
+  );
+}
+
+export function evaluateClientAstPanel(input: {
+  pathogen: string;
+  specimen_type: string;
+  esbl_flag?: string;
+  carbapenemase_flag?: string;
+  breakpoint_standard?: 'CLSI' | 'EUCAST';
+  sector?: SectorType;
+  panel: Array<{
+    antibiotic_tested: string;
+    antibiotic_class: string;
+    sir_result: SirResult;
+    mic_value?: number | null;
+    zone_diameter_mm?: number | null;
+  }>;
+}): {
+  testedClasses: number;
+  nonSusceptibleClasses: number;
+  predictedProfile: 'Susceptible' | 'Non-MDR Resistant' | 'MDR' | 'XDR' | 'PDR';
+  flags: AstEvaluationResult['flags'];
+  requiresVerification: boolean;
+} {
+  const tested = new Set<string>();
+  const nonSusceptible = new Set<string>();
+  const allFlags: AstEvaluationResult['flags'] = [];
+  const seen = new Set<string>();
+  let hasCarbR = false;
+  let hasColistinR = false;
+
+  for (const row of input.panel) {
+    const cls = row.antibiotic_class.toLowerCase();
+    tested.add(cls);
+    if (row.sir_result === 'R' || row.sir_result === 'I') {
+      nonSusceptible.add(cls);
+    }
+    if (cls.includes('carbapenem') && (row.sir_result === 'R' || row.sir_result === 'I')) {
+      hasCarbR = true;
+    }
+    if (row.antibiotic_tested.toLowerCase().includes('colistin') && row.sir_result === 'R') {
+      hasColistinR = true;
+    }
+    const ev = previewClsiRules({
+      pathogen: input.pathogen,
+      specimen_type: input.specimen_type,
+      antibiotic_tested: row.antibiotic_tested,
+      antibiotic_class: row.antibiotic_class,
+      sir_result: row.sir_result,
+      mic_value: row.mic_value,
+      zone_diameter_mm: row.zone_diameter_mm,
+      esbl_flag: input.esbl_flag,
+      carbapenemase_flag: input.carbapenemase_flag,
+      breakpoint_standard: input.breakpoint_standard,
+      sector: input.sector,
+    });
+    for (const fl of ev.flags) {
+      const key = `${fl.code}:${fl.message}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        allFlags.push(fl);
+      }
+    }
+  }
+
+  let profile: 'Susceptible' | 'Non-MDR Resistant' | 'MDR' | 'XDR' | 'PDR' = 'Susceptible';
+  if (tested.size >= 4 && nonSusceptible.size >= tested.size && hasCarbR && hasColistinR) {
+    profile = 'PDR';
+  } else if ((hasCarbR && hasColistinR) || (tested.size >= 4 && tested.size - nonSusceptible.size <= 1 && nonSusceptible.size >= 3 && hasCarbR)) {
+    profile = 'XDR';
+  } else if (nonSusceptible.size >= 3) {
+    profile = 'MDR';
+  } else if (nonSusceptible.size >= 1) {
+    profile = 'Non-MDR Resistant';
+  }
+
+  return {
+    testedClasses: tested.size,
+    nonSusceptibleClasses: nonSusceptible.size,
+    predictedProfile: profile,
+    flags: allFlags,
+    requiresVerification: allFlags.length > 0,
+  };
+}
+

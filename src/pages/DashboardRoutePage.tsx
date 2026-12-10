@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Filter, FlaskConical, ShieldAlert } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { RegionDetailDrawer } from '@/src/components/geo/RegionDetailDrawer';
@@ -40,60 +40,11 @@ import type {
   ActionItem,
   AlertItem,
   CountyMetric,
-  PathogenProfile,
+  DashboardSummaryResponse,
   PredictionRecord,
   SamplingSite,
   SectorType,
 } from '@/src/types/amr';
-
-interface DashboardSummaryResponse {
-  national_baseline_rate: number;
-  total_isolates: number;
-  total_mdr: number;
-  mdr_ci: { rate: number; low: number; high: number; n: number; k: number };
-  delta_vs_prev_period_pp: number;
-  open_alerts: number;
-  confirmed_outcomes: number;
-  completeness_rate: number;
-  aware_consumption: {
-    accessPct: number;
-    watchPct: number;
-    reservePct: number;
-    n: number;
-    targetAccessPct?: number;
-    metricBasis?: string;
-  };
-  testing_intensity?: {
-    cultures_per_1000_admissions: number;
-    blood_culture_rate_pct: number;
-    ast_completeness_pct?: number;
-    facilities_reporting: number;
-  };
-  data_as_of?: string;
-  priority_phenotypes?: Array<{
-    code: string;
-    label: string;
-    tier?: 'Critical' | 'High' | 'Medium';
-    who_tier?: 'Critical' | 'High' | 'Medium';
-    n?: number;
-    tested_n?: number;
-    pct?: number;
-    rate?: number;
-  }>;
-  mdr_trend: Array<{ month: string; mdr_rate: number; ci_low: number; ci_high: number; n: number }>;
-  by_sector: Array<{ sector: SectorType; n: number; mdr_count: number; mdr_rate: number; ci_low: number; ci_high: number }>;
-  by_pathogen: PathogenProfile[];
-  glass_indicators: Array<{
-    code: string;
-    name: string;
-    who_priority: 'Critical' | 'High' | 'Medium';
-    n: number;
-    mdr_rate: number;
-    ci_low: number;
-    ci_high: number;
-  }>;
-  counties: CountyMetric[];
-}
 
 export function DashboardRoutePage() {
   const { user } = useAuth();
@@ -101,6 +52,11 @@ export function DashboardRoutePage() {
   const palette = getChartTheme(theme);
 
   const [selectedScope, setSelectedScope] = useState<string>(user?.county || 'NATIONAL');
+  const [windowFilter, setWindowFilter] = useState<'all' | '30d' | '90d' | '180d'>('all');
+  const [sectorFilter, setSectorFilter] = useState<'all' | SectorType>('all');
+  const [originFilter, setOriginFilter] = useState<'all' | 'hospital' | 'community'>('all');
+  const [deduplicate, setDeduplicate] = useState<boolean>(true);
+
   const activeCountyScope = user?.county
     ? user.county
     : selectedScope !== 'NATIONAL'
@@ -111,49 +67,60 @@ export function DashboardRoutePage() {
   const [countyTab, setCountyTab] = useState('overview');
   const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
 
-  const filters = useMemo(
+  const baseCountyParam = useMemo(
     () => (activeCountyScope ? { county: activeCountyScope } : undefined),
     [activeCountyScope]
   );
 
+  const summaryParams = useMemo(
+    () => ({
+      ...(activeCountyScope ? { county: activeCountyScope } : {}),
+      window: windowFilter,
+      sector: sectorFilter,
+      origin: originFilter,
+      deduplicate: deduplicate ? 'true' : 'false',
+    }),
+    [activeCountyScope, windowFilter, sectorFilter, originFilter, deduplicate]
+  );
+
   const summaryQuery = useQuery({
-    queryKey: queryKeys.analytics.dashboard(filters),
+    queryKey: queryKeys.analytics.dashboard(summaryParams),
     queryFn: () =>
       apiClient.get<DashboardSummaryResponse>(API_ENDPOINTS.analytics.dashboardSummary, {
-        params: filters,
+        params: summaryParams,
       }),
     staleTime: STALE_TIMES.analytics,
   });
 
   const alertsQuery = useQuery({
-    queryKey: queryKeys.alerts.list(filters),
+    queryKey: queryKeys.alerts.list(baseCountyParam),
     queryFn: () =>
-      apiClient.get<{ items: AlertItem[] }>(API_ENDPOINTS.alerts.list, { params: filters }),
+      apiClient.get<{ items: AlertItem[] }>(API_ENDPOINTS.alerts.list, { params: baseCountyParam }),
     staleTime: STALE_TIMES.alerts,
   });
 
   const predictionsQuery = useQuery({
-    queryKey: queryKeys.predictions.list(filters),
+    queryKey: queryKeys.predictions.list(baseCountyParam),
     queryFn: () =>
       apiClient.get<{ items: PredictionRecord[] }>(API_ENDPOINTS.predictions.list, {
-        params: filters,
+        params: baseCountyParam,
       }),
     staleTime: STALE_TIMES.predictions,
   });
 
   const samplingSitesQuery = useQuery({
-    queryKey: ['analytics', 'sampling_sites', filters] as const,
+    queryKey: ['analytics', 'sampling_sites', baseCountyParam] as const,
     queryFn: () =>
       apiClient.get<{ items: SamplingSite[] }>(API_ENDPOINTS.analytics.samplingSites, {
-        params: filters,
+        params: baseCountyParam,
       }),
     staleTime: STALE_TIMES.analytics,
   });
 
   const actionsQuery = useQuery({
-    queryKey: ['actions', filters] as const,
+    queryKey: ['actions', baseCountyParam] as const,
     queryFn: () =>
-      apiClient.get<{ items: ActionItem[] }>(API_ENDPOINTS.actions.list, { params: filters }),
+      apiClient.get<{ items: ActionItem[] }>(API_ENDPOINTS.actions.list, { params: baseCountyParam }),
     enabled: Boolean(user && user.role !== 'viewer'),
     staleTime: STALE_TIMES.analytics,
   });
@@ -209,6 +176,12 @@ export function DashboardRoutePage() {
   const countyMetric = activeCountyScope ? countiesList[0] ?? null : null;
   const countyActions = actionsQuery.data?.items ?? [];
   const countySites = samplingSitesQuery.data?.items ?? [];
+  const pulse = summary.operational_pulse;
+  const readiness = summary.lab_readiness_summary;
+  const m39 = summary.m39_summary;
+  const amuDdd = summary.stewardship_and_reporting?.amu_ddd;
+  const khisSync = summary.stewardship_and_reporting?.khis_sync;
+  const topCluster = pulse?.cluster_items?.[0] ?? null;
 
   return (
     <div className="space-y-6">
@@ -251,6 +224,83 @@ export function DashboardRoutePage() {
         )}
       </div>
 
+      {/* Global Surveillance Filter Bar */}
+      <Card padding="sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+              Cohort filters:
+            </span>
+            <div className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden" role="group" aria-label="Time window filter">
+              {([
+                { id: 'all', label: 'All 6m' },
+                { id: '30d', label: '30d' },
+                { id: '90d', label: '90d' },
+                { id: '180d', label: '180d' },
+              ] as const).map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setWindowFilter(w.id)}
+                  aria-pressed={windowFilter === w.id}
+                  className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
+                    windowFilter === w.id
+                      ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                      : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              aria-label="Sector filter"
+              value={sectorFilter}
+              onChange={(e) => setSectorFilter(e.target.value as 'all' | SectorType)}
+              className="min-h-[32px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            >
+              <option value="all">Sector: All Pillars</option>
+              <option value="Human">Human Clinical</option>
+              <option value="Animal">Animal Health</option>
+              <option value="Environment">Environment</option>
+            </select>
+
+            <select
+              aria-label="Infection origin filter"
+              value={originFilter}
+              onChange={(e) => setOriginFilter(e.target.value as 'all' | 'hospital' | 'community')}
+              className="min-h-[32px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            >
+              <option value="all">Origin: All Settings</option>
+              <option value="hospital">Hospital-origin (&gt;48h)</option>
+              <option value="community">Community-origin (&le;48h)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <button
+              type="button"
+              onClick={() => setDeduplicate((d) => !d)}
+              aria-pressed={deduplicate}
+              className={`px-2.5 py-1.5 rounded-[var(--radius-btn)] border cursor-pointer transition-colors tabular-nums ${
+                deduplicate
+                  ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] border-[var(--accent-teal-border)] font-medium'
+                  : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-secondary)]'
+              }`}
+            >
+              CLSI M39 First-Isolate: {deduplicate ? 'On' : 'Off'}
+            </button>
+            {m39 && m39.duplicates_removed > 0 && (
+              <span className="font-mono tabular-nums text-[var(--text-muted)]">
+                {m39.duplicates_removed} repeat isolates excluded
+              </span>
+            )}
+          </div>
+        </div>
+      </Card>
+
       {/* Headline KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -288,8 +338,78 @@ export function DashboardRoutePage() {
         <StatCard
           label="Confirmed lab outcomes"
           value={(summary.confirmed_outcomes ?? 0).toLocaleString()}
-          subtitle={`Open alerts: ${summary.open_alerts ?? 0} · Reserve proxy: ${aware.reservePct ?? 0}%`}
+          subtitle={`Open alerts: ${summary.open_alerts ?? 0} · KHIS counties: ${khisSync?.reporting_counties ?? 0}/${khisSync?.target_counties ?? 47}`}
         />
+      </div>
+
+      {/* Operational IPC, Lab SLA & Reagent Readiness Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card padding="md" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+              <ShieldAlert className="h-3.5 w-3.5 text-[var(--status-critical-text)]" aria-hidden="true" />
+              Active 14-day ward clusters (IPC)
+            </span>
+            <Link to="/cases" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+              IPC dossiers
+            </Link>
+          </div>
+          <p className="font-display text-xl font-semibold tabular-nums">
+            {pulse?.active_clusters ?? 0} active {(pulse?.active_clusters ?? 0) === 1 ? 'cluster' : 'clusters'}
+          </p>
+          {topCluster ? (
+            <p className="text-xs text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-primary)]">{topCluster.facility_name}</span> ({topCluster.ward_type}) ·{' '}
+              <span className="italic">{topCluster.pathogen}</span> · {topCluster.mechanism} ({topCluster.patient_count} patients)
+            </p>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">No &ge;2-patient 14-day nosocomial clusters detected in current scope.</p>
+          )}
+        </Card>
+
+        <Card padding="md" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+              <FlaskConical className="h-3.5 w-3.5 text-[var(--accent-teal-text)]" aria-hidden="true" />
+              Lab verification queue & SLA
+            </span>
+            <Link to="/lab-queue" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+              Open Lab Queue
+            </Link>
+          </div>
+          <p className="font-display text-xl font-semibold tabular-nums">
+            {pulse?.lab_queue_pending ?? 0} pending
+            {(pulse?.lab_queue_breached ?? 0) > 0 && (
+              <span className="ml-2 text-xs font-mono text-[var(--status-critical-text)]">
+                ({pulse?.lab_queue_breached} SLA breached)
+              </span>
+            )}
+          </p>
+          <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+            Open CLSI/model discrepancies: <span className="font-mono font-medium">{pulse?.discrepancies_open ?? 0}</span> · Closed-loop verification feeds retraining.
+          </p>
+        </Card>
+
+        <Card padding="md" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Diagnostic blind spots & KHIS/DHIS2</span>
+            <Link to="/data-quality" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+              Readiness check
+            </Link>
+          </div>
+          <p className="font-display text-xl font-semibold tabular-nums">
+            {(readiness?.stockout ?? 0) + (readiness?.low_stock ?? 0)} stock alerts
+          </p>
+          {readiness?.blind_spot_counties && readiness.blind_spot_counties.length > 0 ? (
+            <p className="text-xs text-[var(--status-warning-text)]">
+              {readiness.blind_spot_counties.map((b) => `${b.county} (${b.status.replace('_', ' ')}${b.missing_agents.length ? `: ${b.missing_agents.join(', ')}` : ''})`).join(' · ')}
+            </p>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">
+              All monitored labs report AST disks & culture media operational · KHIS sync: {khisSync?.last_system || 'ready'}.
+            </p>
+          )}
+        </Card>
       </div>
 
       {/* County 5-Tab Navigation */}
@@ -376,42 +496,71 @@ export function DashboardRoutePage() {
               )}
             </Card>
 
-            <Card padding="md">
+            <Card padding="md" className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-semibold">WHO AWaRe Isolate Mix</h2>
+                <h2 className="font-display text-sm font-semibold">WHO AWaRe Stewardship</h2>
                 <Badge
                   tone={
-                    (aware.accessPct ?? 0) >= (aware.targetAccessPct ?? 70)
+                    (amuDdd?.access_pct ?? aware.accessPct ?? 0) >= (aware.targetAccessPct ?? 70)
                       ? 'success'
                       : 'warning'
                   }
-                  label={`Target >= ${aware.targetAccessPct ?? 70}%`}
+                  label={`UNGA >= ${aware.targetAccessPct ?? 70}% Access`}
                 />
               </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
-                {aware.metricBasis || 'Isolate AST susceptibility exposure proxy'} (n=
-                {(aware.n ?? 0).toLocaleString()}) · distinct from ATC/DDD consumption
-              </p>
-              <div className="mt-4 space-y-2.5 text-xs">
-                {[
-                  { label: 'Access', pct: aware.accessPct ?? 0, color: 'bg-[var(--status-success-text)]' },
-                  { label: 'Watch', pct: aware.watchPct ?? 0, color: 'bg-[var(--status-warning-text)]' },
-                  { label: 'Reserve', pct: aware.reservePct ?? 0, color: 'bg-[var(--status-critical-text)]' },
-                ].map((item) => (
-                  <div key={item.label} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span>{item.label}</span>
-                      <span className="font-mono tabular-nums font-medium">{item.pct.toFixed(1)}%</span>
+
+              {/* Clinical AMU DDD/1,000 */}
+              {amuDdd && (
+                <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Hospital AMU Consumption (DDD/1k)</span>
+                    <span className="font-mono tabular-nums font-semibold">{amuDdd.mean_ddd_per_1000.toFixed(1)} DDD/1k</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
+                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <p className="text-[10px] text-[var(--text-muted)]">Access</p>
+                      <p className="font-semibold text-[var(--status-success-text)]">{amuDdd.access_pct.toFixed(1)}%</p>
                     </div>
-                    <div className="h-2 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
-                      <div className={`h-full ${item.color}`} style={{ width: `${item.pct}%` }} />
+                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <p className="text-[10px] text-[var(--text-muted)]">Watch</p>
+                      <p className="font-semibold text-[var(--status-warning-text)]">{amuDdd.watch_pct.toFixed(1)}%</p>
+                    </div>
+                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <p className="text-[10px] text-[var(--text-muted)]">Reserve</p>
+                      <p className="font-semibold text-[var(--status-critical-text)]">{amuDdd.reserve_pct.toFixed(1)}%</p>
                     </div>
                   </div>
-                ))}
+                </div>
+              )}
+
+              <div>
+                <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {aware.metricBasis || 'Isolate AST exposure proxy'} (n={(aware.n ?? 0).toLocaleString()})
+                </p>
+                <div className="mt-2.5 space-y-2 text-xs">
+                  {[
+                    { label: 'Access', pct: aware.accessPct ?? 0, color: 'bg-[var(--status-success-text)]' },
+                    { label: 'Watch', pct: aware.watchPct ?? 0, color: 'bg-[var(--status-warning-text)]' },
+                    { label: 'Reserve', pct: aware.reservePct ?? 0, color: 'bg-[var(--status-critical-text)]' },
+                  ].map((item) => (
+                    <div key={item.label} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span>{item.label}</span>
+                        <span className="font-mono tabular-nums font-medium">{item.pct.toFixed(1)}%</span>
+                      </div>
+                      <div className="h-2 rounded-sm bg-[var(--bg-tertiary)] overflow-hidden">
+                        <div className={`h-full ${item.color}`} style={{ width: `${item.pct}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <p className="mt-3 text-[11px] text-[var(--text-muted)]">
-                UNGA 2024 AMR Political Declaration benchmark: &ge; 70% Access group share by 2030.
-              </p>
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-primary)]">
+                <span>UNGA 2024 target: &ge; 70% Access</span>
+                <Link to="/amu" className="text-[var(--accent-teal-text)] hover:underline">
+                  AMU &amp; Scorecard
+                </Link>
+              </div>
             </Card>
           </div>
 
@@ -421,7 +570,7 @@ export function DashboardRoutePage() {
               <div>
                 <h2 className="font-display text-base font-semibold">Kenya County MDR Choropleth & Evolution</h2>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Click any county marker or selector pill below to open its full surveillance drawer.
+                  Click any county marker or county selector below to open its full surveillance drawer.
                 </p>
               </div>
               <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
