@@ -4,14 +4,20 @@ This document covers the internal engineering architecture of AMR Nexus across t
 
 ---
 
-## 1. Runtime Topology & Process Supervision
+## 1. Runtime Topology & Decoupled Client-Server Architecture
 
-In both development and production, **`server.ts`** acts as the single externally exposed HTTP entrypoint (`PORT=3000` by default):
+AMR Nexus enforces a strict API boundary between the React SPA (`src/api/client.ts`) and the Python 3.11 REST API (`backend/main.py`):
+
+- **Decoupled Two-Service Mode (Production & Split Dev):**
+  - **Backend API Service (`python3 -m backend.main` / `backend/Dockerfile`):** Runs independently on `0.0.0.0:8001` (or `AMR_BACKEND_HOST:AMR_BACKEND_PORT`), exposing stateless JSON endpoints under `/api/*` (or bare routes), `/health`, and `/ready` with strict CORS allowlisting (`AMR_ALLOWED_ORIGINS`) and exposed `X-Request-Id` / `Retry-After` headers.
+  - **Frontend SPA Service (`npm run dev:frontend` / `Dockerfile.frontend` + `nginx.frontend.conf` / CDN):** Runs independently on port `3000` (or `5173`), communicating exclusively via REST using either `VITE_API_BASE_URL` (cross-origin) or reverse proxy rules (`/api`, `/health`, `/ready` in `vite.config.ts` / Nginx).
+  - **Orchestrated Composition (`docker-compose.yml`):** Connects the isolated `backend` and `frontend` containers over HTTP only, with SQLite persistence mounted on `amr_sqlite_data`.
+- **Single-Gateway Mode (`server.ts`, `PORT=3000`):**
 
 1. **Non-Blocking Port Bind & Process Boot (`bootstrap()`):**
-   - Binds `0.0.0.0:${PORT}` immediately so container startup probes succeed while spawning `python3 -m backend.main` in the workspace root with `PYTHONUNBUFFERED=1`.
+   - Binds `0.0.0.0:${PORT}` immediately so container startup probes succeed. If `AMR_EXTERNAL_BACKEND_URL` is configured (or `AMR_SPAWN_BACKEND=false`), `server.ts` operates purely as a remote API proxy (`backendMode='external'`) without spawning a Python child process. Otherwise it spawns `python3 -m backend.main` in the workspace root with `PYTHONUNBUFFERED=1`.
    - Polls `GET http://${AMR_BACKEND_HOST}:${AMR_BACKEND_PORT}/health` (default `127.0.0.1:8001`) up to 12 seconds until `{ status: "ok", service: "amr-nexus-python-api" }` is verified.
-   - **Resilient Node Fallback (`serverFallback.ts`):** If `python3` is unavailable or exits unexpectedly, `server.ts` transparently routes `/health`, `/ready`, and `/api/*` to `serverFallback.ts` (`amr-nexus-node-api` JSON-persisted runtime) implementing matching API schemas and RBAC rules.
+   - **Resilient Node Fallback (`serverFallback.ts`):** When running in local single-process mode, if `python3` is unavailable or exits unexpectedly, `server.ts` transparently routes `/health`, `/ready`, and `/api/*` to `serverFallback.ts` (`amr-nexus-node-api` JSON-persisted runtime) implementing matching API schemas and RBAC rules.
    - Registers `SIGINT` / `SIGTERM` handlers so shutting down Express propagates `SIGTERM` to Python, triggering a daemon-threaded `server.shutdown()`, WAL checkpoint (`PRAGMA wal_checkpoint(TRUNCATE)`), and clean connection teardown.
 2. **Routing & Proxy Layer (`handleApiRequest()`):**
    - Forwards `/health`, `/ready`, and `/api/*` verbatim to the Python API with `X-Forwarded-For` preserved and a 2 MiB body cap.
@@ -96,7 +102,8 @@ Implemented in pure Python (`train_model.py` and `predictor.py`) following **TRI
 ## 5. Frontend & PWA Architecture (`src/`)
 
 - **UI Stack:** React 19, TypeScript, React Router v7, TanStack Query v5, Tailwind CSS v4, Recharts, Leaflet (county & sampling-site geospatial maps), Lucide Icons, and `jspdf` / `html2canvas` for client-side PDF surveillance reports.
+- **Strict API Client Boundary (`src/api/client.ts` & `src/api/endpoints.ts`):** All backend communication flows through a single typed REST client reading `VITE_API_BASE_URL` (default `/api` for Vite/Nginx/Express proxy; configurable to any standalone API origin such as `https://api.amr.health.go.ke/api`). The client attaches `Authorization: Bearer` tokens, retries idempotent `GET` requests once on transient network errors, extracts `X-Request-Id` for support diagnostics, and triggers session cleanup on `401`.
 - **Offline-First Field Capture (`vite.config.ts` & `src/lib/offlineQueue.ts`):** Service worker caches app shell and reference/analytics responses (`NetworkFirst`), while `PredictPage` queues field isolates into IndexedDB with `idempotency_key` and GPS coordinates when offline and syncs automatically upon reconnection (`useOnlineStatus`).
 - **Design System (`src/design-system/`):** CSS-variable token architecture supporting dark (default) and light themes with `--accent-teal` (`#0d9488`), tabular numerals (`tabular-nums`), and accessible focus states.
-- **In-Memory Session Security (`src/contexts/AuthContext.tsx` & `src/api/client.ts`):** Access tokens are retained in memory (not `localStorage`), automatically cleared on `401` responses, and gated through `ProtectedRoute` for both role enforcement and mandatory `must_change_password` redirects (`/force-change-password`).
+- **In-Memory Session Security (`src/contexts/AuthContext.tsx`):** Access tokens are retained in memory (not `localStorage` or cookies), automatically cleared on `401` responses, and gated through `ProtectedRoute` for both role enforcement and mandatory `must_change_password` redirects (`/force-change-password`).
 - **Route Splitting & Fault Containment:** Every page component in `src/App.tsx` is lazy-loaded via `React.lazy` and `Suspense`, and `AppShell.tsx` wraps `<Outlet />` in a `RouteErrorBoundary` so runtime route errors display a structured recovery state rather than a blank viewport.

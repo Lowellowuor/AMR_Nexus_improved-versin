@@ -1,9 +1,22 @@
-# Assumed Public API Contract
+# Public & Unauthenticated Frontend-Backend API Contract
 
-This frontend operates standalone without requiring a live backend on `/welcome`.
+AMR Nexus enforces a strict separation between static public routes and authenticated REST API workflows so the frontend SPA loads cleanly even before a backend session is established.
 
-## Optional Public Health Indicator
+## 1. Zero-Dependency Public Routes (`/welcome`, `/privacy`)
 
-- **Endpoint**: `GET /health` (unauthenticated, same-origin)
-- **Expected Response**: HTTP `200 OK` (JSON `{ "status": "ok" }` or any 2xx response)
-- **Fallback Behavior**: If `/health` is unavailable, times out (2.5s timeout), returns non-2xx, or returns an HTML SPA fallback (`text/html`), the footer indicator `"System status: operational"` remains silently hidden (`// ASSUMED CONTRACT` in `WelcomeFooter.tsx`).
+- `/welcome` and `/privacy` render purely from bundled static React modules and self-hosted imagery (`public/images/`), requiring **zero authenticated API calls** and **zero third-party network dependencies**.
+
+## 2. Public Pre-Auth Handshake (`/login`)
+
+When a user navigates to `/login`, the frontend communicates with the standalone backend via `src/api/client.ts` (`VITE_API_BASE_URL`):
+
+- **`GET /api/auth/bootstrap-status`**
+  - **Expected Response:** `200 OK` with `{ "needs_setup": boolean, "requires_token": boolean, "env": string }`.
+  - **Behavior:** Determines whether the fresh database requires one-time administrator initialization (`POST /api/auth/bootstrap-admin`) or standard sign-in (`POST /api/auth/login`).
+  - **Error Resilience:** If the backend is unreachable (`status: 0`), the UI displays a clear connection-retry notice without crashing or redirecting blindly.
+
+## 3. Infrastructure Health & Standards Endpoints
+
+- **`GET /health`**: Liveness check (`200 OK`, `{ "status": "ok", "service": "amr-nexus-python-api", "env": "...", "model_id": "...", "database": "sqlite3" }`).
+- **`GET /ready`**: Readiness check (`200 OK`, `{ "status": "ready", "db": "ok", "model_id": "..." }`) verifying active SQLite WAL query execution and ML artifact load.
+- **`GET /api/standards`**: Unauthenticated standards metadata registry (`clsi_m100`, `eucast`, `clsi_m39`, `who_aware`, `who_bppl`, `who_glass`, `ai_reporting`, `legal_framework`).

@@ -6,18 +6,20 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { createFallbackApiHandler } from './serverFallback.ts';
 
 const PORT = Number(process.env.PORT || 3000);
+const EXTERNAL_BACKEND_URL = (process.env.AMR_EXTERNAL_BACKEND_URL || '').trim().replace(/\/+$/, '');
+const SPAWN_BACKEND = process.env.AMR_SPAWN_BACKEND !== 'false' && !EXTERNAL_BACKEND_URL;
 const PY_HOST = process.env.AMR_BACKEND_HOST || '127.0.0.1';
 const PY_PORT = process.env.AMR_BACKEND_PORT || '8001';
-const PY_BASE_URL = `http://${PY_HOST}:${PY_PORT}`;
+const PY_BASE_URL = EXTERNAL_BACKEND_URL || `http://${PY_HOST}:${PY_PORT}`;
 const IS_PROD =
   process.env.NODE_ENV === 'production' ||
   process.env.AMR_ENV === 'production' ||
   (Boolean(process.env.K_SERVICE) && process.env.NODE_ENV !== 'development');
 
-type BackendMode = 'starting' | 'python' | 'fallback';
+type BackendMode = 'starting' | 'python' | 'external' | 'fallback';
 
 let pythonProc: ChildProcess | null = null;
-let backendMode: BackendMode = 'starting';
+let backendMode: BackendMode = SPAWN_BACKEND ? 'starting' : 'external';
 let isShuttingDown = false;
 let fallbackHandler: ((req: Request, res: Response) => Promise<void>) | null = null;
 
@@ -29,6 +31,10 @@ function getFallbackHandler() {
 }
 
 function startPythonBackend(): Promise<void> {
+  if (!SPAWN_BACKEND) {
+    backendMode = 'external';
+    return Promise.resolve();
+  }
   return new Promise((resolve) => {
     let settled = false;
     const finish = (mode: BackendMode) => {
@@ -154,7 +160,7 @@ async function handleApiRequest(
     ]);
   }
 
-  if (backendMode === 'fallback' || !pythonProc) {
+  if (backendMode === 'fallback' || (backendMode !== 'external' && !pythonProc)) {
     try {
       const bodyBuffer = await readRawBody(req);
       if (bodyBuffer && bodyBuffer.byteLength > 0) {

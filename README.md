@@ -27,26 +27,26 @@ AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, 
 
 ## Architecture Overview
 
-AMR Nexus runs as a single-origin Node.js/Express gateway fronting a standard-library Python 3.11 surveillance & ML API backed by WAL-mode SQLite, with an automatic Node.js persistent fallback runtime if Python is unavailable.
+AMR Nexus cleanly separates the **React/PWA Frontend Tier** from the **Python 3.11 Surveillance & ML REST API** across an explicit HTTP/JSON contract (`Authorization: Bearer <jwt>` + strict CORS allowlisting). Both tiers can run on completely independent processes, VMs, CDN/Nginx hosts, or containers—or behind the included Node.js gateway (`server.ts`) for single-port deployments.
 
 ```text
 +-------------------------------------------------------------------+
-|  Browser (React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + PWA) |
-|  - Public: /welcome, /login, /privacy                             |
-|  - Protected SPA: TanStack Query + RBAC Guards + RouteErrorBoundary
-|  - Offline-First: IndexedDB Isolate Queue + Auto Sync             |
+|  Frontend SPA Tier (React 19 + TypeScript + Vite 8 + Tailwind v4) |
+|  - Hosted via: Vite dev (:3000/:5173), Nginx (:3000), or CDN      |
+|  - Strict API Boundary: src/api/client.ts (VITE_API_BASE_URL)     |
+|  - Auth & Offline: In-memory JWT + IndexedDB Isolate Queue (PWA)  |
 +---------------------------------+---------------------------------+
-                                  | Same-origin HTTP (:3000)
+                                  | HTTP / REST + Bearer JWT
+                                  | (Direct CORS or Reverse Proxy)
 +---------------------------------v---------------------------------+
-|  Node.js / Express Gateway (server.ts)                            |
-|  - Serves Vite middleware (dev) or static dist/ & public/ (prod)  |
-|  - Proxies /health, /ready, and /api/* -> Python API              |
-|  - Resilient fallback to serverFallback.ts if Python unavailable  |
+|  Optional Edge Proxy (Vite proxy / nginx.frontend.conf / server.ts)
+|  - Forwards /api/*, /health, /ready -> Backend Origin             |
+|  - Supports AMR_EXTERNAL_BACKEND_URL or local Python/fallback     |
 +---------------------------------+---------------------------------+
-                                  | Localhost HTTP (:8001)
+                                  | Stateless JSON API (:8001)
 +---------------------------------v---------------------------------+
-|  Python 3.11 HTTP API (backend/main.py)                           |
-|  - ThreadingHTTPServer + security headers + request IDs           |
+|  Backend REST API Service (backend/main.py · backend/Dockerfile)  |
+|  - ThreadingHTTPServer + CORS allowlist + X-Request-Id tracing    |
 |  - scrypt + HS256 JWT auth + sliding-window login rate limiter    |
 |  - Clinical, statistical & interop engines (backend/services/*)   |
 +----------------+--------------------------------+-----------------+
@@ -93,12 +93,34 @@ In development (`AMR_ENV="development"`), the backend automatically seeds the Ke
 
 ### 2. Install & Launch
 
+#### Option A: Decoupled Backend + Frontend (Recommended for Microservice / Local Separation)
+
+Run the Python API backend and the React Vite frontend as two completely independent processes connected strictly via REST APIs:
+
+```bash
+# Terminal 1: Start standalone Python REST API on http://127.0.0.1:8001
+npm run dev:backend
+
+# Terminal 2: Start standalone React + Vite frontend on http://localhost:3000 (proxied to :8001)
+npm install
+npm run dev:frontend
+```
+
+Or run them on separate origins without proxying (`VITE_API_BASE_URL=http://127.0.0.1:8001/api`):
+
+```bash
+# Terminal 1: AMR_ALLOWED_ORIGINS="http://localhost:5173" npm run dev:backend
+# Terminal 2: npm run dev:split
+```
+
+#### Option B: Single-Origin Gateway (One-Command Preview / PaaS)
+
 ```bash
 npm install
 npm run dev
 ```
 
-Express starts on `http://localhost:3000` (or `PORT`) and spawns the Python API on `http://127.0.0.1:8001`.
+Express starts on `http://localhost:3000` (or `PORT`) and proxies `/api/*`, `/health`, and `/ready` to Python (`http://127.0.0.1:8001` or `AMR_EXTERNAL_BACKEND_URL`).
 
 ### 3. Claim First-Run Administrator Account
 
@@ -113,6 +135,18 @@ On a fresh database:
 
 ## Production Build & Launch
 
+### Option A: Separate Containers via Docker Compose (Isolated Backend + Frontend)
+
+```bash
+export AMR_JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
+docker compose up --build -d
+```
+
+This builds `backend/Dockerfile` (`amr-nexus-backend` on port `8001` with persistent SQLite volume) and `Dockerfile.frontend` (`amr-nexus-frontend` Nginx static SPA on port `3000` forwarding `/api/`, `/health`, and `/ready` via HTTP). You can also build and host the frontend separately on any CDN/static host by compiling with `VITE_API_BASE_URL="https://api.amr.health.go.ke/api" npm run build`.
+
+### Option B: Single-Container Node Gateway
+
 ```bash
 # 1. Build static frontend assets into dist/
 npm run build
@@ -123,13 +157,16 @@ export AMR_ENV=production
 export AMR_JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
 
+# Optional: point gateway to an external standalone Python API instead of spawning locally
+# export AMR_EXTERNAL_BACKEND_URL="https://api.amr.health.go.ke"
+
 # Optional: non-interactive initial admin bootstrap, bootstrap guard token & SMTP alerts
 export AMR_BOOTSTRAP_ADMIN_EMAIL="admin@health.go.ke"
 export AMR_BOOTSTRAP_ADMIN_PASSWORD="<strong-12+-char-secret>"
 export AMR_BOOTSTRAP_TOKEN="<one-time-setup-token>"
 export AMR_SMTP_HOST="smtp.example.org"
 
-# 3. Start production gateway + Python API
+# 3. Start production gateway
 npm start
 ```
 
@@ -144,11 +181,15 @@ npm start
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `3000` | Public Express gateway HTTP port |
+| `PORT` | `3000` | Public frontend/gateway HTTP port |
+| `VITE_API_BASE_URL` | `/api` | Frontend build/runtime REST base URL (set to `https://api.example.org/api` for separate-origin CDN hosting) |
+| `VITE_BACKEND_URL` | `http://127.0.0.1:8001` | Target API origin used by Vite dev proxy (`npm run dev:frontend`) |
+| `AMR_EXTERNAL_BACKEND_URL` | `""` | Remote backend URL when running `server.ts` strictly as a proxy without spawning Python locally |
+| `AMR_SPAWN_BACKEND` | `true` | Set to `false` to disable spawning the Python API subprocess inside `server.ts` |
 | `NODE_ENV` | `development` | Express static (`production`) vs Vite middleware (`development`) |
 | `AMR_ENV` | `development` | Backend runtime profile (`development` or `production`) |
-| `AMR_BACKEND_HOST` | `127.0.0.1` | Internal Python API bind address |
-| `AMR_BACKEND_PORT` | `8001` | Internal Python API port |
+| `AMR_BACKEND_HOST` | `127.0.0.1` | Standalone Python API bind address |
+| `AMR_BACKEND_PORT` | `8001` | Standalone Python API port |
 | `AMR_DB_PATH` | `backend/data/amr_nexus.db` | SQLite database file path |
 | `AMR_BACKUP_DIR` | `backend/data/backups` | Online SQLite backup directory |
 | `AMR_DB_BACKUP_KEEP` | `7` | Number of recent backups retained on disk |
@@ -169,7 +210,18 @@ npm start
 
 ---
 
-## Verification & Quality Checks
+## Verification & NPM Scripts Reference
+
+| Script | Mode | Purpose |
+| --- | --- | --- |
+| `npm run dev:backend` | Decoupled | Starts standalone Python 3.11 REST API on `AMR_BACKEND_HOST:AMR_BACKEND_PORT` (`127.0.0.1:8001`) |
+| `npm run dev:frontend` | Decoupled | Starts standalone Vite SPA dev server (`:3000`) proxying `/api`, `/health`, `/ready` to `VITE_BACKEND_URL` |
+| `npm run dev:split` | Cross-Origin | Starts Vite SPA (`:5173`) talking directly to `http://127.0.0.1:8001/api` via CORS (`VITE_API_BASE_URL`) |
+| `npm run dev` | Gateway | Starts Express (`server.ts`) on `:3000`, proxying to `AMR_EXTERNAL_BACKEND_URL` or spawning Python locally |
+| `npm run build` | Production | Builds static SPA + Workbox PWA service worker into `dist/` |
+| `npm run preview:frontend` | Production SPA | Serves `dist/` standalone via Vite preview (`:3000`) with API proxy |
+| `npm start` | Gateway Prod | Serves `dist/` + proxies `/api/*` via `server.ts` (`NODE_ENV=production`) |
+| `npm run lint` | Verification | Runs strict TypeScript compiler check (`tsc --noEmit`) |
 
 ```bash
 # TypeScript type-checking
@@ -193,9 +245,10 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 ```text
 .
 ├── backend/
-│   ├── config.py                 # Immutable Settings dataclass & env validation
+│   ├── Dockerfile                # Standalone Python 3.11 API container (:8001) + /ready healthcheck
+│   ├── config.py                 # Immutable Settings dataclass & CORS/env validation
 │   ├── db.py                     # Thread-local WAL SQLite manager, migrations (001-003), backups, seeding
-│   ├── main.py                   # ThreadingHTTPServer API, RBAC, security headers, routing
+│   ├── main.py                   # ThreadingHTTPServer API, RBAC, CORS/security headers, routing
 │   ├── security.py               # scrypt hashing, password policy, HS256 JWT, rate limiter
 │   ├── ml/
 │   │   ├── train_model.py        # Leak-free pre-AST L2-Logistic + Interaction Stumps + Challenger trainer
@@ -212,25 +265,28 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │       ├── standards.py          # Standards registry, Magiorakos/BPPL classifier & biostatistics
 │       └── validation.py         # Typed JSON payload validators & InputValidationError
 ├── docs/
-│   ├── ARCHITECTURE.md           # System, database, clinical standards & ML architecture
-│   ├── API_REFERENCE.md          # Complete REST API & RBAC endpoint catalog
-│   ├── DEPLOYMENT_AND_SECURITY.md# Production checklist, backups, probes & DPA 2019 controls
-│   ├── ASSUMED_API_CONTRACT.md   # Public /welcome health probe contract
+│   ├── ARCHITECTURE.md           # Decoupled runtime, SQLite WAL, clinical standards & ML architecture
+│   ├── API_REFERENCE.md          # Complete REST API, CORS & RBAC endpoint catalog
+│   ├── DEPLOYMENT_AND_SECURITY.md# Multi-service & single-node deployment, backups & DPA 2019 runbook
+│   ├── ASSUMED_API_CONTRACT.md   # Public unauthenticated routes & bootstrap handshake contract
 │   └── IMAGE_CREDITS.md          # Self-hosted media provenance & replacement guide
 ├── public/images/                # Self-hosted WebP/JPEG responsive photography
 ├── src/
-│   ├── api/                      # Typed API client & endpoint registry
+│   ├── api/                      # Typed API client (VITE_API_BASE_URL) & endpoint registry
 │   ├── components/               # AppShell (with RouteErrorBoundary), auth guards, charts, maps
 │   ├── config/                   # Role metadata (roles.ts) & RBAC navigation (navigation.ts)
 │   ├── contexts/                 # AuthContext & in-memory JWT session state
 │   ├── design-system/            # ThemeProvider, tokens & UI primitives
 │   ├── lib/                      # Offline IndexedDB queue, CLSI preview, PDF export, stats helpers
 │   └── pages/                    # Public (/welcome, /login, /privacy) & protected modules
-├── server.ts                     # Express gateway, static/Vite mount & Python supervisor
+├── Dockerfile.frontend           # Multi-stage Vite build -> Nginx static SPA + API proxy container
+├── nginx.frontend.conf           # Standalone Nginx SPA & /api reverse-proxy server block
+├── docker-compose.yml            # Isolated backend (:8001) + frontend (:3000) service composition
+├── server.ts                     # Optional Express gateway, static/Vite mount & external proxy
 ├── serverFallback.ts             # Built-in Node.js JSON-store fallback runtime
-├── vite.config.ts                # Vite 8 + Tailwind v4 + VitePWA manifest/service-worker config
-├── .env.example                  # Server-side configuration template
-└── package.json                  # Scripts & frontend/gateway dependencies
+├── vite.config.ts                # Vite 8 + Tailwind v4 + VitePWA + standalone dev API proxy
+├── .env.example                  # Frontend & backend configuration template
+└── package.json                  # Decoupled & gateway scripts & dependencies
 ```
 
 ---
@@ -238,8 +294,9 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 ## Further Documentation
 
 - [**System & ML Architecture (`docs/ARCHITECTURE.md`)**](docs/ARCHITECTURE.md)
-- [**REST API & RBAC Reference (`docs/API_REFERENCE.md`)**](docs/API_REFERENCE.md)
+- [**REST API, CORS & RBAC Reference (`docs/API_REFERENCE.md`)**](docs/API_REFERENCE.md)
 - [**Production Deployment, Backups & Security (`docs/DEPLOYMENT_AND_SECURITY.md`)**](docs/DEPLOYMENT_AND_SECURITY.md)
+- [**Public Unauthenticated Contract (`docs/ASSUMED_API_CONTRACT.md`)**](docs/ASSUMED_API_CONTRACT.md)
 - [**Image Credits & Asset Guide (`docs/IMAGE_CREDITS.md`)**](docs/IMAGE_CREDITS.md)
 
 ---

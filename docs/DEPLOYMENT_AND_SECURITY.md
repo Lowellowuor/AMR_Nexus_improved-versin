@@ -63,14 +63,39 @@ On startup, `bootstrap_admin_from_env()` validates password strength (`validate_
 
 ---
 
-## 3. Reverse Proxy, TLS & Health Probes
+## 3. Decoupled Deployment Topologies, TLS, CORS & Health Probes
 
-Run `server.ts` behind a TLS-terminating reverse proxy (e.g., Nginx, Caddy, or Cloud Load Balancer):
+AMR Nexus supports independent deployment of the Frontend SPA and the Python API backend:
 
-- **TLS:** Terminate HTTPS at the proxy and forward `X-Forwarded-For` so login rate limiting (`LoginRateLimiter`) tracks distinct client IPs accurately.
-- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}` or `"amr-nexus-gateway"` during brief startup initialization).
+### Topology A: Isolated Two-Service Stack (`docker-compose.yml` or Kubernetes)
+
+- **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` on `0.0.0.0:8001` as non-root `amruser` with persistent SQLite WAL storage mounted at `/var/lib/amr-nexus` and an automated `HEALTHCHECK` against `GET /ready`.
+- **Frontend Container (`Dockerfile.frontend` + `nginx.frontend.conf`):** Serves pre-built static assets (`dist/`) via Nginx on port `3000` (`try_files $uri $uri/ /index.html`), forwarding `/api/`, `/health`, and `/ready` to `http://backend:8001` with `X-Forwarded-For` preserved.
+- **Startup Ordering:** `docker-compose.yml` gates frontend startup on `backend` passing `service_healthy`.
+
+### Topology B: Static CDN Frontend + Standalone API Host (Cross-Origin)
+
+1. Build the frontend targeting the remote API domain:
+   ```bash
+   VITE_API_BASE_URL="https://api.amr.health.go.ke/api" npm run build
+   ```
+2. Deploy `dist/` to any static edge host or CDN (`https://amr.health.go.ke`).
+3. Run `backend/main.py` behind HTTPS on `https://api.amr.health.go.ke` with:
+   ```bash
+   export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
+   ```
+4. Because authentication uses in-memory `Authorization: Bearer <jwt>` headers rather than cookies, cross-origin requests remain immune to CSRF while exposing `X-Request-Id` and `Retry-After` headers safely.
+
+### Topology C: Express Reverse Proxy Gateway (`server.ts`)
+
+Run `server.ts` behind a TLS-terminating reverse proxy (Nginx, Caddy, or Cloud Load Balancer). Set `AMR_EXTERNAL_BACKEND_URL="https://internal-api:8001"` to forward requests strictly over HTTP without spawning a local Python subprocess, or omit it for single-container hosting.
+
+### Health & Readiness Probes
+
+- **TLS:** Terminate HTTPS at the edge/proxy and forward `X-Forwarded-For` so `LoginRateLimiter` tracks distinct client IPs accurately.
+- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}`).
 - **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-empiric-ke-v3.0"}`) after SQLite WAL connectivity and ML artifact verification succeed.
-- **Public Landing Endpoint:** `/welcome` requires zero authentication and operates even if analytics tables contain `0` isolates.
+- **Public Landing Endpoint:** `/welcome` and `/privacy` require zero authentication and render statically even with an offline API or `0` isolates.
 
 ---
 

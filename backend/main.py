@@ -1063,7 +1063,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         if cors:
             self.send_header("Access-Control-Allow-Origin", cors)
             self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, X-Request-Id")
+            self.send_header("Access-Control-Expose-Headers", "X-Request-Id, X-Correlation-Id, Retry-After")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         if status != HTTPStatus.NO_CONTENT:
             self.send_header("Content-Type", "application/json; charset=utf-8")

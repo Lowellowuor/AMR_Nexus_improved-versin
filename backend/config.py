@@ -49,7 +49,11 @@ def _parse_bool(raw: str | None, default: bool) -> bool:
 
 def _parse_origins(raw: str | None, app_url: str | None) -> frozenset[str]:
     origins: set[str] = set()
-    default_origins = "http://localhost:3000,http://127.0.0.1:3000"
+    default_origins = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:4173,http://127.0.0.1:4173"
+    )
     for item in (raw or default_origins).split(","):
         cleaned = item.strip().rstrip("/")
         if cleaned and cleaned != "*":

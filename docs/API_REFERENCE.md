@@ -1,12 +1,19 @@
-# AMR Nexus — REST API & RBAC Reference
+# AMR Nexus — REST API, CORS & RBAC Reference
 
-All API endpoints are served under `/api/*` via the Express gateway (or directly on `http://127.0.0.1:8001`), except `/health` and `/ready` which are exposed at the root.
+AMR Nexus exposes a stateless JSON REST contract consumed exclusively by the React SPA (`src/api/client.ts`) and external LIS/DHIS2 integrations:
 
-Unless otherwise noted:
-- Authenticated endpoints require `Authorization: Bearer <jwt>`.
-- Every response includes `X-Request-Id`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
-- County-scoped users (`user.county != null`) are automatically restricted to their assigned county on surveillance queries and submissions.
-- Validation failures return `HTTP 422` (`{ "detail": "..." }`); RBAC denials return `HTTP 403` and record an `RBAC_ACCESS_DENIED` audit event.
+- **Base URLs:**
+  - **Standalone Backend:** `http://127.0.0.1:8001` (accepts both `/api/*` and bare `/...` paths transparently; `/health` and `/ready` are unauthenticated probes).
+  - **Proxied SPA (Vite / Nginx / `server.ts`):** `/api/*` with `/health` and `/ready` forwarded at root.
+  - **Cross-Origin SPA (`VITE_API_BASE_URL`):** Set `VITE_API_BASE_URL="https://api.amr.health.go.ke/api"` at frontend build time and include the SPA origin in `AMR_ALLOWED_ORIGINS`.
+- **CORS & Security Header Contract:**
+  - Preflight `OPTIONS` returns `HTTP 204` with `Vary: Origin`, `Access-Control-Allow-Origin` (strictly matched against `AMR_ALLOWED_ORIGINS`—never `*`), `Access-Control-Allow-Headers: Authorization, Content-Type, Accept, X-Request-Id`, `Access-Control-Expose-Headers: X-Request-Id, X-Correlation-Id, Retry-After`, and `Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS`.
+  - Every response includes `X-Request-Id`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
+- **Authentication, Scoping & Errors:**
+  - Authenticated endpoints require `Authorization: Bearer <jwt>` (stateless HS256 token stored in browser memory—zero cookies required, eliminating CSRF exposure).
+  - County-scoped users (`user.county != null`) are automatically restricted to their assigned county on surveillance queries and submissions.
+  - Offline sync submissions support `idempotency_key` deduplication (`POST /api/predict`).
+  - Validation failures return `HTTP 422` (`{ "detail": "..." }`); auth rate limits return `HTTP 429` + `Retry-After`; RBAC denials return `HTTP 403` and record an `RBAC_ACCESS_DENIED` audit event.
 
 ---
 

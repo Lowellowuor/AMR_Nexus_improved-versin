@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "dev:backend": "python3 -m backend.main",
+    "dev:frontend": "vite --port 3000 --host 0.0.0.0",
+    "dev:split": "VITE_API_BASE_URL=http://127.0.0.1:8001/api vite --port 5173 --host 0.0.0.0",
     "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:frontend": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

@@ -1,0 +1,37 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: amr-nexus-backend
+    ports:
+      - "8001:8001"
+    environment:
+      AMR_ENV: production
+      AMR_BACKEND_HOST: 0.0.0.0
+      AMR_BACKEND_PORT: 8001
+      AMR_JWT_SECRET: ${AMR_JWT_SECRET:?Set a 64-char hex AMR_JWT_SECRET before starting}
+      AMR_ALLOWED_ORIGINS: ${AMR_ALLOWED_ORIGINS:-http://localhost:3000}
+      AMR_SEED_DEMO_DATA: ${AMR_SEED_DEMO_DATA:-false}
+      AMR_DB_PATH: /var/lib/amr-nexus/amr_nexus.db
+      AMR_BACKUP_DIR: /var/lib/amr-nexus/backups
+    volumes:
+      - amr_sqlite_data:/var/lib/amr-nexus
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+    container_name: amr-nexus-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  amr_sqlite_data:
