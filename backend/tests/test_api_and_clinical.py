@@ -1,0 +1,280 @@
+"""
+End-to-end integration & clinical verification test suite for AMR Nexus backend.
+Runs against an isolated temporary SQLite database using Python's built-in unittest.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+_TMP_DIR = tempfile.TemporaryDirectory(prefix="amr_nexus_test_")
+_DB_PATH = Path(_TMP_DIR.name) / "test_amr_nexus.db"
+_BACKUP_DIR = Path(_TMP_DIR.name) / "backups"
+
+os.environ["AMR_ENV"] = "development"
+os.environ["AMR_SEED_DEMO_DATA"] = "true"
+os.environ["AMR_DB_PATH"] = str(_DB_PATH)
+os.environ["AMR_BACKUP_DIR"] = str(_BACKUP_DIR)
+os.environ["AMR_JWT_SECRET"] = "test_secret_key_for_amr_nexus_verification_0123456789"
+os.environ["AMR_ALLOWED_ORIGINS"] = "http://localhost:3000,http://localhost:5173"
+
+from backend.db import db_manager  # noqa: E402
+from backend.main import AmrRequestHandler  # noqa: E402
+
+
+class AmrApiIntegrationTests(unittest.TestCase):
+    server: ThreadingHTTPServer
+    thread: threading.Thread
+    base_url: str
+    admin_token: str
+    viewer_token: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        db_manager.initialize()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), AmrRequestHandler)
+        port = cls.server.server_address[1]
+        cls.base_url = f"http://127.0.0.1:{port}"
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+        # Claim first-run admin account via bootstrap endpoint
+        status, boot = cls._request("GET", "/api/auth/bootstrap-status")
+        assert status == 200 and boot["needs_setup"] is True
+
+        status, created = cls._request(
+            "POST",
+            "/api/auth/bootstrap-admin",
+            body={
+                "email": "lead.admin@amrnexus.ke",
+                "full_name": "Lead Surveillance Admin",
+                "password": "Strong#AmrPassword2026!",
+            },
+        )
+        assert status == 201
+        cls.admin_token = created["access_token"]
+
+        # Create a read-only viewer to verify RBAC enforcement
+        status, viewer_res = cls._request(
+            "POST",
+            "/api/admin/users",
+            token=cls.admin_token,
+            body={
+                "email": "observer@amrnexus.ke",
+                "full_name": "National Viewer",
+                "role": "viewer",
+                "password": "Viewer#StrongPass2026!",
+            },
+        )
+        assert status == 201
+        # Complete forced temporary password change for viewer
+        _, login_v = cls._request(
+            "POST",
+            "/api/auth/login",
+            body={"email": "observer@amrnexus.ke", "password": "Viewer#StrongPass2026!"},
+        )
+        st_fc, forced_v = cls._request(
+            "POST",
+            "/api/user/force-change-password",
+            token=login_v["access_token"],
+            body={"new_password": "Viewer#RotatedPass2026!"},
+        )
+        assert st_fc == 200 and forced_v["status"] == "password_updated"
+        st_lv2, login_v2 = cls._request(
+            "POST",
+            "/api/auth/login",
+            body={"email": "observer@amrnexus.ke", "password": "Viewer#RotatedPass2026!"},
+        )
+        assert st_lv2 == 200
+        cls.viewer_token = login_v2["access_token"]
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        db_manager.close_all()
+        _TMP_DIR.cleanup()
+
+    @classmethod
+    def _request(
+        cls,
+        method: str,
+        path: str,
+        *,
+        token: str | None = None,
+        body: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, Any]:
+        raw = json.dumps(body).encode("utf-8") if body is not None else None
+        req = urllib.request.Request(f"{cls.base_url}{path}", data=raw, method=method)
+        req.add_header("Accept", "application/json")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        if raw is not None:
+            req.add_header("Content-Type", "application/json")
+        if headers:
+            for k, v in headers.items():
+                req.add_header(k, v)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                text = resp.read().decode("utf-8")
+                return resp.status, (json.loads(text) if text else None)
+        except urllib.error.HTTPError as err:
+            text = err.read().decode("utf-8")
+            return err.code, (json.loads(text) if text else None)
+
+    def test_health_readiness_and_bootstrap_lock(self) -> None:
+        st_h, health = self._request("GET", "/health")
+        self.assertEqual(st_h, 200)
+        self.assertEqual(health["status"], "ok")
+        self.assertEqual(health["service"], "amr-nexus-python-api")
+
+        st_r, ready = self._request("GET", "/ready")
+        self.assertEqual(st_r, 200)
+        self.assertEqual(ready["db"], "ok")
+
+        # Bootstrap must be permanently locked after first admin exists
+        st_b, _ = self._request(
+            "POST",
+            "/api/auth/bootstrap-admin",
+            body={
+                "email": "attacker@example.com",
+                "full_name": "Rogue User",
+                "password": "Rogue#Password2026!",
+            },
+        )
+        self.assertEqual(st_b, 403)
+
+    def test_cors_preflight_allowlist_and_rejection(self) -> None:
+        req_ok = urllib.request.Request(f"{self.base_url}/api/standards", method="OPTIONS")
+        req_ok.add_header("Origin", "http://localhost:5173")
+        with urllib.request.urlopen(req_ok, timeout=5) as resp:
+            self.assertEqual(resp.status, 204)
+            self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173")
+            self.assertIn("X-Request-Id", resp.headers.get("Access-Control-Expose-Headers", ""))
+
+        req_bad = urllib.request.Request(f"{self.base_url}/api/standards", method="OPTIONS")
+        req_bad.add_header("Origin", "https://untrusted.example.com")
+        with urllib.request.urlopen(req_bad, timeout=5) as resp:
+            self.assertIsNone(resp.headers.get("Access-Control-Allow-Origin"))
+
+    def test_rbac_blocks_viewer_writes_and_admin_endpoints(self) -> None:
+        st_pred, _ = self._request(
+            "POST",
+            "/api/predict",
+            token=self.viewer_token,
+            body={"county": "Nairobi", "pathogen": "Escherichia coli"},
+        )
+        self.assertEqual(st_pred, 403)
+
+        st_admin, _ = self._request("GET", "/api/admin/users", token=self.viewer_token)
+        self.assertEqual(st_admin, 403)
+
+    def test_clsi_intrinsic_rule_and_idempotent_predict(self) -> None:
+        st_ast, ast_res = self._request(
+            "POST",
+            "/api/ast/interpret",
+            token=self.admin_token,
+            body={
+                "pathogen": "Klebsiella pneumoniae",
+                "antibiotic_tested": "Ampicillin",
+                "antibiotic_class": "Penicillin",
+                "sir_result": "S",
+                "specimen_type": "Blood",
+                "sector": "Human",
+            },
+        )
+        self.assertEqual(st_ast, 200)
+        self.assertTrue(ast_res["requires_lab_verification"])
+        self.assertTrue(any(f["code"] == "INTRINSIC_RESISTANCE_CONFLICT" for f in ast_res["flags"]))
+
+        idem = "idem_unit_test_001"
+        payload = {
+            "patient_id_hash": "pt_ke_test_991",
+            "county": "Nairobi",
+            "sub_county": "Westlands",
+            "facility_name": "Kenyatta National Hospital",
+            "facility_type": "National Referral Hospital",
+            "sector": "Human",
+            "specimen_type": "Blood",
+            "pathogen": "Klebsiella pneumoniae",
+            "test_method": "VITEK 2",
+            "antibiotic_tested": "Ceftriaxone",
+            "antibiotic_class": "3rd Gen Cephalosporin",
+            "sir_result": "R",
+            "prior_antibiotic_use": "yes",
+            "hospitalization": "yes",
+            "ward_type": "ICU",
+            "idempotency_key": idem,
+        }
+        st1, p1 = self._request("POST", "/api/predict", token=self.admin_token, body=payload)
+        st2, p2 = self._request("POST", "/api/predict", token=self.admin_token, body=payload)
+        self.assertEqual(st1, 201)
+        self.assertIn(st2, (200, 201))
+        self.assertEqual(p1["id"], p2["id"])
+        self.assertIn("shap_contributions", p1)
+
+    def test_antibiogram_guidance_interop_reports_and_ml_endpoints(self) -> None:
+        st_ab, ab = self._request(
+            "GET",
+            "/api/analytics/antibiogram?county=Nairobi&deduplicate=true",
+            token=self.admin_token,
+        )
+        self.assertEqual(st_ab, 200)
+        self.assertIn("matrix", ab)
+
+        st_g, guidance = self._request(
+            "POST",
+            "/api/guidance",
+            token=self.admin_token,
+            body={
+                "syndrome": "UTI",
+                "county": "Nairobi",
+                "sector": "Human",
+                "pathogen": "Escherichia coli",
+                "specimen_type": "Urine",
+                "renal_impairment": True,
+            },
+        )
+        self.assertEqual(st_g, 200)
+        self.assertIn("pk_pd_exclusions", guidance)
+        self.assertIn("antibiogram_grounded_options", guidance)
+
+        st_dry, dry = self._request(
+            "POST",
+            "/api/interop/whonet",
+            token=self.admin_token,
+            body={
+                "text": "PATIENT_ID,ORGANISM,SPEC_TYPE,DATE_SPEC,WARD,INSTITUTION,COUNTY,CRO_NM\npt_dry_9,kpn,bl,2026-12-01,ICU,KNH,Nairobi,32",
+                "dry_run": True,
+            },
+        )
+        self.assertEqual(st_dry, 200)
+        self.assertTrue(dry["dry_run"])
+        self.assertGreaterEqual(dry["parsed_count"], 1)
+
+        st_rep, rep = self._request(
+            "GET",
+            "/api/analytics/report_preview?template=quarterly_policy",
+            token=self.admin_token,
+        )
+        self.assertEqual(st_rep, 200)
+        self.assertIn("headline_metrics", rep)
+
+        st_ml, ml_disc = self._request("GET", "/api/ml/discrepancies", token=self.admin_token)
+        self.assertEqual(st_ml, 200)
+        self.assertIn("dca_curve", ml_disc)
+        self.assertIn("retrain_readiness", ml_disc)
+
+
+if __name__ == "__main__":
+    unittest.main()

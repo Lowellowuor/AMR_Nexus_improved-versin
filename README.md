@@ -76,22 +76,30 @@ Access is enforced both in the UI router (`src/config/navigation.ts`, `src/App.t
 
 ---
 
-## Quick Start (Local Development)
+## Quick Start (Running Locally)
 
-### Prerequisites
+### 1. System Prerequisites & Requirements
 
-- **Node.js** `>= 20` (tested on `v22.x`) and `npm`
-- **Python** `>= 3.11` (uses Python standard library only; no external `pip` packages required)
+Verify the following tools are installed on macOS, Linux, or Windows (WSL2 recommended):
 
-### 1. Configure Environment
+| Requirement | Minimum Version | Why It Is Needed | Verify Command |
+| --- | --- | --- | --- |
+| **Node.js & npm** | Node `>= 20.x` (tested on `22.x`), npm `>= 10` | Compiles React 19 + TypeScript + Vite SPA, runs frontend tests (`tsx`), and optional gateway | `node -v && npm -v` |
+| **Python** | Python `>= 3.11` (with built-in `sqlite3`) | Runs the standalone backend REST API, ML engine, and backend `unittest` suite (**zero external `pip` packages required**) | `python3 --version` |
+| **Free Ports** | `8001` (Backend API), `3000` (Frontend) | Default ports for decoupled backend (`8001`) and frontend (`3000`) or `5173` in split CORS mode | `lsof -i :3000 -i :8001` |
+| **Disk & Memory** | `>= 512 MB` RAM, `>= 300 MB` free disk | Stores `node_modules`, Vite build artifacts, and WAL SQLite data/backups | — |
+| **Docker** *(optional)* | Docker Engine `24+` + Compose v2 | Only required if running isolated production containers (`docker compose up`) | `docker compose version` |
+
+### 2. Configure Environment & Dependencies
 
 ```bash
 cp .env.example .env
+npm install
 ```
 
-In development (`AMR_ENV="development"`), the backend automatically seeds the Kenyan surveillance reference catalog and realistic demonstration records (`AMR_SEED_DEMO_DATA` defaults to `true` in dev and `false` in production). **No hardcoded user accounts or passwords are ever seeded.**
+In development (`AMR_ENV="development"`), the backend automatically initializes the SQLite schema, seeds Kenyan reference catalogs, and populates realistic synthetic demonstration isolates (`AMR_SEED_DEMO_DATA` defaults to `true` in dev and `false` in production). **No hardcoded user accounts or passwords are ever seeded.**
 
-### 2. Install & Launch
+### 3. Launch Locally (Choose Your Mode)
 
 #### Option A: Decoupled Backend + Frontend (Recommended for Microservice / Local Separation)
 
@@ -122,7 +130,7 @@ npm run dev
 
 Express starts on `http://localhost:3000` (or `PORT`) and proxies `/api/*`, `/health`, and `/ready` to Python (`http://127.0.0.1:8001` or `AMR_EXTERNAL_BACKEND_URL`).
 
-### 3. Claim First-Run Administrator Account
+### 4. Claim First-Run Administrator Account
 
 On a fresh database:
 
@@ -210,10 +218,18 @@ npm start
 
 ---
 
-## Verification & NPM Scripts Reference
+## Automated Test Suite & Verification Checks
 
-| Script | Mode | Purpose |
+AMR Nexus ships with **zero-external-dependency automated tests** for both tiers:
+
+- **Backend Integration & Clinical Verification (`backend/tests/test_api_and_clinical.py`):** Runs against an isolated temporary SQLite database (never touching live workspace data) and validates `/health`, `/ready`, `/auth/bootstrap-admin` one-time lock, RBAC role blocking, strict CORS allowlists, CLSI M100 intrinsic-resistance checks, idempotent `/predict` ingestion, CLSI M39 antibiograms, PK/PD clinical guidance, WHONET dry-run parsing, report previews, and ML Decision-Curve Analysis (`/ml/discrepancies`).
+- **Frontend Unit Tests (`tests/frontend/clinicalRules.test.ts`):** Validates client-side CLSI M100 rules, specimen-agent mismatches, Magiorakos MDR panel classification, and decoupled REST endpoint definitions.
+
+| Script | Mode / Scope | Purpose |
 | --- | --- | --- |
+| `npm test` | Full Suite | Runs both `test:backend` (`unittest`) and `test:frontend` (`tsx --test`) |
+| `npm run test:backend` | Backend API | Executes isolated Python integration & clinical rule tests (`-v`) |
+| `npm run test:frontend` | Frontend Logic | Executes TypeScript unit tests via Node test runner + `tsx` |
 | `npm run dev:backend` | Decoupled | Starts standalone Python 3.11 REST API on `AMR_BACKEND_HOST:AMR_BACKEND_PORT` (`127.0.0.1:8001`) |
 | `npm run dev:frontend` | Decoupled | Starts standalone Vite SPA dev server (`:3000`) proxying `/api`, `/health`, `/ready` to `VITE_BACKEND_URL` |
 | `npm run dev:split` | Cross-Origin | Starts Vite SPA (`:5173`) talking directly to `http://127.0.0.1:8001/api` via CORS (`VITE_API_BASE_URL`) |
@@ -224,6 +240,9 @@ npm start
 | `npm run lint` | Verification | Runs strict TypeScript compiler check (`tsc --noEmit`) |
 
 ```bash
+# Run full backend + frontend automated test suite
+npm test
+
 # TypeScript type-checking
 npm run lint
 
@@ -264,6 +283,8 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │       ├── notifications.py      # SMTP STARTTLS + SQLite notification gateway
 │       ├── standards.py          # Standards registry, Magiorakos/BPPL classifier & biostatistics
 │       └── validation.py         # Typed JSON payload validators & InputValidationError
+│   └── tests/
+│       └── test_api_and_clinical.py  # Isolated backend integration, RBAC, CORS & clinical tests
 ├── docs/
 │   ├── ARCHITECTURE.md           # Decoupled runtime, SQLite WAL, clinical standards & ML architecture
 │   ├── API_REFERENCE.md          # Complete REST API, CORS & RBAC endpoint catalog
@@ -279,6 +300,9 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │   ├── design-system/            # ThemeProvider, tokens & UI primitives
 │   ├── lib/                      # Offline IndexedDB queue, CLSI preview, PDF export, stats helpers
 │   └── pages/                    # Public (/welcome, /login, /privacy) & protected modules
+├── tests/
+│   └── frontend/
+│       └── clinicalRules.test.ts # Client CLSI M100, Magiorakos MDR & endpoint contract tests
 ├── Dockerfile.frontend           # Multi-stage Vite build -> Nginx static SPA + API proxy container
 ├── nginx.frontend.conf           # Standalone Nginx SPA & /api reverse-proxy server block
 ├── docker-compose.yml            # Isolated backend (:8001) + frontend (:3000) service composition
