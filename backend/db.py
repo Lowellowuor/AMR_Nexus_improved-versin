@@ -528,6 +528,7 @@ def run_migrations(conn: sqlite3.Connection) -> None:
             ("priority_phenotypes_json", "TEXT NOT NULL DEFAULT '[]'"),
             ("idempotency_key", "TEXT"),
             ("ast_panel_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("ml_meta_json", "TEXT NOT NULL DEFAULT '{}'"),
         ]
         for col_name, col_def in additive_pred_cols:
             if col_name not in pred_cols:

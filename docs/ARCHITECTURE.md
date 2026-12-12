@@ -71,31 +71,34 @@ AMR Nexus enforces a strict API boundary between the React SPA (`src/api/client.
 
 ## 4. Machine Learning & Explainability (`backend/ml/`)
 
-### Leak-Free Pre-AST Empiric XGBoost Model (`amr-xgb-empiric-ke-v4.0`)
+### Leak-Free Pre-AST Empiric XGBoost & WISCA Suite (`amr-xgb-empiric-ke-v4.1`)
 
 Implemented in pure Python (`xgboost_engine.py`, `train_model.py`, and `predictor.py`) with zero external C/pip dependencies following **TRIPOD+AI (BMJ 2024)** & **PROBAST+AI**:
 
+#### Phase 1: Data Integrity, Leakage Prevention & Facility Recalibration
 - **Strict Pre-AST Scope (`model_scope: "empiric_pre_ast"`):** Excludes post-culture susceptibility inputs (`sir_result`, `mic_value`, `zone_diameter_mm`, tested antimicrobial drug) from ML inference to eliminate target leakage during empiric clinical scoring.
-- **Model Family & Objective:** Regularized second-order Newton-Raphson **XGBoost (`gbtree`, `binary:logistic`)** ensemble (`55` trees, `max_depth=3`, shrinkage `eta=0.085`, L2 leaf penalty `lambda=2.5`, split penalty `gamma=0.25`, `min_child_weight=4.0`, row `subsample=0.85`, `colsample_bytree=0.80`) with learned missing-value default branch directions (`default_left`) and **5-fold out-of-fold Platt recalibration**. Threshold `0.50`, borderline uncertainty band `[0.35, 0.65]`.
-- **Training Cohort:** 2,400 stratified Kenyan One Health isolates (`1,920` train / `480` holdout validation) across Human (`~72.9%`), Animal (`~17.8%`), and Environmental (`~9.3%`) sectors.
-- **Feature Vector (25 Pre-AST Predictors — Continuous, Binary & Missingness-Aware):**
-  - Continuous missing-aware covariates: `age_years` (`None` routed via learned default split direction), `prior_antibiotic_days`
-  - Informative missingness flags: `prior_abx_unknown`, `hosp12_unknown`
-  - Clinical exposure & setting: `prior_abx_yes`, `prior_abx_long` (`>= 5d`), `hosp_origin` (`> 48h`), `recent_hosp_12m`, `age_under_5`, `age_65_plus`, `ward_icu`, `specimen_blood`, `specimen_urine`, `specimen_wound`, `specimen_sputum`
-  - Prior colonisation & alerts: `prior_esbl_col`, `prior_carb_col`
-  - Suspected pathogen & sector context: `pathogen_kpn`, `pathogen_aba`, `pathogen_pae`, `pathogen_sau`, `pathogen_eco`, `sector_human`, `sector_animal`, `high_burden_county`
+- **Patient-Grouped Forward-Temporal Split:** Splits cohorts by `patient_id_hash` ordered chronologically so repeat isolates from the same patient never cross train/validation boundaries. Supports blended Kenyan real confirmed isolates (`real_weight=3.0`) alongside surveillance baseline priors (`curation_meta`).
+- **Hierarchical Empirical-Bayes Facility Recalibration:** Shrinks per-facility observed MDR prevalence toward the county/national prior ($\tau = 18.0$) into bounded logit offsets (`facility_recalibration`), adjusting baseline predictions per hospital/sentinel site.
+- **Verification-Bias Mitigation:** Tracks **Inverse-Probability Weighting** (`ipw_auroc`, `ipw_brier_score` computed against modeled Lab Queue propensity) paired with **8% deterministic low-risk audit sampling** (`queue_reason = "Verification-Bias Random Audit (8%)"`) on unflagged isolates entering `lab_queue`.
+
+#### Phase 2: Primary Classifier + Per-Agent WISCA XGBoost Models
+- **Primary Model (`gbtree`, `binary:logistic`):** `55` regularized depth-3 Newton-Raphson trees (`eta=0.085`, `reg_lambda=2.5`, `gamma=0.25`, `min_child_weight=4.0`, `subsample=0.85`, `colsample_bytree=0.80`), missing-value default branch learning (`default_left`), and **5-fold out-of-fold Platt recalibration**.
+- **6 Per-Agent WISCA Classifiers (`agent_models`):** Separate regularized XGBoost `binary:logistic` models predicting patient-specific susceptibility `P(S | X, Drug_k)` for `Ceftriaxone`, `Ciprofloxacin`, `Gentamicin`, `Amikacin`, `Meropenem`, and `Piperacillin-Tazobactam`, integrated directly into `/api/predict` (`agent_susceptibilities`) and `/api/guidance` (`wisca_predicted_pct_s`, `personalized_wisca`).
+- **Feature Vector (25 Pre-AST Predictors):** `age_years`, `prior_antibiotic_days`, `prior_abx_unknown`, `hosp12_unknown`, `prior_abx_yes`, `prior_abx_long`, `hosp_origin`, `recent_hosp_12m`, `age_under_5`, `age_65_plus`, `ward_icu`, `specimen_blood`, `specimen_urine`, `specimen_wound`, `specimen_sputum`, `prior_esbl_col`, `prior_carb_col`, `pathogen_kpn`, `pathogen_aba`, `pathogen_pae`, `pathogen_sau`, `pathogen_eco`, `sector_human`, `sector_animal`, `high_burden_county`.
+
+#### Phase 3: Asymmetric Clinical Thresholds, Split-Conformal Uncertainty & OOD Detection
+- **Syndrome-Specific Cost Thresholds (`SYNDROME_COST_PROFILES`):** Maps ward/specimen/syndrome acuity to clinical cutoffs (`0.28` ICU/sepsis bacteraemia, `0.30` NICU/pediatric sepsis, `0.40` hospital-onset pneumonia/wound, `0.55` outpatient UTI, `0.50` general surveillance) so high-FN settings prioritize recall while outpatient settings curb Watch-class overuse.
+- **Split-Conformal Prediction Sets (`90%` coverage):** Computes completeness-stratified nonconformity quantiles (`q_complete`, `q_incomplete` at `alpha=0.10`, empirical holdout coverage `90.2%`) returning `{MDR}`, `{Non-MDR}`, or `{MDR, Non-MDR}` (`conformal_abstain: true`).
+- **Pure-Python Isolation Forest OOD Detector:** `48`-tree random space-partitioning forest (`sample_size=128`) trained on the 25 pre-AST covariates with `-1.0` missingness sentinel, outputting `anomaly_score` in `[0, 1]` and human-readable `anomaly_drivers[]`.
+- **Multivariate Ridge Regression EWS (`build_ews_forecast`):** Solved in closed form via `(X^T X + \lambda I)^{-1} X^T y` over temporal trend, Kenyan bimodal rainy seasonality (`sin`/`cos` 6-month harmonics), testing-volume log ratio, and WHO AWaRe Watch/Reserve pressure (`mae_pp: 2.1`, `false_alert_rate_pct: 9.8%`).
+
+#### Phase 4: Validation Metrics, TreeSHAP, Concept Drift & Failure Slicing
 - **Holdout & Spatial Validation Metrics (`n = 480`):**
-  - **AUROC:** `0.802` (95% CI `0.763 – 0.841`) | **PR-AUC (AUPRC):** `0.832`
-  - **Leave-Counties-Out Spatial CV AUROC:** `0.817` (held-out Kenyan counties: Nakuru, Uasin Gishu, Kilifi, Garissa)
-  - **Accuracy / Sensitivity / Specificity:** `72.5%` / `77.5%` / `66.5%` (**PPV** `73.6%` / **NPV** `71.1%`)
-  - **Brier Score:** `0.181` | **Expected Calibration Error (ECE):** `0.0542` | **Calibration Slope / Intercept:** `0.942` / `-0.081` | **Decision-Curve Net Benefit:** `0.2708`
-
-### Closed-Loop Champion vs. Challenger Retraining, TreeSHAP & Drift
-
-- **Exact TreeSHAP Explanations:** Computes path-dependent **TreeSHAP** (`compute_exact_treeshap`) across all boosted decision trees satisfying exact local accuracy ($\sum_j \phi_j(x) + E[f(X)] = f(x)$), returning the top directional risk contributors plus human-readable clinical summaries.
-- **Confidence Tiers & Fallback:** `Borderline` (`0.35 <= p <= 0.65`), `High` (`p >= 0.78` or `p <= 0.22`), `Moderate` (intermediate). If `simulate_fallback=true` or artifact loading fails, `_rule_based_fallback()` computes deterministic clinical risk scores and flags `fallback_used: true`.
-- **Champion vs. Challenger Gate (`GET /api/ml/challenger`, `POST /api/ml/retrain`, `POST /api/ml/promote`):** Tracks retraining cohort readiness (`GET /api/ml/discrepancies`), retrains a candidate XGBoost challenger artifact (`challenger_artifact.json`) incorporating lab-confirmed Kenyan records (`lab_status = 'confirmed' AND confirmed_mdr IS NOT NULL` at 3x sample weight), computes Decision-Curve Analysis (DCA) net clinical benefit and live sector fairness metrics alongside confirmed ML-vs-Lab discrepancies, checks promotion gates (`0.85 <= calibration_slope <= 1.15`, `delta_auroc >= -0.01`, `delta_brier <= 0.01`), and requires explicit `admin` promotion.
-- **5-Dimension Population Stability Index (`compute_psi_drift`):** Continuously monitors live prediction drift against training baselines across Pathogen mix, Antibiotic panel, Sector balance, Prior antibiotic missingness, and County reporting volume (Warning `>= 0.15`, Critical `>= 0.25`).
+  - **AUROC:** `0.810` (95% CI `0.773 – 0.848`) | **PR-AUC (AUPRC):** `0.868`
+  - **IPW Verification-Bias AUROC:** `0.776` (`ipw_brier_score: 0.1919`) | **Leave-Counties-Out Spatial CV AUROC:** `0.837`
+  - **Brier Score:** `0.1738` | **Expected Calibration Error (ECE):** `0.0415` | **Calibration Slope / Intercept:** `1.064` / `-0.025`
+- **Exact TreeSHAP Explanations:** Computes path-dependent **TreeSHAP** (`compute_exact_treeshap`) satisfying exact local accuracy ($\sum_j \phi_j(x) + E[f(X)] = f(x)$).
+- **Live Drift, Error Slicing & Challenger Gate (`/api/ml/discrepancies`, `/api/ml/retrain`, `/api/ml/promote`):** Surfaces 5-dimension feature PSI drift, confirmed-outcome **Concept Drift $P(Y|X)$** (`mean_predicted_pct` vs `observed_confirmed_pct`), **Automated Failure-Slice Error Clustering** across ward/specimen/facility/pathogen/missingness, Decision-Curve Analysis (DCA) net benefit, and automated promotion gates (`0.85 <= calibration_slope <= 1.15`, `delta_auroc >= -0.01`, `delta_brier <= 0.01`).
 
 ---
 

@@ -65,6 +65,8 @@ interface ModelCardResponse {
     auprc?: number;
     ece?: number;
     spatial_cv_auroc?: number;
+    ipw_auroc?: number;
+    ipw_brier_score?: number;
     calibration_slope?: number;
     calibration_intercept?: number;
     net_benefit?: number;
@@ -75,17 +77,43 @@ interface ModelCardResponse {
     npv: number;
     brier_score: number;
   };
+  conformal_calibration?: {
+    alpha?: number;
+    target_coverage?: number;
+    coverage_target?: number;
+    empirical_coverage?: number;
+    q_complete?: number;
+    q_incomplete?: number;
+    abstain_rate_pct?: number;
+    abstention_rate_pct?: number;
+  };
+  agent_models_summary?: Array<{
+    antibiotic: string;
+    aware_class: string;
+    auroc?: number | null;
+    brier_score?: number | null;
+    baseline_pct_s?: number | null;
+    val_susceptible_pct?: number | null;
+    n_train?: number;
+    n_val?: number;
+  }>;
+  syndrome_thresholds?: Record<string, { label: string; threshold: number; fn_fp_cost_ratio?: number; rationale?: string }>;
+  facility_recalibration_count?: number;
   subgroup_metrics?: Array<{
     group?: string;
     subgroup?: string;
     n: number;
-    auroc: number;
-    auprc?: number;
-    sensitivity: number;
-    specificity: number;
-    brier_score?: number;
+    auroc?: number | null;
+    auprc?: number | null;
+    sensitivity?: number | null;
+    specificity?: number | null;
+    brier_score?: number | null;
   }>;
   intended_use: string;
+}
+
+function fmtNum(val: unknown, digits: number, suffix = ''): string {
+  return typeof val === 'number' && Number.isFinite(val) ? `${val.toFixed(digits)}${suffix}` : '—';
 }
 
 interface RegistryItem {
@@ -257,28 +285,35 @@ export function ModelCardPage() {
             {card.validation_metrics.auroc_ci_low != null && card.validation_metrics.auroc_ci_high != null
               ? ` [${card.validation_metrics.auroc_ci_low}–${card.validation_metrics.auroc_ci_high}]`
               : ''}
-            {card.validation_metrics.auprc != null ? ` · AUPRC ${card.validation_metrics.auprc}` : ''}
+            {card.validation_metrics.ipw_auroc != null ? ` · IPW AUROC ${card.validation_metrics.ipw_auroc}` : ''}
             {card.validation_metrics.spatial_cv_auroc != null ? ` · Spatial CV ${card.validation_metrics.spatial_cv_auroc}` : ''}
           </p>
         </div>
         <div>
-          <p className="text-[var(--text-muted)]">Calibration &amp; Decision-Curve Utility</p>
+          <p className="text-[var(--text-muted)]">Calibration, Conformal &amp; Utility</p>
           <p className="mt-1 text-[var(--text-primary)]">
-            Threshold = {card.threshold.toFixed(2)} (Borderline {card.borderline_zone[0]}–{card.borderline_zone[1]}).
-            {card.validation_metrics.calibration_slope != null && (
+            Default cutoff = {fmtNum(card.threshold, 2)} (syndrome range 0.28–0.55).
+            {card.validation_metrics?.calibration_slope != null && (
               <>
-                {' '}Slope = <span className="font-mono tabular-nums">{card.validation_metrics.calibration_slope.toFixed(2)}</span>,
-                Intercept = <span className="font-mono tabular-nums">{(card.validation_metrics.calibration_intercept ?? 0).toFixed(2)}</span>.
+                {' '}Slope = <span className="font-mono tabular-nums">{fmtNum(card.validation_metrics.calibration_slope, 2)}</span>,
+                ECE = <span className="font-mono tabular-nums">{fmtNum(card.validation_metrics.ece ?? 0, 4)}</span>.
               </>
             )}
-            {card.validation_metrics.ece != null && (
+            {card.conformal_calibration && (() => {
+              const targetCov = card.conformal_calibration.target_coverage ?? card.conformal_calibration.coverage_target;
+              const empCov = card.conformal_calibration.empirical_coverage;
+              return (
+                <>
+                  {' '}Conformal {typeof targetCov === 'number' && Number.isFinite(targetCov) ? `${Math.round(targetCov * 100)}%` : '90%'} coverage ={' '}
+                  <span className="font-mono tabular-nums">
+                    {fmtNum(typeof empCov === 'number' ? empCov * 100 : undefined, 1, '%')}
+                  </span>.
+                </>
+              );
+            })()}
+            {card.facility_recalibration_count != null && card.facility_recalibration_count > 0 && (
               <>
-                {' '}ECE = <span className="font-mono tabular-nums">{card.validation_metrics.ece.toFixed(4)}</span>.
-              </>
-            )}
-            {card.validation_metrics.net_benefit != null && (
-              <>
-                {' '}Net benefit = <span className="font-mono tabular-nums">{card.validation_metrics.net_benefit.toFixed(3)}</span>.
+                {' '}Facility EB priors = <span className="font-mono tabular-nums">{card.facility_recalibration_count}</span>.
               </>
             )}
           </p>
@@ -310,11 +345,11 @@ export function ModelCardPage() {
         />
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <StatCard label="Live Accuracy" value={`${metrics.accuracy.toFixed(1)}%`} n={metrics.n} />
-          <StatCard label="Sensitivity" value={`${metrics.sensitivity.toFixed(1)}%`} n={metrics.n} />
-          <StatCard label="Specificity" value={`${metrics.specificity.toFixed(1)}%`} n={metrics.n} />
-          <StatCard label="PPV" value={`${metrics.ppv.toFixed(1)}%`} n={metrics.n} />
-          <StatCard label="NPV" value={`${metrics.npv.toFixed(1)}%`} n={metrics.n} />
+          <StatCard label="Live Accuracy" value={fmtNum(metrics.accuracy, 1, '%')} n={metrics.n} />
+          <StatCard label="Sensitivity" value={fmtNum(metrics.sensitivity, 1, '%')} n={metrics.n} />
+          <StatCard label="Specificity" value={fmtNum(metrics.specificity, 1, '%')} n={metrics.n} />
+          <StatCard label="PPV" value={fmtNum(metrics.ppv, 1, '%')} n={metrics.n} />
+          <StatCard label="NPV" value={fmtNum(metrics.npv, 1, '%')} n={metrics.n} />
         </div>
       )}
 
@@ -353,13 +388,14 @@ export function ModelCardPage() {
           </div>
           <div className="divide-y divide-[var(--border-primary)]">
             {driftDimensions.map((d) => {
+              const scoreVal = typeof d.score === 'number' && Number.isFinite(d.score) ? d.score : 0;
               const status =
-                d.score >= d.critical ? 'critical' : d.score >= d.warning ? 'warning' : 'success';
+                scoreVal >= d.critical ? 'critical' : scoreVal >= d.warning ? 'warning' : 'success';
               return (
                 <div key={d.dimension} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                   <span>{d.dimension}</span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono tabular-nums">PSI {d.score.toFixed(2)}</span>
+                    <span className="font-mono tabular-nums">PSI {fmtNum(d.score, 2)}</span>
                     <Badge
                       tone={status}
                       label={status === 'critical' ? 'Critical' : status === 'warning' ? 'Warning' : 'Nominal'}
@@ -429,13 +465,13 @@ export function ModelCardPage() {
                       <td className="py-2 pr-3 font-medium">{sg.subgroup}</td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums">
-                        {sg.accuracy != null ? `${sg.accuracy.toFixed(1)}%` : '—'}
+                        {fmtNum(sg.accuracy, 1, '%')}
                       </td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums">
-                        {sg.sensitivity != null ? `${sg.sensitivity.toFixed(1)}%` : '—'}
+                        {fmtNum(sg.sensitivity, 1, '%')}
                       </td>
                       <td className="py-2 pl-3 text-right font-mono tabular-nums">
-                        {sg.specificity != null ? `${sg.specificity.toFixed(1)}%` : '—'}
+                        {fmtNum(sg.specificity, 1, '%')}
                       </td>
                     </tr>
                   ))}
@@ -506,24 +542,27 @@ export function ModelCardPage() {
             <div className="space-y-2 text-xs">
               {Object.entries(card.feature_importance)
                 .slice(0, 7)
-                .map(([feat, share]) => (
-                  <div key={feat} className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[var(--text-secondary)]">
-                        {card.feature_labels?.[feat] ?? feat}
-                      </span>
-                      <span className="font-mono tabular-nums font-medium shrink-0">
-                        {(share * 100).toFixed(1)}%
-                      </span>
+                .map(([feat, share]) => {
+                  const shareNum = typeof share === 'number' && Number.isFinite(share) ? share : 0;
+                  return (
+                    <div key={feat} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[var(--text-secondary)]">
+                          {card.feature_labels?.[feat] ?? feat}
+                        </span>
+                        <span className="font-mono tabular-nums font-medium shrink-0">
+                          {fmtNum(typeof share === 'number' ? share * 100 : undefined, 1, '%')}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                        <div
+                          className="h-full bg-[var(--accent-teal)]"
+                          style={{ width: `${Math.min(100, Math.round(shareNum * 100 * 2.5))}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
-                      <div
-                        className="h-full bg-[var(--accent-teal)]"
-                        style={{ width: `${Math.min(100, Math.round(share * 100 * 2.5))}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
           </Card>
         </div>
@@ -560,15 +599,11 @@ export function ModelCardPage() {
                     <tr key={label}>
                       <td className="py-2 pr-3 font-medium">{label}</td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.n}</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.auroc.toFixed(3)}</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums">
-                        {sg.auprc != null ? sg.auprc.toFixed(3) : '—'}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.sensitivity.toFixed(1)}%</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums">{sg.specificity.toFixed(1)}%</td>
-                      <td className="py-2 pl-3 text-right font-mono tabular-nums">
-                        {sg.brier_score != null ? sg.brier_score.toFixed(4) : '—'}
-                      </td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(sg.auroc, 3)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(sg.auprc, 3)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(sg.sensitivity, 1, '%')}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(sg.specificity, 1, '%')}</td>
+                      <td className="py-2 pl-3 text-right font-mono tabular-nums">{fmtNum(sg.brier_score, 4)}</td>
                     </tr>
                   );
                 })}
@@ -576,6 +611,83 @@ export function ModelCardPage() {
             </table>
           </div>
         </Card>
+      )}
+
+      {/* Per-Agent WISCA Performance & Syndrome Cost Thresholds */}
+      {((card.agent_models_summary?.length ?? 0) > 0 || card.syndrome_thresholds) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {card.agent_models_summary && card.agent_models_summary.length > 0 && (
+            <Card padding="md" className="space-y-3">
+              <div>
+                <h2 className="font-display text-base font-semibold">
+                  Per-Agent WISCA XGBoost Models P(S | X)
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Separate binary:logistic susceptibility classifiers powering personalized empirical therapy ranking.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                      <th className="py-2 pr-3 font-medium">Agent</th>
+                      <th className="py-2 px-3 font-medium">AWaRe</th>
+                      <th className="py-2 px-3 font-medium text-right">AUROC</th>
+                      <th className="py-2 px-3 font-medium text-right">Brier</th>
+                      <th className="py-2 pl-3 font-medium text-right">Holdout %S</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-primary)]">
+                    {card.agent_models_summary.map((ag) => {
+                      const pctS = ag.baseline_pct_s ?? ag.val_susceptible_pct;
+                      return (
+                        <tr key={ag.antibiotic}>
+                          <td className="py-2 pr-3 font-medium">{ag.antibiotic}</td>
+                          <td className="py-2 px-3 text-[var(--text-secondary)]">{ag.aware_class}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(ag.auroc, 3)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">{fmtNum(ag.brier_score, 4)}</td>
+                          <td className="py-2 pl-3 text-right font-mono tabular-nums">{fmtNum(pctS, 1, '%')}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          {card.syndrome_thresholds && (
+            <Card padding="md" className="space-y-3">
+              <div>
+                <h2 className="font-display text-base font-semibold">
+                  Syndrome-Specific Asymmetric Cost Thresholds
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Lower cutoffs minimize catastrophic false-negative undertreatment in sepsis/NICU; outpatient settings avoid Watch-agent over-escalation.
+                </p>
+              </div>
+              <div className="divide-y divide-[var(--border-primary)] text-xs">
+                {Object.entries(card.syndrome_thresholds).map(([key, spec]) => (
+                  <div key={key} className="py-2 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium text-[var(--text-primary)]">{spec.label}</p>
+                      {(spec.fn_fp_cost_ratio != null || spec.rationale) && (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {spec.fn_fp_cost_ratio != null ? `FN:FP cost ${spec.fn_fp_cost_ratio}:1` : ''}
+                          {spec.fn_fp_cost_ratio != null && spec.rationale ? ' · ' : ''}
+                          {spec.rationale || ''}
+                        </p>
+                      )}
+                    </div>
+                    <span className="font-mono tabular-nums font-semibold shrink-0">
+                      p &ge; {fmtNum(spec.threshold, 2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
       )}
 
       {/* Confirmed ML-vs-Lab Discrepancy Audit */}
@@ -610,7 +722,7 @@ export function ModelCardPage() {
                       <span className="text-[var(--text-muted)]">({m.county} · {m.antibiotic_tested})</span>
                     </div>
                     <p className="text-[11px] font-mono text-[var(--text-secondary)]">
-                      Empiric p={(m.mdr_probability * 100).toFixed(0)}% ({m.mdr_flag ? 'Predicted MDR' : 'Predicted Non-MDR'}) vs Confirmed: <strong>{m.confirmed_mdr ? 'MDR' : 'Non-MDR'}</strong>
+                      Empiric p={fmtNum(typeof m.mdr_probability === 'number' ? m.mdr_probability * 100 : undefined, 0, '%')} ({m.mdr_flag ? 'Predicted MDR' : 'Predicted Non-MDR'}) vs Confirmed: <strong>{m.confirmed_mdr ? 'MDR' : 'Non-MDR'}</strong>
                     </p>
                   </div>
                   <Link
@@ -621,6 +733,59 @@ export function ModelCardPage() {
                   </Link>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Concept Drift P(Y|X) & Automated Failure-Slice Clustering */}
+          {disc.concept_drift && (
+            <div className="pt-3 border-t border-[var(--border-primary)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Concept Drift P(Y|X) &amp; Automated Failure-Slice Audit
+                  </p>
+                  <p className="text-[var(--text-muted)]">
+                    Mean predicted MDR {fmtNum(disc.concept_drift.mean_predicted_pct, 1, '%')} vs observed confirmed{' '}
+                    {fmtNum(disc.concept_drift.observed_confirmed_pct, 1, '%')} (delta{' '}
+                    <span className="font-mono tabular-nums">
+                      {typeof disc.concept_drift.delta_pp === 'number' && disc.concept_drift.delta_pp >= 0 ? '+' : ''}
+                      {fmtNum(disc.concept_drift.delta_pp, 1, ' pp')}
+                    </span>
+                    , n={disc.concept_drift.n})
+                  </p>
+                </div>
+                <Badge
+                  tone={disc.concept_drift.status === 'critical' ? 'critical' : disc.concept_drift.status === 'warning' ? 'warning' : 'success'}
+                  label={`Concept Drift: ${disc.concept_drift.status.toUpperCase()}`}
+                />
+              </div>
+
+              {disc.error_slices && disc.error_slices.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                        <th className="py-1.5 pr-3 font-medium">High-Error Clinical Slice</th>
+                        <th className="py-1.5 px-3 font-medium text-right">n</th>
+                        <th className="py-1.5 px-3 font-medium text-right">Errors</th>
+                        <th className="py-1.5 px-3 font-medium text-right">Error Rate</th>
+                        <th className="py-1.5 pl-3 font-medium">Dominant Failure Mode</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-primary)]">
+                      {disc.error_slices.map((es) => (
+                        <tr key={es.slice}>
+                          <td className="py-1.5 pr-3 font-medium">{es.slice}</td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums">{es.n}</td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums">{es.error_count}</td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums">{fmtNum(es.error_rate_pct, 1, '%')}</td>
+                          <td className="py-1.5 pl-3 text-[var(--text-secondary)]">{es.dominant_error}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </Card>
@@ -681,15 +846,23 @@ export function ModelCardPage() {
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <Badge
-                tone={(challenger.delta_auroc ?? 0) >= 0 ? 'success' : 'warning'}
-                label={`AUROC delta: ${(challenger.delta_auroc ?? 0) >= 0 ? '+' : ''}${((challenger.delta_auroc ?? 0) * 100).toFixed(2)} pp`}
-              />
-              <Badge
-                tone={(challenger.delta_brier ?? 0) <= 0 ? 'success' : 'warning'}
-                label={`Brier delta: ${(challenger.delta_brier ?? 0) >= 0 ? '+' : ''}${(challenger.delta_brier ?? 0).toFixed(4)}`}
-                icon={<ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-              />
+              {(() => {
+                const deltaAuroc = typeof challenger.delta_auroc === 'number' && Number.isFinite(challenger.delta_auroc) ? challenger.delta_auroc : 0;
+                const deltaBrier = typeof challenger.delta_brier === 'number' && Number.isFinite(challenger.delta_brier) ? challenger.delta_brier : 0;
+                return (
+                  <>
+                    <Badge
+                      tone={deltaAuroc >= 0 ? 'success' : 'warning'}
+                      label={`AUROC delta: ${deltaAuroc >= 0 ? '+' : ''}${(deltaAuroc * 100).toFixed(2)} pp`}
+                    />
+                    <Badge
+                      tone={deltaBrier <= 0 ? 'success' : 'warning'}
+                      label={`Brier delta: ${deltaBrier >= 0 ? '+' : ''}${deltaBrier.toFixed(4)}`}
+                      icon={<ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    />
+                  </>
+                );
+              })()}
               {challenger.promotion_gate && (
                 <>
                   <Badge
@@ -741,10 +914,10 @@ export function ModelCardPage() {
                       <tr key={row.key}>
                         <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">{row.label}</td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
-                          {typeof champVal === 'number' ? row.fmt(champVal) : '—'}
+                          {typeof champVal === 'number' && Number.isFinite(champVal) ? row.fmt(champVal) : '—'}
                         </td>
                         <td className="py-2 pl-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                          {typeof chalVal === 'number' ? row.fmt(chalVal) : '—'}
+                          {typeof chalVal === 'number' && Number.isFinite(chalVal) ? row.fmt(chalVal) : '—'}
                         </td>
                       </tr>
                     );

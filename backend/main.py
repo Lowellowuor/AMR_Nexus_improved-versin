@@ -7,6 +7,7 @@ online backups, SMTP notification gateway, and trained GAM-GBDT ML inference.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import json
 import signal
@@ -189,6 +190,11 @@ def _hydrate_prediction(row: sqlite3.Row, *, viewer_mask: bool = False) -> dict[
         if not stored_pheno:
             stored_pheno = fallback_cls["priority_phenotypes"]
 
+    ml_meta = json.loads(row["ml_meta_json"] or "{}") if "ml_meta_json" in keys else {}
+    if not isinstance(ml_meta, dict):
+        ml_meta = {}
+    default_conformal = ["MDR"] if bool(row["mdr_flag"]) else ["Non-MDR"]
+
     return {
         "id": row["id"],
         "patient_id_hash": row["patient_id_hash"],
@@ -237,6 +243,14 @@ def _hydrate_prediction(row: sqlite3.Row, *, viewer_mask: bool = False) -> dict[
         "empiric_mdr_probability": float(row["mdr_probability"]),
         "model_scope": "empiric_pre_ast",
         "mdr_flag": bool(row["mdr_flag"]),
+        "cost_threshold": float(ml_meta.get("cost_threshold", 0.5)),
+        "syndrome_profile": str(ml_meta.get("syndrome_profile", "Standard Surveillance")),
+        "conformal_set": ml_meta.get("conformal_set", default_conformal),
+        "conformal_abstain": bool(ml_meta.get("conformal_abstain", False)),
+        "conformal_coverage_target": float(ml_meta.get("conformal_coverage_target", 0.9)),
+        "facility_calibration_applied": bool(ml_meta.get("facility_calibration_applied", False)),
+        "agent_susceptibilities": ml_meta.get("agent_susceptibilities", []),
+        "anomaly_drivers": ml_meta.get("anomaly_drivers", []),
         "resistance_profile": stored_profile,
         "priority_phenotypes": stored_pheno,
         "confidence_tier": row["confidence_tier"],
@@ -815,6 +829,17 @@ def _persist_prediction_tx(
             (_new_id("ev"), case_id, actor_email, f"Linked new isolate prediction {pred_id} ({pathogen}).", now),
         )
 
+    ml_meta_payload = {
+        "cost_threshold": ml_out.get("cost_threshold", 0.5),
+        "syndrome_profile": ml_out.get("syndrome_profile", "Standard Surveillance"),
+        "conformal_set": ml_out.get("conformal_set", ["MDR"] if ml_out["mdr_flag"] else ["Non-MDR"]),
+        "conformal_abstain": bool(ml_out.get("conformal_abstain", False)),
+        "conformal_coverage_target": ml_out.get("conformal_coverage_target", 0.90),
+        "facility_calibration_applied": bool(ml_out.get("facility_calibration_applied", False)),
+        "agent_susceptibilities": ml_out.get("agent_susceptibilities", []),
+        "anomaly_drivers": ml_out.get("anomaly_drivers", []),
+    }
+
     conn.execute(
         """
         INSERT INTO predictions (
@@ -830,10 +855,10 @@ def _persist_prediction_tx(
             confirmed_mdr, outcome_notes, confirmed_at, confirmed_by, data_quality_score,
             ast_flags_json, breakpoint_standard, breakpoint_version, interpreted_at,
             admission_date, isolate_eligibility, resistance_profile, priority_phenotypes_json,
-            idempotency_key, ast_panel_json
+            idempotency_key, ast_panel_json, ml_meta_json
         ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
         """,
         (
@@ -892,10 +917,12 @@ def _persist_prediction_tx(
             json.dumps(ml_out.get("priority_phenotypes", [])),
             idempotency_key,
             json.dumps(ast_eval.get("panel_results") or clean_panel or []),
+            json.dumps(ml_meta_payload),
         ),
     )
 
-    # Auto-route AST rule conflicts or high/borderline MDR risk directly into Lab Queue
+    # Auto-route AST rule conflicts, high/borderline MDR risk, or 8% verification-bias random low-risk audit into Lab Queue
+    is_audit_sample = (int(hashlib.sha256(pred_id.encode("utf-8")).hexdigest()[:4], 16) % 100) < 8
     if ast_eval["requires_lab_verification"] or ml_out["mdr_flag"] or ml_out["confidence_tier"] == "Borderline" or submission_mode == "empiric":
         lq_id = f"LQ-2026-{uuid.uuid4().hex[:5].upper()}"
         due_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat().replace("+00:00", "Z")
@@ -934,6 +961,32 @@ def _persist_prediction_tx(
                 ast_eval["flags"][0]["message"] if ast_eval["flags"] else None,
                 json.dumps([c["antibiotic_tested"] for c in clean_panel] if clean_panel else [abx_tested]),
                 queue_reason,
+            ),
+        )
+        conn.execute("UPDATE predictions SET lab_status = 'in_queue' WHERE id = ?", (pred_id,))
+    elif is_audit_sample:
+        lq_id = f"LQ-2026-{uuid.uuid4().hex[:5].upper()}"
+        due_at = (datetime.now(timezone.utc) + timedelta(hours=72)).isoformat().replace("+00:00", "Z")
+        conn.execute(
+            """
+            INSERT INTO lab_queue (
+                id, prediction_id, patient_id_hash, county, facility_name, pathogen,
+                specimen_type, priority, sla_status, status, assigned_to, escalated,
+                submitted_at, due_at, predicted_mdr, lab_confirmed_mdr, discrepancy_flag,
+                discrepancy_reason, drugs_tested_json, technician, rejection_reason, queue_reason
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Routine', 'on_track', 'queued', NULL, 0, ?, ?, 0, NULL, 0, NULL, ?, NULL, NULL, 'Verification-Bias Random Audit (8%)')
+            """,
+            (
+                lq_id,
+                pred_id,
+                patient_id_hash,
+                county,
+                facility_name,
+                pathogen,
+                specimen_type,
+                now,
+                due_at,
+                json.dumps([c["antibiotic_tested"] for c in clean_panel] if clean_panel else [abx_tested]),
             ),
         )
         conn.execute("UPDATE predictions SET lab_status = 'in_queue' WHERE id = ?", (pred_id,))
@@ -1785,8 +1838,9 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             if orig not in {"all", "hospital", "community"}:
                 orig = "all"
             path_q = query.get("pathogen") or "all"
+            spec_q = query.get("specimen_type") or "all"
             dedup = (query.get("deduplicate") or "true").lower() not in {"0", "false", "no"}
-            return {"window": w, "sector": sec, "origin": orig, "pathogen": path_q, "deduplicate": dedup}
+            return {"window": w, "sector": sec, "origin": orig, "pathogen": path_q, "specimen_type": spec_q, "deduplicate": dedup}
 
         if method == "GET" and path in {"/analytics/dashboard_summary", "/analytics/summary"}:
             c_scope = self._effective_county(user, query.get("county"))
@@ -2220,65 +2274,282 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             )
             return True
 
-        if method == "GET" and path == "/analytics/sampling_sites":
-            c_scope = self._effective_county(user, query.get("county"))
-            sector_f = query.get("sector")
-            clauses = []
-            params: list[Any] = []
-            if c_scope:
-                clauses.append("county = ?")
-                params.append(c_scope)
-            if sector_f:
-                clauses.append("sector = ?")
-                params.append(sector_f)
-            where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-            rows = conn.execute(f"SELECT * FROM sampling_sites {where} ORDER BY isolates_90d DESC", params).fetchall()
-            rd_rows = conn.execute("SELECT county, facility_name, status, missing_agents_json FROM lab_readiness ORDER BY updated_at DESC").fetchall()
-            rd_by_county: dict[str, dict[str, Any]] = {}
-            for rr in rd_rows:
-                cn = str(rr["county"])
-                if cn not in rd_by_county:
-                    rd_by_county[cn] = {
+        if path == "/analytics/sampling_sites":
+            if method == "GET":
+                c_scope = self._effective_county(user, query.get("county"))
+                sector_f = query.get("sector")
+                clauses = []
+                params: list[Any] = []
+                if c_scope:
+                    clauses.append("county = ?")
+                    params.append(c_scope)
+                if sector_f:
+                    clauses.append("sector = ?")
+                    params.append(sector_f)
+                where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+                rows = conn.execute(f"SELECT * FROM sampling_sites {where} ORDER BY isolates_90d DESC", params).fetchall()
+                rd_rows = conn.execute(
+                    "SELECT county, facility_name, reporting_month, status, culture_media_ok, missing_agents_json, notes, updated_at FROM lab_readiness ORDER BY updated_at DESC"
+                ).fetchall()
+                rd_by_facility: dict[tuple[str, str], dict[str, Any]] = {}
+                rd_by_county: dict[str, dict[str, Any]] = {}
+                for rr in rd_rows:
+                    cn = str(rr["county"])
+                    fac = str(rr["facility_name"])
+                    entry = {
                         "status": rr["status"],
+                        "culture_media_ok": bool(rr["culture_media_ok"]),
                         "missing_agents": json.loads(rr["missing_agents_json"] or "[]"),
+                        "notes": rr["notes"],
+                        "reporting_month": rr["reporting_month"],
+                        "updated_at": rr["updated_at"],
+                        "facility_name": fac,
                     }
-            now_dt = datetime.now(timezone.utc)
-            sites = []
-            for r in rows:
-                lat = float(r["latitude"])
-                lon = float(r["longitude"])
-                should_mask = user["role"] == "viewer" or (str(r["sector"]) == "Animal" and user["role"] != "admin")
-                if should_mask:
-                    lat, lon = geomask_coordinates(lat, lon)
-                last_sub = str(r["last_submission_at"] or "")
-                try:
-                    sub_dt = datetime.fromisoformat(last_sub.replace("Z", "+00:00"))
-                    if sub_dt.tzinfo is None:
-                        sub_dt = sub_dt.replace(tzinfo=timezone.utc)
-                    stale_days = max(0, (now_dt - sub_dt).days)
-                except Exception:
-                    stale_days = 0
-                rd_info = rd_by_county.get(str(r["county"]), {"status": "operational", "missing_agents": []})
-                sites.append(
-                    {
-                        "id": r["id"],
-                        "name": r["name"],
-                        "site_type": r["site_type"],
-                        "county": r["county"],
-                        "sector": r["sector"],
-                        "latitude": lat,
-                        "longitude": lon,
-                        "coords_masked": should_mask,
-                        "eqa_status": "Passed (2026 Q3)" if bool(r["active"]) else "Pending EQA",
-                        "active": bool(r["active"]),
-                        "isolates_90d": int(r["isolates_90d"]),
-                        "last_submission_at": r["last_submission_at"],
-                        "stale_days": stale_days,
-                        "readiness_status": rd_info["status"],
-                        "missing_agents": rd_info["missing_agents"],
-                    }
+                    if (cn.lower(), fac.lower()) not in rd_by_facility:
+                        rd_by_facility[(cn.lower(), fac.lower())] = entry
+                    if cn not in rd_by_county:
+                        rd_by_county[cn] = entry
+
+                pred_rows = conn.execute(
+                    "SELECT county, facility_name, sector, mdr_flag, lab_status, data_quality_score, created_at FROM predictions"
+                ).fetchall()
+                clusters = detect_ward_clusters(conn, county=c_scope, window_days=14)
+                now_dt = datetime.now(timezone.utc)
+                sites = []
+                for r in rows:
+                    lat = float(r["latitude"])
+                    lon = float(r["longitude"])
+                    should_mask = user["role"] == "viewer" or (str(r["sector"]) == "Animal" and user["role"] != "admin")
+                    if should_mask:
+                        lat, lon = geomask_coordinates(lat, lon)
+                    last_sub = str(r["last_submission_at"] or "")
+                    try:
+                        sub_dt = datetime.fromisoformat(last_sub.replace("Z", "+00:00"))
+                        if sub_dt.tzinfo is None:
+                            sub_dt = sub_dt.replace(tzinfo=timezone.utc)
+                        stale_days = max(0, (now_dt - sub_dt).days)
+                    except Exception:
+                        stale_days = 0
+
+                    site_name_l = str(r["name"]).lower()
+                    site_county = str(r["county"])
+                    site_sector = str(r["sector"])
+                    rd_info = rd_by_facility.get((site_county.lower(), site_name_l))
+                    if not rd_info:
+                        for (rc, rf), r_val in rd_by_facility.items():
+                            if rc == site_county.lower() and (rf in site_name_l or site_name_l in rf):
+                                rd_info = r_val
+                                break
+                    if not rd_info:
+                        rd_info = rd_by_county.get(
+                            site_county,
+                            {
+                                "status": "operational",
+                                "culture_media_ok": True,
+                                "missing_agents": [],
+                                "notes": None,
+                                "reporting_month": now_dt.strftime("%Y-%m"),
+                                "updated_at": None,
+                            },
+                        )
+
+                    matched_preds = [
+                        pr
+                        for pr in pred_rows
+                        if str(pr["county"]) == site_county
+                        and str(pr["sector"]) == site_sector
+                        and (
+                            str(pr["facility_name"]).lower() in site_name_l
+                            or site_name_l in str(pr["facility_name"]).lower()
+                            or site_sector != "Human"
+                        )
+                    ]
+                    live_n = len(matched_preds)
+                    confirmed_n = sum(1 for pr in matched_preds if str(pr["lab_status"]) == "confirmed")
+                    mdr_n = sum(1 for pr in matched_preds if bool(pr["mdr_flag"]))
+                    avg_dq = (
+                        round(sum(float(pr["data_quality_score"] or 0.0) for pr in matched_preds) / live_n, 1)
+                        if live_n > 0
+                        else 100.0
+                    )
+                    site_clusters = [
+                        cl
+                        for cl in clusters
+                        if cl["county"] == site_county
+                        and (str(cl["facility_name"]).lower() in site_name_l or site_name_l in str(cl["facility_name"]).lower())
+                    ]
+                    is_active = bool(r["active"])
+                    reporting_tier = "Inactive" if not is_active else ("Silent" if stale_days >= 30 else "Reporting")
+
+                    sites.append(
+                        {
+                            "id": r["id"],
+                            "name": r["name"],
+                            "site_type": r["site_type"],
+                            "county": site_county,
+                            "sector": site_sector,
+                            "latitude": lat,
+                            "longitude": lon,
+                            "coords_masked": should_mask,
+                            "eqa_status": "Passed (2026 Q3)" if is_active else "Pending EQA",
+                            "active": is_active,
+                            "reporting_tier": reporting_tier,
+                            "isolates_90d": int(r["isolates_90d"]),
+                            "last_submission_at": r["last_submission_at"],
+                            "stale_days": stale_days,
+                            "readiness_status": rd_info["status"],
+                            "culture_media_ok": bool(rd_info.get("culture_media_ok", True)),
+                            "missing_agents": rd_info["missing_agents"],
+                            "readiness_notes": rd_info.get("notes"),
+                            "readiness_updated_at": rd_info.get("updated_at"),
+                            "live_isolates_count": live_n,
+                            "confirmed_count": confirmed_n,
+                            "mdr_rate_pct": round((mdr_n / live_n) * 100.0, 1) if live_n > 0 else 0.0,
+                            "ast_completeness_pct": avg_dq,
+                            "active_ipc_clusters": len(site_clusters),
+                        }
+                    )
+
+                counties_covered = sorted({s["county"] for s in sites})
+                all_county_rows = conn.execute("SELECT county, isolates_n, hotspot_class FROM county_metrics ORDER BY isolates_n DESC").fetchall()
+                coverage_gaps = []
+                for cr in all_county_rows:
+                    cn = str(cr["county"])
+                    c_sites = [s for s in sites if s["county"] == cn]
+                    c_sectors = {s["sector"] for s in c_sites}
+                    missing_pillars = [sec for sec in ("Human", "Animal", "Environment") if sec not in c_sectors]
+                    coverage_gaps.append(
+                        {
+                            "county": cn,
+                            "isolates_n": int(cr["isolates_n"]),
+                            "hotspot_class": str(cr["hotspot_class"]),
+                            "site_count": len(c_sites),
+                            "pillars_covered": sorted(c_sectors),
+                            "missing_pillars": missing_pillars,
+                        }
+                    )
+
+                summary = {
+                    "total_sites": len(sites),
+                    "active_sites": sum(1 for s in sites if s["active"]),
+                    "silent_sites": sum(1 for s in sites if s["active"] and s["stale_days"] >= 30),
+                    "stockout_sites": sum(1 for s in sites if s["readiness_status"] == "stockout"),
+                    "low_stock_sites": sum(1 for s in sites if s["readiness_status"] == "low_stock"),
+                    "eqa_passed_sites": sum(1 for s in sites if "pass" in str(s["eqa_status"]).lower()),
+                    "counties_covered": len(counties_covered),
+                    "total_kenya_counties": 47,
+                    "total_isolates_90d": sum(s["isolates_90d"] for s in sites),
+                    "sector_counts": {
+                        "Human": sum(1 for s in sites if s["sector"] == "Human"),
+                        "Animal": sum(1 for s in sites if s["sector"] == "Animal"),
+                        "Environment": sum(1 for s in sites if s["sector"] == "Environment"),
+                    },
+                    "coverage_gaps": coverage_gaps,
+                }
+                self._send_json(200, {"items": sites, "summary": summary})
+                return True
+
+            if method == "POST":
+                if not self._require_roles(conn, user, {"admin", "analyst"}, path):
+                    return True
+                body = self._read_json()
+                name_val = require_str(body, "name", min_len=3, max_len=160)
+                site_type_val = require_enum(
+                    body,
+                    "site_type",
+                    {"Referral Hospital", "County Lab", "Livestock Abattoir", "Dairy Cooperative", "Wastewater Sentinel"},
+                    case_sensitive=False,
+                    default="County Lab",
                 )
-            self._send_json(200, {"items": sites})
+                county_val = self._effective_county(user, optional_str(body, "county", default="Nairobi", max_len=64)) or "Nairobi"
+                sector_val = require_enum(body, "sector", {"Human", "Animal", "Environment"}, case_sensitive=False, default="Human")
+                lat_val = optional_float(body, "latitude", min_val=-4.9, max_val=5.2)
+                lon_val = optional_float(body, "longitude", min_val=33.5, max_val=42.1)
+                if lat_val is None or lon_val is None:
+                    c_row = conn.execute("SELECT latitude, longitude FROM county_metrics WHERE county = ?", (county_val,)).fetchone()
+                    lat_val = float(c_row["latitude"]) if c_row else -1.2921
+                    lon_val = float(c_row["longitude"]) if c_row else 36.8219
+                active_val = 1 if bool(body.get("active", True)) else 0
+                iso_90d = optional_int(body, "isolates_90d", min_val=0, max_val=100000) or 0
+                site_id = _new_id("site")
+                now = _now_iso()
+                with db_manager.transaction() as tx:
+                    tx.execute(
+                        """
+                        INSERT INTO sampling_sites (
+                            id, name, site_type, county, sector, latitude, longitude, active, isolates_90d, last_submission_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (site_id, name_val, site_type_val, county_val, sector_val, lat_val, lon_val, active_val, iso_90d, now),
+                    )
+                    _log_audit(tx, user["email"], user["role"], self._client_ip(), "SAMPLING_SITE_CREATED", f"sampling_sites/{site_id}", "success")
+                self._send_json(
+                    201,
+                    {
+                        "id": site_id,
+                        "name": name_val,
+                        "site_type": site_type_val,
+                        "county": county_val,
+                        "sector": sector_val,
+                        "latitude": lat_val,
+                        "longitude": lon_val,
+                        "coords_masked": False,
+                        "eqa_status": "Passed (2026 Q3)" if active_val else "Pending EQA",
+                        "active": bool(active_val),
+                        "reporting_tier": "Reporting" if active_val else "Inactive",
+                        "isolates_90d": iso_90d,
+                        "last_submission_at": now,
+                        "stale_days": 0,
+                        "readiness_status": "operational",
+                        "culture_media_ok": True,
+                        "missing_agents": [],
+                    },
+                )
+                return True
+
+        if method == "PATCH" and path.startswith("/analytics/sampling_sites/"):
+            if not self._require_roles(conn, user, {"admin", "analyst"}, path):
+                return True
+            site_id = unquote(path.strip("/").split("/")[2])
+            body = self._read_json()
+            existing = conn.execute("SELECT * FROM sampling_sites WHERE id = ?", (site_id,)).fetchone()
+            if not existing:
+                self._send_json(404, {"detail": "Sampling site not found."})
+                return True
+            if user.get("county") and str(existing["county"]).lower() != str(user["county"]).lower():
+                self._send_json(403, {"detail": "County scope restricts modifying sites outside your county."})
+                return True
+            new_active = int(bool(body["active"])) if "active" in body else int(existing["active"])
+            new_type = (
+                require_enum(
+                    body,
+                    "site_type",
+                    {"Referral Hospital", "County Lab", "Livestock Abattoir", "Dairy Cooperative", "Wastewater Sentinel"},
+                    case_sensitive=False,
+                )
+                if body.get("site_type")
+                else str(existing["site_type"])
+            )
+            new_sub = _now_iso() if body.get("touch_submission") else str(existing["last_submission_at"])
+            with db_manager.transaction() as tx:
+                tx.execute(
+                    "UPDATE sampling_sites SET active = ?, site_type = ?, last_submission_at = ? WHERE id = ?",
+                    (new_active, new_type, new_sub, site_id),
+                )
+                _log_audit(tx, user["email"], user["role"], self._client_ip(), "SAMPLING_SITE_UPDATED", f"sampling_sites/{site_id}", "success")
+            self._send_json(
+                200,
+                {
+                    "id": site_id,
+                    "name": existing["name"],
+                    "site_type": new_type,
+                    "county": existing["county"],
+                    "sector": existing["sector"],
+                    "active": bool(new_active),
+                    "eqa_status": "Passed (2026 Q3)" if new_active else "Pending EQA",
+                    "last_submission_at": new_sub,
+                },
+            )
             return True
 
         if method == "GET" and path == "/analytics/data_quality":
@@ -2791,6 +3062,15 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             renal_q = bool(body.get("renal_impairment", str(query.get("renal_impairment") or "").lower() in {"1", "true", "yes"}))
             preg_q = bool(body.get("pregnancy_lactation", str(query.get("pregnancy_lactation") or "").lower() in {"1", "true", "yes"}))
             allergy_q = bool(body.get("penicillin_allergy", str(query.get("penicillin_allergy") or "").lower() in {"1", "true", "yes"}))
+            age_q = optional_float(body, "age_years", min_val=0.0, max_val=120.0) if "age_years" in body else (
+                float(query["age_years"]) if str(query.get("age_years") or "").replace(".", "", 1).isdigit() else None
+            )
+            ward_q = optional_str(body, "ward_type", default=query.get("ward_type"), max_len=32)
+            origin_q = optional_str(body, "infection_origin", default=query.get("infection_origin"), max_len=32)
+            prior_abx_q = str(body.get("prior_antibiotic_exposure") or query.get("prior_antibiotic_exposure") or "unknown").lower()
+            prior_days_q = optional_float(body, "prior_antibiotic_days", min_val=0.0, max_val=365.0) if "prior_antibiotic_days" in body else (
+                float(query["prior_antibiotic_days"]) if str(query.get("prior_antibiotic_days") or "").replace(".", "", 1).isdigit() else None
+            )
             self._send_json(
                 200,
                 build_clinical_guidance(
@@ -2805,6 +3085,11 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     renal_impairment=renal_q,
                     pregnancy_lactation=preg_q,
                     penicillin_allergy=allergy_q,
+                    age_years=age_q,
+                    ward_type=ward_q,
+                    infection_origin=origin_q,
+                    prior_antibiotic_exposure=prior_abx_q,
+                    prior_antibiotic_days=prior_days_q,
                 ),
             )
             return True
@@ -3449,7 +3734,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "model_id": artifact["model_id"],
                     "architecture": artifact.get(
                         "model_family",
-                        "XGBoost Pre-AST Empiric Classifier (Regularized GBDT, binary:logistic)",
+                        "XGBoost Pre-AST Empiric + Per-Agent WISCA Suite (Regularized GBDT, binary:logistic)",
                     ),
                     "model_scope": artifact.get("model_scope", "empiric_pre_ast"),
                     "reporting_standard": artifact.get("reporting_standard", "TRIPOD+AI (BMJ 2024) & PROBAST+AI"),
@@ -3463,12 +3748,17 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "feature_labels": artifact.get("feature_labels"),
                     "validation_metrics": artifact["validation_metrics"],
                     "subgroup_metrics": subgroups,
+                    "conformal_calibration": artifact.get("conformal_calibration"),
+                    "agent_models_summary": artifact.get("agent_models_summary", []),
+                    "syndrome_thresholds": artifact.get("syndrome_thresholds", {}),
+                    "curation_meta": artifact.get("curation_meta", {}),
+                    "facility_recalibration_count": len(artifact.get("facility_recalibration", {})),
                     "verification_bias_note": artifact.get(
                         "verification_bias_note",
-                        "Lab-confirmed outcomes disproportionately represent flagged/critical isolates; track inverse-probability weighted performance separately from prospective silent-mode telemetry.",
+                        "Lab-confirmed outcomes disproportionately represent flagged/critical isolates; track inverse-probability weighted performance alongside 8% verification-bias random low-risk audit sampling.",
                     ),
                     "intended_use": (
-                        "Strictly pre-AST empiric MDR risk stratification (syndrome, patient & exposure history, missingness, local baseline) across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST."
+                        "Strictly pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST."
                     ),
                 },
             )
@@ -3632,6 +3922,60 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 nb_all = round(prev - (1.0 - prev) * odds, 3)
                 dca_curve.append({"threshold": pt, "model_net_benefit": nb_model, "treat_all_net_benefit": nb_all, "treat_none_net_benefit": 0.0})
 
+            # Automated Failure-Slice Error Clustering & Concept Drift P(Y|X) monitoring
+            slice_buckets: dict[str, dict[str, int]] = {}
+            for r in confirmed_rows:
+                keys_r = set(r.keys())
+                pred_m = bool(r["mdr_flag"])
+                obs_m = bool(r["confirmed_mdr"])
+                is_fp = pred_m and not obs_m
+                is_fn = not pred_m and obs_m
+                slice_labels = [
+                    f"Ward: {r['ward_type'] or 'Unrecorded'}" if "ward_type" in keys_r else "Ward: Unrecorded",
+                    f"Specimen: {r['specimen_type']}",
+                    f"Facility: {r['facility_name']}",
+                    f"Pathogen: {r['pathogen']}",
+                ]
+                if "prior_antibiotic_exposure" in keys_r and str(r["prior_antibiotic_exposure"] or "unknown").lower() == "unknown":
+                    slice_labels.append("Missingness: Prior Abx Unknown")
+                for sl in slice_labels:
+                    entry = slice_buckets.setdefault(sl, {"n": 0, "fp": 0, "fn": 0})
+                    entry["n"] += 1
+                    if is_fp:
+                        entry["fp"] += 1
+                    if is_fn:
+                        entry["fn"] += 1
+
+            error_slices = []
+            for sl, counts in slice_buckets.items():
+                err_n = counts["fp"] + counts["fn"]
+                if counts["n"] >= 2 and err_n > 0:
+                    err_rate = round((err_n / counts["n"]) * 100.0, 1)
+                    dom = "False Negative (Under-flagged MDR)" if counts["fn"] > counts["fp"] else ("False Positive (Over-flagged)" if counts["fp"] > counts["fn"] else "Balanced FP/FN")
+                    error_slices.append(
+                        {
+                            "slice": sl,
+                            "n": counts["n"],
+                            "error_count": err_n,
+                            "error_rate_pct": err_rate,
+                            "dominant_error": dom,
+                        }
+                    )
+            error_slices.sort(key=lambda s: (s["error_rate_pct"], s["error_count"]), reverse=True)
+            error_slices = error_slices[:8]
+
+            if n_conf > 0:
+                mean_pred_pct = round((sum(float(r["mdr_probability"]) for r in confirmed_rows) / n_conf) * 100.0, 1)
+                obs_conf_pct = round((sum(1 for r in confirmed_rows if bool(r["confirmed_mdr"])) / n_conf) * 100.0, 1)
+                delta_pp = round(obs_conf_pct - mean_pred_pct, 1)
+                abs_d = abs(delta_pp)
+                drift_status = "critical" if abs_d >= 12.0 else ("warning" if abs_d >= 6.0 else "nominal")
+            else:
+                mean_pred_pct = 0.0
+                obs_conf_pct = 0.0
+                delta_pp = 0.0
+                drift_status = "nominal"
+
             target_count = 50
             self._send_json(
                 200,
@@ -3641,6 +3985,14 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "confirmed_total": n_conf,
                     "subgroup_live": subgroup_live,
                     "dca_curve": dca_curve,
+                    "error_slices": error_slices,
+                    "concept_drift": {
+                        "mean_predicted_pct": mean_pred_pct,
+                        "observed_confirmed_pct": obs_conf_pct,
+                        "delta_pp": delta_pp,
+                        "status": drift_status,
+                        "n": n_conf,
+                    },
                     "retrain_readiness": {
                         "confirmed_count": n_conf,
                         "target_count": target_count,

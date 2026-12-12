@@ -11,16 +11,16 @@ AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, 
 ## Key Capabilities
 
 - **Standards-Compliant Clinical Microbiology (`CLSI M100 36th Ed. 2026` & `EUCAST v16.1 2026`):** Automatic `S / I / R` interpretation from raw MIC (`mg/L`) or Kirby-Bauer disk-diffusion zone diameters (`mm`), `CLSI VET01 / EUCAST ECOFF` differentiation for Animal/Environment isolates, structured multi-drug AST panel verification inside the SLA-tracked **Lab Queue** (with CLSI hold overrides), and WHONET-style intrinsic-resistance & impossible-phenotype alerts.
-- **Antibiogram-Grounded & PK/PD-Aware Clinical Guidance (`/guidance`):** Deterministic treatment recommendations grounded in live county CLSI M39 `%S` susceptibility (`local_pct_s`, `local_n`), county reagent stockout warnings, and explicit patient contraindication filtering (renal impairment, pregnancy/lactation, penicillin anaphylaxis, fluoroquinolone intolerance).
-- **Deterministic Phenotyping vs. Leak-Free Empiric XGBoost (`amr-xgb-empiric-ke-v4.0`):**
+- **Antibiogram-Grounded, WISCA-Personalized & PK/PD-Aware Clinical Guidance (`/guidance`):** Deterministic treatment recommendations grounded in both live county CLSI M39 `%S` susceptibility (`local_pct_s`, `local_n`) and **patient-personalized XGBoost WISCA `P(S | X, Drug)`** across 6 core Kenyan empiric agents (`Ceftriaxone`, `Ciprofloxacin`, `Gentamicin`, `Amikacin`, `Meropenem`, `Piperacillin-Tazobactam`), county reagent stockout warnings, and explicit patient contraindication filtering (renal impairment, pregnancy/lactation, penicillin anaphylaxis, fluoroquinolone intolerance).
+- **Deterministic Phenotyping vs. Leak-Free Empiric XGBoost Suite (`amr-xgb-empiric-ke-v4.1`):**
   - **Deterministic AST Classifier:** Separates laboratory-observed resistance tiers per **Magiorakos et al. (2012)** (`Susceptible`, `Non-MDR Resistant`, `MDR`, `XDR`, `PDR`) and **WHO BPPL 2024** priority phenotypes (`CRAB`, `CRE`, `3GC-R`, `CRPA` [reclassified to High], `MRSA`, `FQ-R_SAL`, `VRSA`).
-  - **Pre-AST Empiric XGBoost Engine (`TRIPOD+AI` & `PROBAST+AI`):** Pure-Python regularized second-order Newton-Raphson **XGBoost (`gbtree`, `binary:logistic`)** ensemble (`55` depth-3 trees, L2 `lambda=2.5`, complexity `gamma=0.25`, `min_child_weight=4.0`, learned missing-value default split routing, 5-fold out-of-fold Platt recalibration) trained strictly on **25 missingness-aware pre-AST clinical & epidemiological features** (zero S/I/R, MIC, or zone leakage). Reports AUROC, PR-AUC (`AUPRC`), Expected Calibration Error (`ECE`), Leave-Counties-Out Spatial CV AUROC, exact **TreeSHAP** attributions, Decision-Curve Analysis (DCA) net benefit, live ML-vs-Lab discrepancy audits, and clinical rule-based fallback.
-  - **Champion vs. Challenger Retraining:** Tracks retraining cohort readiness (`50+` confirmed outcomes) and retrains challenger artifacts using confirmed Kenyan laboratory outcomes (`confirmed_mdr IS NOT NULL`) with automated calibration-slope, AUROC, and Brier promotion gates (`/model-card`).
+  - **Pre-AST Empiric XGBoost & Multi-Agent WISCA (`TRIPOD+AI` & `PROBAST+AI`):** Pure-Python regularized second-order Newton-Raphson **XGBoost (`gbtree`, `binary:logistic`)** ensemble (`55` depth-3 trees + 6 separate per-agent WISCA susceptibility GBDT classifiers) trained with **patient-grouped (`patient_id_hash`) forward-temporal splits**, Empirical-Bayes facility baseline logit offsets, **IPW verification-bias weighting** (`ipw_auroc: 0.776`) alongside **8% random low-risk audit queue sampling**, and **syndrome-specific asymmetric cost thresholds** (`0.28` ICU/sepsis, `0.30` pediatric sepsis, `0.40` hospital/wound, `0.55` outpatient UTI). Excludes all AST outcomes from pre-AST inference (zero leakage) and delivers exact **TreeSHAP** attributions, **90%-coverage Split-Conformal prediction sets (`{MDR}`, `{Non-MDR}`, or `{MDR, Non-MDR}` abstention)**, and an unsupervised **48-tree Isolation Forest OOD detector**.
+  - **Closed-Loop ML Governance, Failure Slicing & Champion/Challenger Retraining:** Monitors 5-dimension **PSI covariate drift**, live **Concept Drift $P(Y|X)$**, **Automated Failure-Slice Error Clustering** (ward/specimen/facility/pathogen/missingness), Decision-Curve Analysis (DCA) net benefit, and retraining cohort readiness (`50+` confirmed outcomes) with automated calibration-slope, AUROC, and Brier promotion gates (`/model-card`).
 - **CLSI M39 Antibiograms & WHO AWaRe 2025 Scorecards:** Automated 365-day first-isolate-per-patient deduplication (`patient_id_hash + pathogen`), human diagnostic eligibility filtering, selective cascade tiering (`Access` / `Watch` / `Reserve`), intrinsic resistance `R*` markers, prior-period `delta_pct_s` shifts, county reagent stockout flags, `< 30 isolates` statistical caution flags, and dual **WHO AWaRe 2025** tracking (hospital pharmacy DDD/1,000 vs. isolate AST proxy) against the UNGA 2024 **>= 70% Access** benchmark.
 - **Hospital-Acquired Ward Cluster Detection & IPC Bundles:** Rolling 14-day spatiotemporal rules detect nosocomial transmission clusters (`>= 2` isolates sharing facility, ward, pathogen, and resistance mechanism, or immediate single-case escalation for `VISA/VRSA`), auto-opening `CASE-IPC-*` outbreak dossiers with ward patient/isolate swimlanes, interactive 5-item **WHO IPC Containment Bundles**, explicit isolate case splitting, and one-click County Action Playbooks.
 - **Lab Readiness & Interoperability:** Monthly facility **Lab Readiness & Disk Stockout Check-Ins** (including 6-month readiness history and CLSI failure tracking) separate true `0%` resistance from diagnostic blind spots, alongside extended CSV bulk validation, pre-flight **Dry-Run Preview** (`dry_run: true`) for native **WHONET** CSV/TSV and **HL7 FHIR R4** (`Bundle` / `DiagnosticReport` / `Observation`) ingestion, auto-discovered **Unmapped GLASS Terminology** suggestions, **Kenya KHIS / DHIS2** period/county aggregate push, and persistent **Versioned Report Snapshot Archiving**.
 - **Offline-First PWA Field Capture:** Installable Vite PWA (`vite-plugin-pwa`) with IndexedDB background queueing, live queue badges in Sampling Sites, `idempotency_key` deduplication, and browser geolocation capture (with ~5.5 km coordinate geomasking) for veterinary and environmental field teams.
-- **One Health, EWS & Epidemiological Rigor:** Wilson 95% intervals, Newcombe-Wilson difference CIs, Empirical-Bayes shrinkage, Benjamini-Hochberg FDR, Levin Population Attributable Fraction (`PAF %`), Spearman rank correlation (`rho` + Fisher CI), Mantel-Haenszel adjusted OR, Tricycle *E. coli* drug-class overlap, and 90-day (3-month) EWS exceedance forecasting.
+- **One Health, Multivariate Ridge EWS & Epidemiological Rigor:** Wilson 95% intervals, Newcombe-Wilson difference CIs, Empirical-Bayes shrinkage, Benjamini-Hochberg FDR, Levin Population Attributable Fraction (`PAF %`), Spearman rank correlation (`rho` + Fisher CI), Mantel-Haenszel adjusted OR, Tricycle *E. coli* drug-class overlap, and 90-day **Multivariate Ridge Regression EWS** incorporating Kenyan bimodal rainy seasonality, testing-volume ratio, and AWaRe Watch/Reserve pressure.
 - **Kenya Digital Health Act 2023 & Kenya DPA 2019 Alignment:** Pseudonymized `patient_id_hash`, PII detection warnings, small-cell (`< 5`) suppression for aggregate `viewer` roles, immutable `audit_events`, and self-service data export/deletion workflows.
 
 ---
@@ -52,12 +52,12 @@ AMR Nexus cleanly separates the **React/PWA Frontend Tier** from the **Python 3.
 +----------------+--------------------------------+-----------------+
                  |                                |
 +----------------v----------------+  +------------v-----------------+
-|  SQLite WAL Engine (backend/db) |  |  ML Engine (backend/ml)      |
-|  - Thread-local connections     |  |  - Leak-free v3.0 pre-AST    |
-|  - BEGIN IMMEDIATE transactions |  |  - Champion/Challenger gate  |
-|  - 3 versioned migrations       |  |  - Centered SHAP & DCA utility|
-|  - 20 relational tables         |  |  - Discrepancy & 5-dim PSI    |
-|  - Online sqlite3 backups       |  |  - Rule-based fallback        |
+|  SQLite WAL Engine (backend/db) |  |  ML Engine (backend/ml v4.1) |
+|  - Thread-local connections     |  |  - Leak-free XGBoost + WISCA |
+|  - BEGIN IMMEDIATE transactions |  |  - Split-Conformal & Cost Thr|
+|  - 3 versioned migrations       |  |  - Isolation Forest & Ridge  |
+|  - 20 relational tables         |  |  - IPW, Slice Audit & EB Cal |
+|  - Online sqlite3 backups       |  |  - Exact TreeSHAP & Fallback |
 +---------------------------------+  +------------------------------+
 ```
 
@@ -270,13 +270,13 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │   ├── main.py                   # ThreadingHTTPServer API, RBAC, CORS/security headers, routing
 │   ├── security.py               # scrypt hashing, password policy, HS256 JWT, rate limiter
 │   ├── ml/
-│   │   ├── xgboost_engine.py     # Pure-Python second-order XGBoost GBDT trainer & exact TreeSHAP
-│   │   ├── train_model.py        # Leak-free pre-AST XGBoost pipeline, OOF Platt & Challenger trainer
-│   │   ├── predictor.py          # XGBoost inference, AST separation, TreeSHAP, PSI drift, fallback
-│   │   ├── model_artifact.json   # Active champion v4.0 pre-AST XGBoost trees, metrics & baselines
+│   │   ├── xgboost_engine.py     # Pure-Python XGBoost, Isolation Forest OOD, Ridge regression & TreeSHAP
+│   │   ├── train_model.py        # Grouped-temporal pipeline, 6x WISCA, IPW, EB facility cal & Conformal
+│   │   ├── predictor.py          # XGBoost/WISCA inference, Conformal sets, syndrome thresholds & fallback
+│   │   ├── model_artifact.json   # Active champion v4.1 XGBoost + WISCA + Conformal + IF artifact
 │   │   └── registry.json         # Model lineage registry
 │   └── services/
-│       ├── analytics.py          # County/pathogen hydration, Wilson CI, 90d EWS, guidance, reports
+│       ├── analytics.py          # County/pathogen hydration, Multivariate Ridge EWS & WISCA guidance
 │       ├── antibiogram.py        # CLSI M39 deduplication, stockout flags & WHO AWaRe scorecard
 │       ├── clsi_rules.py         # CLSI M100 Ed36 / EUCAST v16.1 / VET01 breakpoints & expert rules
 │       ├── clusters.py           # 14-day spatiotemporal ward cluster detection & IPC dossiers

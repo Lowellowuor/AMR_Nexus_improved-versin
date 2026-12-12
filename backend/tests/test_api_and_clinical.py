@@ -243,11 +243,56 @@ class AmrApiIntegrationTests(unittest.TestCase):
                 "pathogen": "Escherichia coli",
                 "specimen_type": "Urine",
                 "renal_impairment": True,
+                "age_years": 68,
+                "prior_antibiotic_exposure": "yes",
             },
         )
         self.assertEqual(st_g, 200)
         self.assertIn("pk_pd_exclusions", guidance)
         self.assertIn("antibiogram_grounded_options", guidance)
+        self.assertIn("personalized_wisca", guidance)
+        self.assertGreaterEqual(len(guidance["personalized_wisca"]), 4)
+        self.assertTrue(any(opt.get("wisca_predicted_pct_s") is not None for opt in guidance["antibiogram_grounded_options"]))
+
+        st_ews, ews = self._request("GET", "/api/analytics/ews_forecast?county=Nairobi", token=self.admin_token)
+        self.assertEqual(st_ews, 200)
+        self.assertIn("Multivariate Ridge", ews.get("forecast_model", ""))
+        self.assertGreaterEqual(len(ews.get("ml_drivers", [])), 4)
+
+        st_sum_all, sum_all = self._request("GET", "/api/analytics/dashboard_summary", token=self.admin_token)
+        st_sum_bld, sum_bld = self._request("GET", "/api/analytics/dashboard_summary?specimen_type=Blood", token=self.admin_token)
+        self.assertEqual(st_sum_all, 200)
+        self.assertEqual(st_sum_bld, 200)
+        self.assertEqual(len(sum_all.get("specimen_breakdown", [])), 4)
+        self.assertEqual(sum_bld.get("active_filters", {}).get("specimen_type"), "Blood")
+        self.assertLess(sum_bld["total_isolates"], sum_all["total_isolates"])
+
+        st_sites, sites_res = self._request("GET", "/api/analytics/sampling_sites", token=self.admin_token)
+        self.assertEqual(st_sites, 200)
+        self.assertIn("summary", sites_res)
+        self.assertGreaterEqual(sites_res["summary"]["total_sites"], 6)
+        self.assertIn("coverage_gaps", sites_res["summary"])
+        st_site_new, site_new = self._request(
+            "POST",
+            "/api/analytics/sampling_sites",
+            token=self.admin_token,
+            body={
+                "name": "Eldoret MTRH Sentinel Lab",
+                "county": "Uasin Gishu",
+                "sector": "Human",
+                "site_type": "Referral Hospital",
+            },
+        )
+        self.assertEqual(st_site_new, 201)
+        self.assertTrue(site_new["active"])
+        st_site_patch, site_patched = self._request(
+            "PATCH",
+            f"/api/analytics/sampling_sites/{site_new['id']}",
+            token=self.admin_token,
+            body={"active": False},
+        )
+        self.assertEqual(st_site_patch, 200)
+        self.assertFalse(site_patched["active"])
 
         st_dry, dry = self._request(
             "POST",
@@ -274,15 +319,18 @@ class AmrApiIntegrationTests(unittest.TestCase):
         self.assertEqual(st_ml, 200)
         self.assertIn("dca_curve", ml_disc)
         self.assertIn("retrain_readiness", ml_disc)
+        self.assertIn("error_slices", ml_disc)
+        self.assertIn("concept_drift", ml_disc)
+        self.assertIn("status", ml_disc["concept_drift"])
 
     def test_xgboost_model_card_treeshap_and_leakage_isolation(self) -> None:
         from backend.ml.predictor import get_model_artifact
         from backend.ml.train_model import extract_feature_vector
-        from backend.ml.xgboost_engine import compute_exact_treeshap, expected_tree_value, predict_tree_margin
+        from backend.ml.xgboost_engine import compute_exact_treeshap, expected_tree_value, predict_tree_margin, score_isolation_forest
 
         st_mc, mc = self._request("GET", "/api/ml/model-card", token=self.admin_token)
         self.assertEqual(st_mc, 200)
-        self.assertEqual(mc["model_id"], "amr-xgb-empiric-ke-v4.0")
+        self.assertEqual(mc["model_id"], "amr-xgb-empiric-ke-v4.1")
         self.assertEqual(mc["model_scope"], "empiric_pre_ast")
         self.assertEqual(mc["xgboost_params"]["booster"], "gbtree")
         self.assertEqual(mc["xgboost_params"]["objective"], "binary:logistic")
@@ -292,12 +340,30 @@ class AmrApiIntegrationTests(unittest.TestCase):
         self.assertGreater(vm["auprc"], 0.75)
         self.assertLess(vm["ece"], 0.12)
         self.assertGreaterEqual(vm["spatial_cv_auroc"], 0.75)
+        self.assertGreater(vm["ipw_auroc"], 0.70)
         self.assertGreaterEqual(vm["calibration_slope"], 0.85)
         self.assertLessEqual(vm["calibration_slope"], 1.15)
+        self.assertIn("conformal_calibration", mc)
+        self.assertGreaterEqual(mc["conformal_calibration"]["empirical_coverage"], 0.85)
+        self.assertIsInstance(mc["conformal_calibration"]["target_coverage"], (int, float))
+        self.assertIn("agent_models_summary", mc)
+        self.assertEqual(len(mc["agent_models_summary"]), 6)
+        for ag in mc["agent_models_summary"]:
+            self.assertIsInstance(ag["auroc"], (int, float))
+            self.assertIsInstance(ag["brier_score"], (int, float))
+            self.assertIsInstance(ag["baseline_pct_s"], (int, float))
+        self.assertIn("subgroup_metrics", mc)
+        self.assertGreater(len(mc["subgroup_metrics"]), 0)
+        for sg in mc["subgroup_metrics"]:
+            self.assertIsInstance(sg["auroc"], (int, float))
+            self.assertIsInstance(sg["sensitivity"], (int, float))
+            self.assertIsInstance(sg["specificity"], (int, float))
+        self.assertIn("syndrome_thresholds", mc)
+        self.assertGreaterEqual(mc.get("facility_recalibration_count", 0), 1)
         self.assertIn("feature_importance", mc)
         self.assertGreater(len(mc["feature_importance"]), 5)
 
-        # Verify zero AST leakage: identical pre-AST profile must yield identical empiric MDR probability
+        # Verify zero AST leakage and syndrome asymmetric thresholds
         base_case = {
             "county": "Kisumu",
             "sub_county": "Kisumu Central",
@@ -328,12 +394,48 @@ class AmrApiIntegrationTests(unittest.TestCase):
             token=self.admin_token,
             body={**base_case, "patient_id_hash": "pt_xgb_leak_r", "sir_result": "R", "mic_value": 64},
         )
+        st_uti, pred_uti = self._request(
+            "POST",
+            "/api/predict",
+            token=self.admin_token,
+            body={
+                **base_case,
+                "patient_id_hash": "pt_xgb_uti",
+                "specimen_type": "Urine",
+                "ward_type": "OPD",
+                "age_years": 32,
+                "hospitalization": "no",
+                "infection_origin": "community",
+                "sir_result": "S",
+            },
+        )
+        st_hosp_uti, pred_hosp_uti = self._request(
+            "POST",
+            "/api/predict",
+            token=self.admin_token,
+            body={**base_case, "patient_id_hash": "pt_xgb_hosp_uti", "specimen_type": "Urine", "ward_type": "Medical", "age_years": 32, "sir_result": "S"},
+        )
+        st_icu, pred_icu = self._request(
+            "POST",
+            "/api/predict",
+            token=self.admin_token,
+            body={**base_case, "patient_id_hash": "pt_xgb_icu_adult", "age_years": 54, "sir_result": "S"},
+        )
         self.assertEqual(st_s, 201)
         self.assertEqual(st_r, 201)
+        self.assertEqual(st_uti, 201)
+        self.assertEqual(st_hosp_uti, 201)
+        self.assertEqual(st_icu, 201)
         self.assertEqual(pred_s["empiric_mdr_probability"], pred_r["empiric_mdr_probability"])
+        self.assertAlmostEqual(pred_s["cost_threshold"], 0.30, places=2)
+        self.assertAlmostEqual(pred_icu["cost_threshold"], 0.28, places=2)
+        self.assertAlmostEqual(pred_hosp_uti["cost_threshold"], 0.40, places=2)
+        self.assertAlmostEqual(pred_uti["cost_threshold"], 0.55, places=2)
+        self.assertEqual(len(pred_s["agent_susceptibilities"]), 6)
+        self.assertGreaterEqual(len(pred_s["conformal_set"]), 1)
         self.assertIn("TreeSHAP", pred_s["shap_summary"])
 
-        # Verify exact TreeSHAP local accuracy and missing-value traversal directly on XGBoost trees
+        # Verify exact TreeSHAP local accuracy and Isolation Forest scoring on XGBoost artifact
         artifact = get_model_artifact()
         fv = extract_feature_vector({**base_case, "age_years": None, "prior_antibiotic_days": None, "prior_antibiotic_exposure": "unknown"})
         self.assertIsNone(fv["age_years"])
@@ -342,6 +444,15 @@ class AmrApiIntegrationTests(unittest.TestCase):
         expected_sum = sum(expected_tree_value(t) for t in artifact["trees"])
         raw_margin = sum(predict_tree_margin(t, fv) for t in artifact["trees"])
         self.assertAlmostEqual(expected_sum + sum(phi.values()), raw_margin, places=4)
+        iso_score, iso_drivers = score_isolation_forest(
+            artifact["isolation_forest"],
+            fv,
+            artifact.get("feature_means", {}),
+            artifact.get("feature_labels", {}),
+        )
+        self.assertGreaterEqual(iso_score, 0.0)
+        self.assertLessEqual(iso_score, 1.0)
+        self.assertIsInstance(iso_drivers, list)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """
-XGBoost ML inference engine, exact TreeSHAP additive explainer, deterministic AST
-classification separator, rule-based fallback, and 5-dimension PSI drift calculator.
+XGBoost ML inference engine, exact TreeSHAP additive explainer, per-agent WISCA
+susceptibility predictor, Split-Conformal uncertainty sets, syndrome cost thresholds,
+Empirical-Bayes facility recalibration, Isolation Forest OOD detector, and PSI drift.
 """
 
 from __future__ import annotations
@@ -10,8 +11,18 @@ import math
 from typing import Any
 
 from backend.config import CHALLENGER_ARTIFACT_PATH, MODEL_ARTIFACT_PATH, MODEL_REGISTRY_PATH
-from backend.ml.train_model import extract_feature_vector, train_and_save_model
-from backend.ml.xgboost_engine import compute_exact_treeshap, predict_xgboost_margin, sigmoid
+from backend.ml.train_model import (
+    SYNDROME_COST_PROFILES,
+    extract_feature_vector,
+    resolve_syndrome_profile,
+    train_and_save_model,
+)
+from backend.ml.xgboost_engine import (
+    compute_exact_treeshap,
+    predict_xgboost_margin,
+    score_isolation_forest,
+    sigmoid,
+)
 from backend.services.standards import classify_resistance_phenotype
 
 _CACHED_ARTIFACT: dict[str, Any] | None = None
@@ -27,8 +38,14 @@ def get_model_artifact(force_reload: bool = False) -> dict[str, Any]:
         return _CACHED_ARTIFACT
 
     loaded = json.loads(MODEL_ARTIFACT_PATH.read_text(encoding="utf-8"))
-    # Auto-upgrade any legacy or non-XGBoost artifact cleanly to v4.0 pre-AST XGBoost schema
-    if loaded.get("model_scope") != "empiric_pre_ast" or not loaded.get("trees"):
+    # Auto-upgrade any legacy or pre-v4.1 artifact missing WISCA / Conformal / Isolation Forest
+    if (
+        loaded.get("model_scope") != "empiric_pre_ast"
+        or not loaded.get("trees")
+        or not loaded.get("agent_models")
+        or not loaded.get("isolation_forest")
+        or not loaded.get("conformal_calibration")
+    ):
         _CACHED_ARTIFACT = train_and_save_model(MODEL_ARTIFACT_PATH)
         return _CACHED_ARTIFACT
 
@@ -72,7 +89,9 @@ def get_challenger_comparison() -> dict[str, Any] | None:
         return None
 
 
-def _confidence_tier(prob: float) -> str:
+def _confidence_tier(prob: float, conformal_set: list[str] | None = None) -> str:
+    if conformal_set and len(conformal_set) == 2:
+        return "Borderline"
     if 0.35 <= prob <= 0.65:
         return "Borderline"
     if prob >= 0.78 or prob <= 0.22:
@@ -95,6 +114,34 @@ def _compute_data_quality_score(payload: dict[str, Any]) -> int:
     if payload.get("age_years") is not None:
         score += 3
     return min(100, score)
+
+
+def predict_agent_susceptibilities(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    Runs all 6 pre-AST per-agent XGBoost classifiers to return patient-personalized
+    WISCA P(Susceptible | X, Drug_k) probabilities for empiric guidance.
+    """
+    try:
+        artifact = get_model_artifact()
+    except Exception:
+        return []
+    agent_models: dict[str, Any] = artifact.get("agent_models", {})
+    if not agent_models:
+        return []
+    fv = extract_feature_vector(payload)
+    out: list[dict[str, Any]] = []
+    for drug_name, bundle in agent_models.items():
+        p_s = sigmoid(predict_xgboost_margin(bundle, fv))
+        pct_s = round(max(4.0, min(98.0, p_s * 100.0)), 1)
+        out.append(
+            {
+                "antibiotic": drug_name,
+                "aware_class": str(bundle.get("aware_class", "Watch")),
+                "predicted_pct_s": pct_s,
+            }
+        )
+    out.sort(key=lambda item: item["predicted_pct_s"], reverse=True)
+    return out
 
 
 def _rule_based_fallback(payload: dict[str, Any]) -> dict[str, Any]:
@@ -122,16 +169,27 @@ def _rule_based_fallback(payload: dict[str, Any]) -> dict[str, Any]:
     prob = round(max(0.05, min(0.96, score)), 2)
     contributions.sort(key=lambda c: abs(c["value"]), reverse=True)
     top = contributions[0]
-    classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= 0.5 else 0})
+    syn_key = resolve_syndrome_profile(payload)
+    syn_spec = SYNDROME_COST_PROFILES.get(syn_key, SYNDROME_COST_PROFILES["surveillance_default"])
+    cost_thr = float(syn_spec["threshold"])
+    classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= cost_thr else 0})
+    conformal_set = ["MDR", "Non-MDR"] if 0.35 <= prob <= 0.65 else (["MDR"] if prob >= 0.5 else ["Non-MDR"])
     return {
         "mdr_probability": prob,
         "empiric_mdr_probability": prob,
         "model_scope": "empiric_pre_ast",
-        "mdr_flag": classification["resistance_profile"] in {"MDR", "XDR", "PDR"} or prob >= 0.5,
+        "mdr_flag": classification["resistance_profile"] in {"MDR", "XDR", "PDR"} or prob >= cost_thr,
+        "cost_threshold": cost_thr,
+        "syndrome_profile": syn_spec["label"],
+        "conformal_set": conformal_set,
+        "conformal_abstain": len(conformal_set) == 2,
+        "conformal_coverage_target": 0.90,
+        "facility_calibration_applied": False,
+        "agent_susceptibilities": [],
         "resistance_profile": classification["resistance_profile"],
         "priority_phenotypes": classification["priority_phenotypes"],
         "who_bppl_2024_tier": classification["who_bppl_2024_tier"],
-        "confidence_tier": _confidence_tier(prob),
+        "confidence_tier": _confidence_tier(prob, conformal_set),
         "shap_top_feature": top["feature"],
         "shap_value": top["value"],
         "shap_summary": "Deterministic clinical fallback estimate (XGBoost artifact unavailable): reflects pre-AST exposure and setting risk.",
@@ -139,6 +197,7 @@ def _rule_based_fallback(payload: dict[str, Any]) -> dict[str, Any]:
         "source": "fallback",
         "fallback_used": True,
         "anomaly_score": 0.72 if str(payload.get("carbapenemase_flag", "")).lower() == "yes" else 0.18,
+        "anomaly_drivers": ["Fallback clinical heuristic"],
         "data_quality_score": _compute_data_quality_score(payload),
     }
 
@@ -154,10 +213,17 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
 
     fv = extract_feature_vector(payload)
     labels: dict[str, str] = artifact.get("feature_labels", {})
+    means: dict[str, float] = artifact.get("feature_means", {})
     trees: list[dict[str, Any]] = artifact.get("trees", [])
     platt_slope = float(artifact.get("platt_slope", 1.0))
 
-    margin = predict_xgboost_margin(artifact, fv)
+    # Hierarchical Empirical-Bayes facility baseline logit offset
+    fac_name = str(payload.get("facility_name") or "").strip()
+    fac_map: dict[str, Any] = artifact.get("facility_recalibration", {})
+    fac_entry = fac_map.get(fac_name)
+    fac_offset = float(fac_entry.get("logit_offset", 0.0)) if isinstance(fac_entry, dict) else 0.0
+
+    margin = predict_xgboost_margin(artifact, fv) + fac_offset
     raw_prob = max(0.03, min(0.98, sigmoid(margin)))
     prob = round(raw_prob, 2)
 
@@ -190,35 +256,58 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
         f"under XGBoost pre-AST model {artifact['model_id']}."
     )
 
-    classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= float(artifact["threshold"]) else 0})
-    sir = str(payload.get("sir_result", "S")).upper()
+    # Syndrome-specific asymmetric cost threshold
+    syn_key = resolve_syndrome_profile(payload)
+    syn_table = artifact.get("syndrome_thresholds", SYNDROME_COST_PROFILES)
+    syn_spec = syn_table.get(syn_key, SYNDROME_COST_PROFILES["surveillance_default"])
+    cost_thr = float(syn_spec.get("threshold", artifact.get("threshold", 0.5)))
 
-    anomaly = 0.12
-    if (fv.get("prior_carb_col") or 0.0) > 0.5 and (fv.get("hosp_origin") or 0.0) < 0.5:
-        anomaly = 0.84
-    elif (fv.get("prior_carb_col") or 0.0) > 0.5:
-        anomaly = 0.68
-    elif (fv.get("pathogen_aba") or 0.0) > 0.5 and sir == "R":
-        anomaly = 0.58
-    elif (fv.get("prior_esbl_col") or 0.0) > 0.5 and sir == "S":
-        anomaly = 0.52
+    # Split-Conformal Prediction Set (90% guaranteed marginal coverage, missingness-stratified)
+    conf_cfg = artifact.get("conformal_calibration", {})
+    has_missing = fv.get("age_years") is None or float(fv.get("prior_abx_unknown") or 0.0) > 0.5
+    q_conf = float(conf_cfg.get("q_incomplete" if has_missing else "q_complete", 0.65))
+    conformal_set: list[str] = []
+    if (1.0 - raw_prob) <= q_conf:
+        conformal_set.append("MDR")
+    if raw_prob <= q_conf:
+        conformal_set.append("Non-MDR")
+    if not conformal_set:
+        conformal_set = ["MDR" if raw_prob >= cost_thr else "Non-MDR"]
+    conformal_abstain = len(conformal_set) == 2
+
+    # Unsupervised Isolation Forest OOD Anomaly Detection
+    iforest = artifact.get("isolation_forest", {})
+    anomaly_score, anomaly_drivers = score_isolation_forest(iforest, fv, means, labels)
+
+    # Per-agent personalized WISCA susceptibility predictions
+    agent_susceptibilities = predict_agent_susceptibilities(payload)
+
+    classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= cost_thr else 0})
 
     return {
         "mdr_probability": prob,
         "empiric_mdr_probability": prob,
         "model_scope": "empiric_pre_ast",
-        "mdr_flag": classification["resistance_profile"] in {"MDR", "XDR", "PDR"} or prob >= float(artifact["threshold"]),
+        "mdr_flag": classification["resistance_profile"] in {"MDR", "XDR", "PDR"} or prob >= cost_thr,
+        "cost_threshold": cost_thr,
+        "syndrome_profile": str(syn_spec.get("label", "General Surveillance")),
+        "conformal_set": conformal_set,
+        "conformal_abstain": conformal_abstain,
+        "conformal_coverage_target": float(conf_cfg.get("target_coverage", 0.90)),
+        "facility_calibration_applied": abs(fac_offset) >= 0.005,
+        "agent_susceptibilities": agent_susceptibilities,
         "resistance_profile": classification["resistance_profile"],
         "priority_phenotypes": classification["priority_phenotypes"],
         "who_bppl_2024_tier": classification["who_bppl_2024_tier"],
-        "confidence_tier": _confidence_tier(prob),
+        "confidence_tier": _confidence_tier(prob, conformal_set),
         "shap_top_feature": top["feature"],
         "shap_value": top["value"],
         "shap_summary": summary,
         "shap_contributions": top_contribs,
         "source": "ml",
         "fallback_used": False,
-        "anomaly_score": round(anomaly, 2),
+        "anomaly_score": anomaly_score,
+        "anomaly_drivers": anomaly_drivers,
         "data_quality_score": _compute_data_quality_score(payload),
     }
 

@@ -50,6 +50,8 @@ interface EwsForecastResponse {
     lead_time_months: number;
     false_alert_rate_pct: number;
   };
+  forecast_model?: string;
+  ml_drivers?: Array<{ factor: string; coefficient: number }>;
   exceedance_actions?: Array<{
     county: string;
     owner: string;
@@ -134,6 +136,8 @@ export function EwsForecastPage() {
     exceedance_actions: exceedanceActions,
     county_scope: countyScope,
     pathogen_scope: pathogenScope,
+    forecast_model: forecastModel,
+    ml_drivers: mlDrivers,
   } = ewsQuery.data;
 
   const pathogenList = pathogensQuery.data?.items ?? [];
@@ -228,6 +232,30 @@ export function EwsForecastPage() {
             <p className="mt-1 font-mono tabular-nums text-base font-semibold">{backtest.false_alert_rate_pct.toFixed(1)}%</p>
           </Card>
         </div>
+      )}
+
+      {mlDrivers && mlDrivers.length > 0 && (
+        <Card padding="sm" className="text-xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--text-primary)]">
+              {forecastModel || 'Multivariate Ridge Regression Drivers'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {mlDrivers.map((drv) => (
+              <div
+                key={drv.factor}
+                className="p-2 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] flex items-center justify-between gap-2"
+              >
+                <span className="text-[var(--text-muted)] truncate">{drv.factor}</span>
+                <span className="font-mono tabular-nums font-semibold shrink-0">
+                  {drv.coefficient >= 0 ? '+' : ''}
+                  {drv.coefficient.toFixed(3)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
 
       <Card padding="lg" className="space-y-4">

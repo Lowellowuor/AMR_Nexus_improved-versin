@@ -47,6 +47,7 @@ export const API_ENDPOINTS = {
     rootCauseAnnotations: (id: string) => `/analytics/root_causes/${encodeURIComponent(id)}/annotations`,
     amu: '/analytics/amu',
     samplingSites: '/analytics/sampling_sites',
+    samplingSiteById: (id: string) => `/analytics/sampling_sites/${encodeURIComponent(id)}`,
     dataQuality: '/analytics/data_quality',
     antibiogram: '/analytics/antibiogram',
     awareScorecard: '/analytics/aware_scorecard',

@@ -84,6 +84,18 @@ export interface PredictionRecord {
   }>;
   empiric_mdr_probability?: number;
   model_scope?: string;
+  cost_threshold?: number;
+  syndrome_profile?: string;
+  conformal_set?: string[];
+  conformal_abstain?: boolean;
+  conformal_coverage_target?: number;
+  facility_calibration_applied?: boolean;
+  agent_susceptibilities?: Array<{
+    antibiotic: string;
+    aware_class: AwareClass | string;
+    predicted_pct_s: number;
+  }>;
+  anomaly_drivers?: string[];
   idempotency_key?: string | null;
   coords_masked?: boolean;
 }
@@ -313,11 +325,44 @@ export interface SamplingSite {
   coords_masked?: boolean;
   eqa_status?: string;
   active: boolean;
+  reporting_tier?: 'Reporting' | 'Silent' | 'Inactive';
   isolates_90d: number;
   last_submission_at: string;
   stale_days?: number;
   readiness_status?: 'operational' | 'low_stock' | 'stockout';
+  culture_media_ok?: boolean;
   missing_agents?: string[];
+  readiness_notes?: string | null;
+  readiness_updated_at?: string | null;
+  live_isolates_count?: number;
+  confirmed_count?: number;
+  mdr_rate_pct?: number;
+  ast_completeness_pct?: number;
+  active_ipc_clusters?: number;
+}
+
+export interface SamplingSitesResponse {
+  items: SamplingSite[];
+  summary?: {
+    total_sites: number;
+    active_sites: number;
+    silent_sites: number;
+    stockout_sites: number;
+    low_stock_sites: number;
+    eqa_passed_sites: number;
+    counties_covered: number;
+    total_kenya_counties: number;
+    total_isolates_90d: number;
+    sector_counts: Record<SectorType, number>;
+    coverage_gaps: Array<{
+      county: string;
+      isolates_n: number;
+      hotspot_class: HotspotClass;
+      site_count: number;
+      pillars_covered: SectorType[];
+      missing_pillars: SectorType[];
+    }>;
+  };
 }
 
 export interface ActionItem {
@@ -528,8 +573,18 @@ export interface DashboardSummaryResponse {
     window: 'all' | '30d' | '90d' | '180d';
     sector: 'all' | SectorType;
     origin: 'all' | 'hospital' | 'community';
+    pathogen?: string;
+    specimen_type?: string;
     deduplicate: boolean;
   };
+  specimen_breakdown?: Array<{
+    specimen: string;
+    n: number;
+    mdr_count: number;
+    mdr_rate: number;
+    ci_low: number;
+    ci_high: number;
+  }>;
   m39_summary?: {
     deduplicated: boolean;
     raw_records: number;
@@ -696,8 +751,17 @@ export interface ClinicalGuidanceResponse {
     local_pct_s: number | null;
     local_n: number;
     low_n_caution: boolean;
+    wisca_predicted_pct_s?: number | null;
     clinical_note: string;
   }>;
+  personalized_wisca?: Array<{
+    antibiotic: string;
+    aware_class: string;
+    predicted_pct_s: number;
+  }>;
+  empiric_mdr_risk?: number;
+  cost_threshold?: number;
+  conformal_set?: string[];
   antibiogram_standard?: string;
   stockout_agents?: string[];
   escalation_note: string;
@@ -752,6 +816,20 @@ export interface MlDiscrepanciesResponse {
     treat_all_net_benefit: number;
     treat_none_net_benefit: number;
   }>;
+  error_slices?: Array<{
+    slice: string;
+    n: number;
+    error_count: number;
+    error_rate_pct: number;
+    dominant_error: string;
+  }>;
+  concept_drift?: {
+    mean_predicted_pct: number;
+    observed_confirmed_pct: number;
+    delta_pp: number;
+    status: 'nominal' | 'warning' | 'critical';
+    n: number;
+  };
   retrain_readiness: {
     confirmed_count: number;
     target_count: number;

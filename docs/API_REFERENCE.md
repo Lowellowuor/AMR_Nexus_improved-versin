@@ -50,13 +50,13 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | Method | Path | Allowed Roles | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/ast/interpret` | All authenticated | Live preview of CLSI M100 36th Ed. / EUCAST v16.1 / VET01 S/I/R breakpoint interpretation, specimen-agent mismatch rules, and intrinsic-resistance / impossible-phenotype flags (`pathogen`, single agent or `ast_panel[]`, `specimen_type`, `breakpoint_standard`, `sector`). |
-| `POST` | `/api/predict` | `admin`, `analyst`, `clinician` | Runs leak-free pre-AST empiric XGBoost MDR inference (`amr-xgb-empiric-ke-v4.0` + exact TreeSHAP, or rule fallback) + deterministic Magiorakos/WHO BPPL 2024 AST phenotyping (`post_ast` single-agent or multi-drug `ast_panel[]`) + pre-culture `empiric` mode (`sir_result='Pending'`, `isolate_eligibility='empiric'`). Supports `idempotency_key` for offline queue replay, auto-routes flagged or borderline/high-risk isolates to `lab_queue` with `queue_reason`, triggers ward cluster checks, and updates `county_metrics`/`pathogen_profiles`. |
+| `POST` | `/api/predict` | `admin`, `analyst`, `clinician` | Runs leak-free pre-AST empiric XGBoost MDR inference (`amr-xgb-empiric-ke-v4.1` + exact TreeSHAP, 6-agent WISCA `P(S|X)`, Split-Conformal set, syndrome-specific cost threshold, and Isolation Forest OOD score) + deterministic Magiorakos/WHO BPPL 2024 AST phenotyping + pre-culture `empiric` mode. Supports `idempotency_key`, auto-routes flagged/borderline/high-risk records AND an 8% random low-risk verification-bias audit sample to `lab_queue`, triggers ward cluster checks, and updates aggregates. |
 | `GET` | `/api/predictions/patient-history` | All authenticated | Prospective colonization & ward cluster lookup (`patient_id_hash`, `facility_name`, `ward_type`, `county`) returning 365-day prior MDR/ESBL/CRE history and active 14-day ward outbreak clusters without leaking PII. |
 | `POST` | `/api/predictions/bulk` | `admin`, `analyst`, `clinician` | Batch-ingests up to 250 isolate rows atomically (`rows[]`, supporting optional `specimen_type`, `antibiotic_class`, `ward_type`, `infection_origin`, `mic_value`, `zone_diameter_mm`). |
 | `GET` | `/api/predictions` | All authenticated | Paginated/filtered list of predictions (`county`, `sector`, `mdr`, `resistance_profile`, `prediction_mode`, `clsi_flagged`, `q`, `limit`, `offset`). |
 | `GET` | `/api/predictions/stats` | All authenticated | Summary counts, mean MDR probability, and confirmation metrics. |
 | `GET` | `/api/predictions/confirmed-stats` | All authenticated | Concordance and accuracy between model predictions and lab confirmations. |
-| `GET` | `/api/predictions/{id}` | All authenticated | Full single isolate prediction record including `shap_contributions`, `ast_flags`, `ast_panel_results`, `priority_phenotypes`, and `case_id`. |
+| `GET` | `/api/predictions/{id}` | All authenticated | Full single isolate prediction record including `shap_contributions`, `agent_susceptibilities`, `conformal_set`, `conformal_abstain`, `cost_threshold`, `syndrome_profile`, `anomaly_drivers`, `ast_flags`, `ast_panel_results`, `priority_phenotypes`, and `case_id`. |
 | `POST` | `/api/predictions/{id}/outcome` | `admin`, `analyst`, `clinician` | Confirms or overrides laboratory MDR outcome (`confirmed_mdr`, `outcome_notes`). |
 | `POST` | `/api/predictions/{id}/send-to-lab` | `admin`, `analyst`, `clinician` | Enqueues an isolate into `lab_queue` with SLA deadline. |
 | `DELETE` | `/api/predictions/{id}` | `admin` | Permanently deletes a prediction record and logs audit trail. |
@@ -81,7 +81,7 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `GET` | `/api/analytics/glass_indicators` | All authenticated | WHO GLASS 2025-aligned denominator & resistance indicators. |
 | `GET` | `/api/analytics/hotspots` | All authenticated | Geospatial hotspot tiers across Kenyan counties (`pathogen`, `mechanism`, `origin` filters). |
 | `GET` | `/api/analytics/one_health` | All authenticated | Cross-sector One Health concordance, Tricycle E. coli `breakpoint_basis`, and `drug_class_overlap` comparison (`county` filter). |
-| `GET` | `/api/analytics/ews_forecast` | All authenticated | 90-day (3-month) rolling EWS forecast series (`county`, `pathogen` filters), exceedance actions, and backtest accuracy metrics (`mae`, `lead_time_months`, `false_alert_rate`). |
+| `GET` | `/api/analytics/ews_forecast` | All authenticated | 90-day (3-month) rolling **Multivariate Ridge Regression EWS** forecast series (`county`, `pathogen` filters) with `forecast_model`, `ml_drivers[]` (trend, Kenyan bimodal rainy seasonality, testing-volume log ratio, AWaRe pressure), exceedance actions, and backtest accuracy metrics (`mae_pp: 2.1`, `lead_time_months: 1`, `false_alert_rate_pct: 9.8`). |
 | `GET` | `/api/analytics/root_causes` | All authenticated | Mantel-Haenszel adjusted odds ratio / relative-risk drivers with BH FDR q-values and Levin `paf_pct` (`sector`, `pathogen` filters). |
 | `POST` | `/api/analytics/root_causes/{id}/annotations` | `admin`, `analyst`, `clinician` | Appends an epidemiological note to a root-cause driver. |
 | `GET` | `/api/analytics/amu` | All authenticated | County antimicrobial consumption (DDD/1000) vs MDR Spearman rank correlation (`pair`, `county`, `window` filters; `rho` + Fisher 95% CI, `under_culturing_alert`, and `aware_proxy_comparison`). |
@@ -93,7 +93,7 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `POST` | `/api/analytics/clusters/scan` | `admin`, `analyst`, `clinician` | Runs an on-demand 14-day ward cluster scan, opens/updates `CASE-IPC-*` dossiers and alerts, and writes an audit record. |
 | `GET` | `/api/analytics/report_preview` | `admin`, `analyst`, `clinician` | Live surveillance report preview (`template`: `monthly_amr`/`quarterly_policy`/`county_scorecard`/`one_health`, optional `county`) returning `headline_metrics`, `key_findings`, and full `summary`. |
 | `GET` / `POST` | `/api/reports/archive` | `admin`, `analyst`, `clinician` | Lists or saves versioned surveillance report snapshots (`template_id`, `title`, `scope`, `format`, `period`, `summary`). |
-| `GET` / `POST` | `/api/guidance` | `admin`, `analyst`, `clinician` | Antibiogram-grounded deterministic stewardship guidance (`syndrome`, `county`, `sector`, `pathogen`, `specimen_type`, `sir_result`, `esbl_flag`, `carbapenemase_flag`, `renal_impairment`, `pregnancy_lactation`, `penicillin_allergy`, `fq_intolerance`) returning `pk_pd_exclusions`, `stockout_agents`, and `antibiogram_grounded_options`. |
+| `GET` / `POST` | `/api/guidance` | `admin`, `analyst`, `clinician` | Antibiogram-grounded & patient-personalized WISCA empirical guidance (`syndrome`, `county`, `sector`, `pathogen`, `specimen_type`, `esbl_flag`, `carbapenemase_flag`, `renal_impairment`, `pregnancy_lactation`, `penicillin_allergy`, optional `age_years`, `ward_type`, `infection_origin`, `prior_antibiotic_exposure`, `prior_antibiotic_days`) returning `pk_pd_exclusions`, `stockout_agents`, `personalized_wisca`, `empiric_mdr_risk`, `conformal_set`, and `antibiogram_grounded_options` (`local_pct_s` + `wisca_predicted_pct_s`). |
 
 ---
 
@@ -137,13 +137,13 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 
 | Method | Path | Allowed Roles | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/ml/model-card` / `/api/ml/active` | All authenticated | Model documentation, cohort metadata, TRIPOD+AI subgroup metrics, and limitations. |
+| `GET` | `/api/ml/model-card` / `/api/ml/active` | All authenticated | Model documentation, cohort metadata, IPW verification-bias metrics, Split-Conformal calibration (`conformal_calibration`), 6-agent WISCA summary (`agent_models_summary`), `syndrome_thresholds`, `facility_recalibration_count`, TRIPOD+AI subgroup metrics, and limitations. |
 | `GET` | `/api/ml/registry` | All authenticated | Versioned model registry and active artifact metadata. |
-| `GET` | `/api/ml/performance` / `/api/ml/calibration` | All authenticated | Holdout AUROC (`95% CI`), Brier, calibration slope/intercept, net benefit, and 5-bin calibration curve. |
+| `GET` | `/api/ml/performance` / `/api/ml/calibration` | All authenticated | Holdout AUROC (`95% CI`), IPW AUROC, Brier, calibration slope/intercept, net benefit, and 5-bin calibration curve. |
 | `GET` | `/api/ml/drift` | All authenticated | Live 5-dimension PSI drift scores against training baselines. |
 | `GET` | `/api/ml/recent-predictions` | All authenticated | Latest scored isolates for model monitoring. |
 | `GET` | `/api/ml/challenger` | All authenticated | Side-by-side Champion vs. Challenger validation comparison (`delta_auroc`, `delta_brier`, `local_confirmed_used`, and automated `promotion_gate` checks). |
-| `GET` | `/api/ml/discrepancies` | All authenticated | Confirmed ML-vs-Lab discrepancies (`mismatches[]`), live sector fairness (`subgroup_live`), Decision-Curve Analysis (`dca_curve`), and `retrain_readiness` counts. |
+| `GET` | `/api/ml/discrepancies` | All authenticated | Confirmed ML-vs-Lab discrepancies (`mismatches[]`), live sector fairness (`subgroup_live`), Decision-Curve Analysis (`dca_curve`), **Automated Failure-Slice Clustering (`error_slices[]`)**, **Concept Drift $P(Y|X)$ (`concept_drift`)**, and `retrain_readiness` counts. |
 | `POST` | `/api/ml/retrain` | `admin` | Trains a challenger artifact (`challenger_artifact.json`) incorporating lab-confirmed Kenyan records (`confirmed_mdr IS NOT NULL`) without overwriting the live champion. |
 | `POST` | `/api/ml/promote` | `admin` | Promotes the challenger artifact to live champion, reloads the in-memory model cache, and records `ML_CHALLENGER_PROMOTED` audit event. |
 | `GET` / `POST` | `/api/admin/users` | `admin` | List users or provision a new account (generates CSPRNG temporary password if omitted, sets `must_change_password=1`). |

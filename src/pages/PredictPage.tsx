@@ -1455,30 +1455,57 @@ export function PredictPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       tone={result.mdr_flag ? 'critical' : 'success'}
-                      label={result.mdr_flag ? 'MDR Flag (>= 0.50)' : 'Non-MDR (< 0.50)'}
+                      label={
+                        result.mdr_flag
+                          ? `MDR Flag (>= ${(result.cost_threshold ?? 0.5).toFixed(2)})`
+                          : `Non-MDR (< ${(result.cost_threshold ?? 0.5).toFixed(2)})`
+                      }
                     />
                     <SourceBadge source={result.source} fallbackUsed={result.fallback_used} />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs">
                   <div>
                     <p className="text-[var(--text-muted)]">Confidence tier</p>
                     <p className="mt-0.5 font-semibold">{result.confidence_tier}</p>
                   </div>
                   <div>
-                    <p className="text-[var(--text-muted)]">Anomaly score</p>
+                    <p className="text-[var(--text-muted)]">Conformal set ({Math.round((result.conformal_coverage_target ?? 0.9) * 100)}%)</p>
+                    <p className="mt-0.5 font-mono tabular-nums font-semibold">
+                      {result.conformal_set && result.conformal_set.length > 0
+                        ? `{${result.conformal_set.join(', ')}}`
+                        : result.mdr_flag
+                          ? '{MDR}'
+                          : '{Non-MDR}'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[var(--text-muted)]">IF OOD anomaly</p>
                     <p className="mt-0.5 font-mono tabular-nums font-semibold">
                       {result.anomaly_score.toFixed(2)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[var(--text-muted)]">Data quality</p>
+                    <p className="text-[var(--text-muted)]">Syndrome cutoff</p>
                     <p className="mt-0.5 font-mono tabular-nums font-semibold">
-                      {result.data_quality_score}%
+                      {(result.cost_threshold ?? 0.5).toFixed(2)}
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)] truncate" title={result.syndrome_profile || 'Standard Surveillance'}>
+                      {result.syndrome_profile || 'Standard Surveillance'}
                     </p>
                   </div>
                 </div>
+
+                {(result.anomaly_drivers?.length ?? 0) > 0 && result.anomaly_score >= 0.45 && (
+                  <div
+                    role="note"
+                    className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)]"
+                  >
+                    <span className="font-semibold text-[var(--text-primary)]">Isolation Forest OOD Drivers:</span>{' '}
+                    {result.anomaly_drivers?.join(' · ')}
+                  </div>
+                )}
 
                 {result.ast_flags && result.ast_flags.length > 0 && (
                   <div className="space-y-2">
@@ -1498,16 +1525,46 @@ export function PredictPage() {
                   </div>
                 )}
 
-                {isBorderline && (
+                {(isBorderline || result.conformal_abstain) && (
                   <div
                     role="alert"
                     className="flex items-start gap-2.5 p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs"
                   >
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      Borderline probability (0.35–0.65). Recommend culture-directed therapy and
-                      confirm with full phenotypic susceptibility testing before changing regimen.
+                      {result.conformal_abstain
+                        ? 'Split-Conformal Uncertainty Set {MDR, Non-MDR} (90% marginal coverage): covariate uncertainty or borderline probability warrants automated abstention — defer de-escalation until phenotypic AST completes.'
+                        : 'Borderline probability (0.35–0.65). Recommend culture-directed therapy and confirm with full phenotypic susceptibility testing before changing regimen.'}
                     </span>
+                  </div>
+                )}
+
+                {result.agent_susceptibilities && result.agent_susceptibilities.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <h3 className="font-display text-sm font-semibold">
+                        Personalized WISCA Agent Susceptibility P(S | X)
+                      </h3>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {result.facility_calibration_applied ? 'Facility EB calibrated' : 'National prior'} · {result.data_quality_score}% complete
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                      {result.agent_susceptibilities.map((ag) => (
+                        <div
+                          key={ag.antibiotic}
+                          className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{ag.antibiotic}</p>
+                            <p className="text-[10px] text-[var(--text-muted)]">WHO {ag.aware_class}</p>
+                          </div>
+                          <span className="font-mono tabular-nums font-semibold shrink-0">
+                            {ag.predicted_pct_s.toFixed(0)}% S
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 

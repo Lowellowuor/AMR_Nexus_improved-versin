@@ -36,6 +36,8 @@ export function GuidancePage() {
   const [pregnancyLactation, setPregnancyLactation] = useState(false);
   const [penicillinAllergy, setPenicillinAllergy] = useState(false);
   const [fqIntolerance, setFqIntolerance] = useState(false);
+  const [ageYears, setAgeYears] = useState<string>('48');
+  const [priorAbx, setPriorAbx] = useState<'unknown' | 'yes' | 'no'>('unknown');
 
   const pathogensQuery = useQuery({
     queryKey: ['analytics', 'pathogens'] as const,
@@ -63,6 +65,8 @@ export function GuidancePage() {
       renalImpairment,
       pregnancyLactation,
       penicillinAllergy,
+      ageYears,
+      priorAbx,
     ] as const,
     queryFn: () =>
       apiClient.post<ClinicalGuidanceResponse>(API_ENDPOINTS.guidance.query, {
@@ -76,6 +80,8 @@ export function GuidancePage() {
         renal_impairment: renalImpairment,
         pregnancy_lactation: pregnancyLactation,
         penicillin_allergy: penicillinAllergy,
+        age_years: ageYears.trim() !== '' && !Number.isNaN(Number(ageYears)) ? Number(ageYears) : undefined,
+        prior_antibiotic_exposure: priorAbx,
       }),
     staleTime: STALE_TIMES.analytics,
   });
@@ -303,13 +309,38 @@ export function GuidancePage() {
             />
             Fluoroquinolone intolerance
           </label>
+          <div className="inline-flex items-center gap-1.5">
+            <label htmlFor="g-age" className="text-[var(--text-muted)]">Age:</label>
+            <input
+              id="g-age"
+              type="number"
+              min={0}
+              max={120}
+              value={ageYears}
+              onChange={(e) => setAgeYears(e.target.value)}
+              className="w-16 px-2 py-1 text-xs font-mono tabular-nums bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            />
+          </div>
+          <div className="inline-flex items-center gap-1.5">
+            <label htmlFor="g-prior-abx" className="text-[var(--text-muted)]">Prior Abx (90d):</label>
+            <select
+              id="g-prior-abx"
+              value={priorAbx}
+              onChange={(e) => setPriorAbx(e.target.value as 'unknown' | 'yes' | 'no')}
+              className="px-2 py-1 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            >
+              <option value="unknown">Unknown</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
         </div>
       </Card>
 
       {guidanceQuery.data && (
         <div className="space-y-4">
           <Card padding="md" className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <p className="font-semibold text-[var(--accent-teal-text)]">
                 Recommended Empirical Option ({guidanceQuery.data.aware_category})
               </p>
@@ -317,6 +348,15 @@ export function GuidancePage() {
                 {guidanceQuery.data.recommended_first_line}
               </p>
               <p className="text-[var(--text-secondary)]">{guidanceQuery.data.escalation_note}</p>
+              {guidanceQuery.data.empiric_mdr_risk != null && (
+                <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] pt-1">
+                  Empiric MDR Risk: {(guidanceQuery.data.empiric_mdr_risk * 100).toFixed(0)}% · Cutoff:{' '}
+                  {(guidanceQuery.data.cost_threshold ?? 0.5).toFixed(2)} · Conformal Set:{' '}
+                  {guidanceQuery.data.conformal_set && guidanceQuery.data.conformal_set.length > 0
+                    ? `{${guidanceQuery.data.conformal_set.join(', ')}}`
+                    : '—'}
+                </p>
+              )}
             </div>
             <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] space-y-1">
               <p className="font-semibold">Stewardship Caution</p>
@@ -365,6 +405,7 @@ export function GuidancePage() {
                       <th className="py-2 px-3 font-medium">Agent</th>
                       <th className="py-2 px-3 font-medium">AWaRe</th>
                       <th className="py-2 px-3 font-medium text-right">Local %S</th>
+                      <th className="py-2 px-3 font-medium text-right">WISCA %S</th>
                       <th className="py-2 px-3 font-medium text-right">Tested n</th>
                       <th className="py-2 px-3 font-medium">Clinical Note</th>
                     </tr>
@@ -378,6 +419,9 @@ export function GuidancePage() {
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
                           {opt.local_pct_s !== null ? `${opt.local_pct_s.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-[var(--accent-teal-text)]">
+                          {opt.wisca_predicted_pct_s != null ? `${opt.wisca_predicted_pct_s.toFixed(1)}%` : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums">
                           {opt.local_n}

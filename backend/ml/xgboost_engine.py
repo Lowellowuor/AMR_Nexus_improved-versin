@@ -1,21 +1,9 @@
 """
-Pure-Python Regularized XGBoost (Second-Order Newton-Raphson Gradient Boosted Decision Trees)
-and Exact TreeSHAP Explainer with zero external dependencies.
-
-Mathematical formulation (Chen & Guestrin, KDD 2016):
-- Binary log-loss objective: L(y, F) = -[y * log(p) + (1 - y) * log(1 - p)], p = sigmoid(F)
-- Exact first- and second-order gradients:
-    g_i = p_i - y_i
-    h_i = max(1e-6, p_i * (1 - p_i))
-- Optimal leaf weight with L2 regularization (lambda):
-    w* = - G / (H + lambda)
-- Exact split gain with complexity penalty (gamma):
-    Gain = 0.5 * [ G_L^2/(H_L + lambda) + G_R^2/(H_R + lambda) - (G_L + G_R)^2/(H_L + H_R + lambda) ] - gamma
-- Native missing-value handling: during split search, samples with NaN/None for a feature
-  are evaluated in both left and right child branches, storing optimal `default_left`.
-- Exact TreeSHAP (Lundberg et al., Nature Machine Intelligence 2020):
-  Recursive path-dependent attribution over tree ensemble ensuring local accuracy:
-    sum_j phi_j(x) = f(x) - E[f(X)]
+Pure-Python ML Engines (Zero External Pip Dependencies):
+1. Regularized XGBoost (Second-Order Newton-Raphson GBDT, Chen & Guestrin 2016)
+2. Exact Path-Dependent TreeSHAP Explainer (Lundberg et al. 2020)
+3. Unsupervised Isolation Forest for Out-of-Distribution (OOD) Anomaly Detection (Liu et al. 2008)
+4. Ridge-Regularized Multivariate Linear Regression (for Spatiotemporal EWS Forecasting)
 """
 
 from __future__ import annotations
@@ -46,6 +34,10 @@ def _is_missing(val: Any) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------
+# 1. Second-Order Regularized XGBoost (binary:logistic)
+# ---------------------------------------------------------------------------
+
 def _fit_tree(
     rows: list[list[float]],
     g: list[float],
@@ -59,7 +51,6 @@ def _fit_tree(
     gamma: float,
     min_child_weight: float,
     col_indices: list[int],
-    cover_total: float,
     gain_accum: dict[str, float],
 ) -> dict[str, Any]:
     G = sum(g[i] for i in indices)
@@ -92,7 +83,6 @@ def _fit_tree(
         G_non_miss = G - G_miss
         H_non_miss = H - H_miss
 
-        # Collect candidate split thresholds at unique boundary changes
         g_left_nm = 0.0
         h_left_nm = 0.0
         total_nm = len(non_missing)
@@ -108,7 +98,6 @@ def _fit_tree(
             h_right_nm = H_non_miss - h_left_nm
             threshold = 0.5 * (val_cur + val_next)
 
-            # Evaluate missing -> left vs missing -> right
             directions = (True, False) if missing_idx else (True,)
             for default_left in directions:
                 if default_left:
@@ -156,7 +145,6 @@ def _fit_tree(
         gamma=gamma,
         min_child_weight=min_child_weight,
         col_indices=col_indices,
-        cover_total=H,
         gain_accum=gain_accum,
     )
     right_node = _fit_tree(
@@ -171,7 +159,6 @@ def _fit_tree(
         gamma=gamma,
         min_child_weight=min_child_weight,
         col_indices=col_indices,
-        cover_total=H,
         gain_accum=gain_accum,
     )
     return {
@@ -215,34 +202,27 @@ def expected_tree_value(node: dict[str, Any]) -> float:
     return (cov_l / tot) * expected_tree_value(node["left"]) + (cov_r / tot) * expected_tree_value(node["right"])
 
 
+# ---------------------------------------------------------------------------
+# 2. Exact Path-Dependent TreeSHAP
+# ---------------------------------------------------------------------------
+
 def _tree_shap_recurse(
     node: dict[str, Any],
     vec: dict[str, float | None],
     unique_path: list[tuple[str, float, float, float]],
     phi: dict[str, float],
 ) -> None:
-    """
-    Exact TreeSHAP path-dependent algorithm (Lundberg et al., Algorithm 2).
-    unique_path stores (feature, zero_fraction, one_fraction, pweight) along current recursion.
-    """
     if "leaf" in node:
         leaf_val = float(node["leaf"])
         for i in range(1, len(unique_path)):
             feat_i = unique_path[i][0]
-            # Unwind feature i from path and compute sum of weights
-            w_sum = 0.0
-            # Unwind polynomial coefficients for subset sizes
-            d = len(unique_path) - 1
-            # Compute subset sum via exact unwind
             z_i, o_i = unique_path[i][1], unique_path[i][2]
             prev = [path_item for idx_p, path_item in enumerate(unique_path) if idx_p != i]
-            # Exact binomial weights over prev path
             m = [0.0] * len(prev)
             m[0] = 1.0
             for j in range(1, len(prev)):
                 pj = prev[j]
                 pj_z, pj_o = pj[1], pj[2]
-                # extend polynomial
                 next_m = [0.0] * len(prev)
                 for k in range(j + 1):
                     if k < j:
@@ -272,37 +252,25 @@ def _tree_shap_recurse(
     hot_node, cold_node = (left_node, right_node) if goes_left else (right_node, left_node)
     hot_zero, cold_zero = (r_l, r_r) if goes_left else (r_r, r_l)
 
-    # Check if feature already appeared in ancestor split on path
     existing_idx = next((idx for idx, item in enumerate(unique_path) if item[0] == feat), None)
 
     def _extend(path: list[tuple[str, float, float, float]], z_f: float, o_f: float, f_name: str) -> list[tuple[str, float, float, float]]:
         new_path = list(path)
         if existing_idx is not None:
-            # Combine duplicate feature occurrence multiplicatively
             old_f, old_z, old_o, _ = new_path[existing_idx]
             new_path[existing_idx] = (old_f, old_z * z_f, old_o * o_f, 1.0)
         else:
             new_path.append((f_name, z_f, o_f, 1.0))
         return new_path
 
-    if existing_idx is not None:
-        # If feature was seen earlier on path, only traverse child consistent with earlier hot/cold?
-        # Keep exact interventional expectation along split fractions
-        _tree_shap_recurse(hot_node, vec, _extend(unique_path, hot_zero, 1.0, feat), phi)
-        _tree_shap_recurse(cold_node, vec, _extend(unique_path, cold_zero, 0.0, feat), phi)
-    else:
-        _tree_shap_recurse(hot_node, vec, _extend(unique_path, hot_zero, 1.0, feat), phi)
-        _tree_shap_recurse(cold_node, vec, _extend(unique_path, cold_zero, 0.0, feat), phi)
+    _tree_shap_recurse(hot_node, vec, _extend(unique_path, hot_zero, 1.0, feat), phi)
+    _tree_shap_recurse(cold_node, vec, _extend(unique_path, cold_zero, 0.0, feat), phi)
 
 
 def compute_exact_treeshap(
     trees: list[dict[str, Any]],
     vec: dict[str, float | None],
 ) -> dict[str, float]:
-    """
-    Computes exact path-dependent TreeSHAP values in log-odds units across all XGBoost trees.
-    Guarantees local accuracy: base_expected + sum(phi) ~= raw_margin.
-    """
     phi: dict[str, float] = {}
     for tree in trees:
         _tree_shap_recurse(tree, vec, [("__root__", 1.0, 1.0, 1.0)], phi)
@@ -374,7 +342,6 @@ def train_xgboost_classifier(
             gamma=gamma,
             min_child_weight=min_child_weight,
             col_indices=col_indices,
-            cover_total=sum(h[i] for i in sub_indices),
             gain_accum=gain_accum,
         )
         if "leaf" in tree and abs(float(tree["leaf"])) < 1e-6:
@@ -419,3 +386,177 @@ def predict_xgboost_margin(artifact: dict[str, Any], vec: dict[str, float | None
     platt_slope = float(artifact.get("platt_slope", 1.0))
     platt_intercept = float(artifact.get("platt_intercept", 0.0))
     return platt_intercept + platt_slope * margin
+
+
+# ---------------------------------------------------------------------------
+# 3. Unsupervised Isolation Forest (Liu et al. 2008)
+# ---------------------------------------------------------------------------
+
+def _iforest_c(n: int) -> float:
+    if n <= 1:
+        return 0.0
+    if n == 2:
+        return 1.0
+    h_n_1 = math.log(n - 1) + 0.5772156649
+    return 2.0 * h_n_1 - (2.0 * (n - 1) / float(n))
+
+
+def _encode_iforest_val(val: float | None) -> float:
+    return -1.0 if _is_missing(val) else float(val)  # type: ignore[arg-type]
+
+
+def _fit_itree(
+    sample_rows: list[list[float]],
+    feature_names: list[str],
+    depth: int,
+    max_depth: int,
+    rng: random.Random,
+) -> dict[str, Any]:
+    n = len(sample_rows)
+    if depth >= max_depth or n <= 1:
+        return {"size": n}
+
+    n_feats = len(feature_names)
+    candidates = list(range(n_feats))
+    rng.shuffle(candidates)
+    for f_idx in candidates:
+        vals = [r[f_idx] for r in sample_rows]
+        lo, hi = min(vals), max(vals)
+        if hi <= lo + 1e-9:
+            continue
+        split_val = rng.uniform(lo, hi)
+        left = [r for r in sample_rows if r[f_idx] < split_val]
+        right = [r for r in sample_rows if r[f_idx] >= split_val]
+        if not left or not right:
+            continue
+        return {
+            "f": feature_names[f_idx],
+            "t": round(split_val, 4),
+            "l": _fit_itree(left, feature_names, depth + 1, max_depth, rng),
+            "r": _fit_itree(right, feature_names, depth + 1, max_depth, rng),
+        }
+    return {"size": n}
+
+
+def _itree_path_length(node: dict[str, Any], vec: dict[str, float | None], depth: int = 0) -> tuple[float, list[str]]:
+    if "size" in node:
+        return float(depth) + _iforest_c(int(node["size"])), []
+    val = _encode_iforest_val(vec.get(node["f"]))
+    if val < float(node["t"]):
+        ln, path_feats = _itree_path_length(node["l"], vec, depth + 1)
+    else:
+        ln, path_feats = _itree_path_length(node["r"], vec, depth + 1)
+    return ln, [node["f"], *path_feats]
+
+
+def train_isolation_forest(
+    vecs: list[dict[str, float | None]],
+    feature_names: list[str],
+    *,
+    n_trees: int = 48,
+    sample_size: int = 128,
+    seed: int = 202644,
+) -> dict[str, Any]:
+    rng = random.Random(seed)
+    encoded_rows = [[_encode_iforest_val(v.get(name)) for name in feature_names] for v in vecs]
+    max_depth = max(4, int(math.ceil(math.log2(max(2, sample_size)))))
+    trees: list[dict[str, Any]] = []
+    n_rows = len(encoded_rows)
+    for _ in range(n_trees):
+        if n_rows > sample_size:
+            sub = rng.sample(encoded_rows, sample_size)
+        else:
+            sub = list(encoded_rows)
+        trees.append(_fit_itree(sub, feature_names, 0, max_depth, rng))
+    return {
+        "n_trees": len(trees),
+        "sample_size": min(sample_size, max(2, n_rows)),
+        "c_norm": round(_iforest_c(min(sample_size, max(2, n_rows))), 4),
+        "trees": trees,
+    }
+
+
+def score_isolation_forest(
+    iforest: dict[str, Any],
+    vec: dict[str, float | None],
+    feature_means: dict[str, float],
+    feature_labels: dict[str, str],
+) -> tuple[float, list[str]]:
+    trees = iforest.get("trees", [])
+    c_norm = max(1e-6, float(iforest.get("c_norm", 1.0)))
+    if not trees:
+        return 0.15, []
+    total_len = 0.0
+    split_counts: dict[str, int] = {}
+    for t in trees:
+        plen, feats = _itree_path_length(t, vec, 0)
+        total_len += plen
+        for f in feats[:3]:
+            split_counts[f] = split_counts.get(f, 0) + 1
+    avg_len = total_len / len(trees)
+    score = math.pow(2.0, -(avg_len / c_norm))
+    score = max(0.02, min(0.99, round(score, 2)))
+
+    # Identify top rare / unusual feature values relative to cohort prevalence
+    deviations: list[tuple[float, str]] = []
+    for f, val in vec.items():
+        if val is None:
+            continue
+        mu = float(feature_means.get(f, 0.5))
+        if f in {"age_years", "prior_antibiotic_days"}:
+            diff = abs(float(val) - mu) / max(1.0, mu)
+            if diff >= 0.8:
+                deviations.append((diff, feature_labels.get(f, f)))
+        else:
+            rarity = abs(float(val) - mu)
+            if rarity >= 0.72:
+                deviations.append((rarity + 0.1 * split_counts.get(f, 0), feature_labels.get(f, f)))
+    deviations.sort(key=lambda x: x[0], reverse=True)
+    return score, [d[1] for d in deviations[:3]]
+
+
+# ---------------------------------------------------------------------------
+# 4. Ridge-Regularized Multivariate Linear Regression
+# ---------------------------------------------------------------------------
+
+def fit_ridge_regression(
+    X: list[list[float]],
+    y: list[float],
+    l2_penalty: float = 1.5,
+) -> list[float]:
+    """
+    Solves (X^T X + l2 * I) w = X^T y via Gauss-Jordan elimination.
+    Assumes bias term (1.0) is included by caller as first column (unpenalized).
+    """
+    n = len(X)
+    if n == 0 or not X[0]:
+        return []
+    d = len(X[0])
+    A = [[0.0] * d for _ in range(d)]
+    b = [0.0] * d
+    for row, target in zip(X, y):
+        for i in range(d):
+            b[i] += row[i] * target
+            for j in range(d):
+                A[i][j] += row[i] * row[j]
+    for i in range(1, d):
+        A[i][i] += l2_penalty
+    A[0][0] += 1e-6
+
+    # Gauss-Jordan elimination with partial pivoting
+    aug = [A[i] + [b[i]] for i in range(d)]
+    for col in range(d):
+        piv = max(range(col, d), key=lambda r: abs(aug[r][col]))
+        aug[col], aug[piv] = aug[piv], aug[col]
+        denom = aug[col][col]
+        if abs(denom) < 1e-12:
+            continue
+        for j in range(col, d + 1):
+            aug[col][j] /= denom
+        for r in range(d):
+            if r == col:
+                continue
+            factor = aug[r][col]
+            for j in range(col, d + 1):
+                aug[r][j] -= factor * aug[col][j]
+    return [aug[i][d] for i in range(d)]

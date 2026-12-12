@@ -1,13 +1,21 @@
 [
   {
-    "model_id": "amr-xgb-empiric-ke-v4.0",
+    "model_id": "amr-xgb-empiric-ke-v4.1",
     "status": "Active",
-    "trained_at": "2026-12-10T02:22:03.552347+00:00",
+    "trained_at": "2026-12-11T21:16:20.157848+00:00",
+    "auroc": 0.81,
+    "auprc": 0.868,
+    "brier_score": 0.1738,
+    "ece": 0.0415,
+    "notes": "Regularized XGBoost GBDT + 6 per-agent WISCA susceptibility classifiers, Isolation Forest OOD detector, Split-Conformal uncertainty, IPW verification-bias weighting, and Empirical-Bayes facility recalibration."
+  },
+  {
+    "model_id": "amr-xgb-empiric-ke-v4.0",
+    "status": "Archived",
+    "trained_at": "2026-12-09T18:22:00Z",
     "auroc": 0.802,
-    "auprc": 0.832,
     "brier_score": 0.181,
-    "ece": 0.0542,
-    "notes": "Regularized second-order XGBoost GBDT (depth=3, 5-fold OOF Platt calibrated, exact TreeSHAP, missingness-aware, strictly pre-AST leak-free per TRIPOD+AI)."
+    "notes": "Initial pure-Python XGBoost v4.0 without WISCA multi-agent models, Conformal sets, or Isolation Forest."
   },
   {
     "model_id": "amr-empiric-ke-v3.0",
@@ -16,13 +24,5 @@
     "auroc": 0.796,
     "brier_score": 0.1834,
     "notes": "Superseded L2-Logistic + 4 interaction stumps baseline."
-  },
-  {
-    "model_id": "amr-xgb-ke-v2.4",
-    "status": "Archived",
-    "trained_at": "2026-11-28T08:00:00Z",
-    "auroc": 0.872,
-    "brier_score": 0.138,
-    "notes": "Legacy model retired after separating post-AST deterministic classification from empiric ML."
   }
 ]

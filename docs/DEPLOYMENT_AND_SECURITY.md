@@ -94,7 +94,7 @@ Run `server.ts` behind a TLS-terminating reverse proxy (Nginx, Caddy, or Cloud L
 
 - **TLS:** Terminate HTTPS at the edge/proxy and forward `X-Forwarded-For` so `LoginRateLimiter` tracks distinct client IPs accurately.
 - **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}`).
-- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-xgb-empiric-ke-v4.0"}`) after SQLite WAL connectivity and ML artifact verification succeed.
+- **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-xgb-empiric-ke-v4.1"}`) after SQLite WAL connectivity and ML artifact verification succeed.
 - **Public Landing Endpoint:** `/welcome` and `/privacy` require zero authentication and render statically even with an offline API or `0` isolates.
 
 ---
@@ -115,11 +115,11 @@ Administrators can trigger an atomic online backup without stopping traffic:
 3. Copy the verified backup `.db` file to `AMR_DB_PATH` (removing stale `-wal` and `-shm` sidecar files).
 4. Start the service and verify `GET /ready` returns `200 OK`.
 
-### Controlled ML Retraining, Discrepancy Audit & Report Snapshots
+### Controlled ML Retraining, Failure Slicing & Concept Drift Audits
 
-- `GET /api/ml/discrepancies` surfaces live ML-vs-Lab outcome mismatches, Decision-Curve Analysis (DCA) net benefit, live sector fairness metrics, and retraining readiness (`50` confirmed target).
-- `POST /api/ml/retrain` (`admin` only) trains a candidate challenger artifact (`challenger_artifact.json`) using confirmed Kenyan outcomes (`confirmed_mdr IS NOT NULL`) without altering live inference, logging `ML_CHALLENGER_TRAINED` to `audit_events`.
-- Promotion to live champion requires explicit `admin` approval via `POST /api/ml/promote` after reviewing `GET /api/ml/challenger` holdout AUROC, Brier score, and calibration-slope gates, logging `ML_CHALLENGER_PROMOTED`.
+- `GET /api/ml/discrepancies` surfaces live ML-vs-Lab outcome mismatches, Decision-Curve Analysis (DCA) net benefit, **Automated Failure-Slice Error Clustering** (`error_slices[]`), live **Concept Drift $P(Y|X)$** (`concept_drift`), live sector fairness metrics, and retraining readiness (`50` confirmed target).
+- `POST /api/ml/retrain` (`admin` only) trains a candidate challenger artifact (`challenger_artifact.json`) using grouped temporal splits and confirmed Kenyan outcomes (`confirmed_mdr IS NOT NULL`) without altering live inference, logging `ML_CHALLENGER_TRAINED` to `audit_events`.
+- Promotion to live champion requires explicit `admin` approval via `POST /api/ml/promote` after reviewing `GET /api/ml/challenger` holdout AUROC, Brier score, IPW performance, and calibration-slope gates, logging `ML_CHALLENGER_PROMOTED`.
 - Versioned surveillance briefings saved via `POST /api/reports/archive` are stored atomically in `report_archive` inside the same SQLite database covered by `POST /api/admin/backup`.
 
 ---
