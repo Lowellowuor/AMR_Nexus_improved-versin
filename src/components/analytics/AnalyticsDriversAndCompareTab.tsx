@@ -102,20 +102,30 @@ export function AnalyticsDriversSection({
   const amu = amuQuery.data;
   const drivers = rootCausesQuery.data?.items ?? [];
 
+  const tooltipStyle = {
+    backgroundColor: palette.tooltipBg,
+    borderColor: palette.tooltipBorder,
+    color: palette.tooltipText,
+    borderRadius: 12,
+    fontSize: 12,
+  };
+
   return (
-    <div className="space-y-6">
-      {/* WHO BPPL 2024 Priority Phenotypes & AWaRe Pressure */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card padding="md" className="lg:col-span-2 space-y-3">
+    <div className="space-y-5">
+      {/* 8/4 WHO BPPL 2024 Priority Phenotypes & AWaRe Exposure */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card padding="lg" className="lg:col-span-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-base font-semibold">WHO BPPL 2024 Priority Phenotypes</h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Phenotype-level surveillance indicators with 95% Wilson bounds (CRPA classified as High tier per 2024 update).
+              <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                WHO BPPL 2024 Priority Phenotypes
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Phenotype surveillance indicators with 95% Wilson bounds (CRPA classified High per 2024 update).
               </p>
             </div>
             <span className="text-xs text-[var(--text-muted)] tabular-nums">
-              {priorityPhenotypes.length} active phenotypes
+              {priorityPhenotypes.length} active
             </span>
           </div>
 
@@ -125,14 +135,14 @@ export function AnalyticsDriversSection({
               description="Broaden the cohort filter to inspect CRAB, 3GC-R, CRE, MRSA, and CRPA rates."
             />
           ) : (
-            <div className="overflow-x-auto border border-[var(--border-primary)] rounded-[var(--radius-card)]">
+            <div className="overflow-x-auto -mx-2 px-2">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border-b border-[var(--border-primary)]">
-                    <th className="text-left font-medium px-3 py-2">Code</th>
-                    <th className="text-left font-medium px-3 py-2">Priority Phenotype</th>
-                    <th className="text-left font-medium px-3 py-2">WHO Tier</th>
-                    <th className="text-right font-medium px-3 py-2">Prevalence (95% CI)</th>
+                  <tr className="text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                    <th className="text-left font-medium px-2.5 py-2.5">Code</th>
+                    <th className="text-left font-medium px-2.5 py-2.5">Priority phenotype</th>
+                    <th className="text-left font-medium px-2.5 py-2.5">WHO tier</th>
+                    <th className="text-right font-medium px-2.5 py-2.5">Prevalence (95% CI)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-primary)]">
@@ -143,10 +153,10 @@ export function AnalyticsDriversSection({
                     const resN = Math.round((pct / 100) * n);
                     const ci = wilsonInterval(resN, n);
                     return (
-                      <tr key={pp.code} className="hover:bg-[var(--bg-tertiary)]">
-                        <td className="px-3 py-2 font-mono font-semibold">{pp.code}</td>
-                        <td className="px-3 py-2 text-[var(--text-primary)]">{pp.label}</td>
-                        <td className="px-3 py-2">
+                      <tr key={pp.code} className="hover:bg-[var(--bg-tertiary)]/70 transition-colors">
+                        <td className="px-2.5 py-3 font-mono font-semibold text-[var(--text-primary)]">{pp.code}</td>
+                        <td className="px-2.5 py-3 text-[var(--text-primary)]">{pp.label}</td>
+                        <td className="px-2.5 py-3">
                           <span
                             className={
                               tier === 'Critical'
@@ -157,7 +167,7 @@ export function AnalyticsDriversSection({
                             {tier}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-2.5 py-3 text-right">
                           <ConfidenceInterval rate={pct} low={ci.low} high={ci.high} n={n} />
                         </td>
                       </tr>
@@ -169,43 +179,80 @@ export function AnalyticsDriversSection({
           )}
         </Card>
 
-        <Card padding="md" className="space-y-4">
+        <Card padding="lg" className="lg:col-span-4 space-y-4">
           <div>
-            <h2 className="font-display text-base font-semibold">AWaRe Exposure &amp; Target Gap</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              UNGA 2024 target requires &ge;70% Access-group consumption.
+            <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              AWaRe Exposure
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              UNGA 2024 benchmark: &ge;70% Access share.
             </p>
           </div>
 
-          <div className="space-y-2.5 text-xs">
+          <div className="space-y-3.5 text-xs">
             {[
-              { label: 'Access', pct: amu?.aware_shares?.access ?? summary.aware_consumption.accessPct, color: 'bg-[var(--status-success-text)]' },
-              { label: 'Watch', pct: amu?.aware_shares?.watch ?? summary.aware_consumption.watchPct, color: 'bg-[var(--status-warning-text)]' },
-              { label: 'Reserve', pct: amu?.aware_shares?.reserve ?? summary.aware_consumption.reservePct, color: 'bg-[var(--status-critical-text)]' },
+              {
+                label: 'Access',
+                pct: amu?.aware_shares?.access ?? summary.aware_consumption.accessPct,
+                barStyle: { backgroundColor: palette.primaryTeal },
+                showTarget: true,
+              },
+              {
+                label: 'Watch',
+                pct: amu?.aware_shares?.watch ?? summary.aware_consumption.watchPct,
+                barStyle: { backgroundColor: palette.warningAmber },
+                showTarget: false,
+              },
+              {
+                label: 'Reserve',
+                pct: amu?.aware_shares?.reserve ?? summary.aware_consumption.reservePct,
+                barStyle: { backgroundColor: palette.criticalRed },
+                showTarget: false,
+              },
             ].map((row) => (
-              <div key={row.label} className="space-y-1">
+              <div key={row.label} className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">{row.label}</span>
-                  <span className="font-mono tabular-nums font-semibold">{row.pct.toFixed(1)}%</span>
+                  <span className="font-medium text-[var(--text-primary)]">{row.label}</span>
+                  <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                    {row.pct.toFixed(1)}%
+                  </span>
                 </div>
-                <div className="h-2 rounded-sm bg-[var(--bg-tertiary)] overflow-hidden">
-                  <div className={`h-full ${row.color}`} style={{ width: `${Math.min(100, row.pct)}%` }} />
+                <div className="relative h-2.5 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, row.pct)}%`, ...row.barStyle }}
+                  />
+                  {row.showTarget && (
+                    <span
+                      aria-hidden="true"
+                      title="70% UNGA target"
+                      className="absolute top-0 bottom-0 w-0.5 bg-[var(--text-primary)]/70"
+                      style={{ left: '70%' }}
+                    />
+                  )}
                 </div>
               </div>
             ))}
           </div>
 
           {amu?.aware_proxy_comparison && (
-            <div className="pt-3 border-t border-[var(--border-primary)] text-xs space-y-1 tabular-nums">
-              <p className="text-[var(--text-secondary)]">
-                Pharmacy ATC/DDD Access: <span className="font-mono font-semibold">{amu.aware_proxy_comparison.pharmacy_ddd_access_pct}%</span>
-              </p>
-              <p className="text-[var(--text-secondary)]">
-                Diagnostic AST Access: <span className="font-mono font-semibold">{amu.aware_proxy_comparison.isolate_ast_access_pct}%</span>
-              </p>
-              <p className="text-[var(--text-muted)]">
-                Stewardship proxy gap: <span className="font-mono">{amu.aware_proxy_comparison.gap_pp} pp</span>
-              </p>
+            <div className="pt-3 border-t border-[var(--border-primary)] text-xs space-y-1.5 tabular-nums">
+              <div className="flex justify-between">
+                <span className="text-[var(--text-secondary)]">Pharmacy ATC/DDD Access</span>
+                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                  {amu.aware_proxy_comparison.pharmacy_ddd_access_pct}%
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--text-secondary)]">Diagnostic AST Access</span>
+                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                  {amu.aware_proxy_comparison.isolate_ast_access_pct}%
+                </span>
+              </div>
+              <div className="flex justify-between text-[var(--text-muted)]">
+                <span>Proxy gap</span>
+                <span className="font-mono">{amu.aware_proxy_comparison.gap_pp} pp</span>
+              </div>
             </div>
           )}
 
@@ -217,21 +264,23 @@ export function AnalyticsDriversSection({
         </Card>
       </div>
 
-      {/* AMU Correlation + Mantel-Haenszel Risk Drivers */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card padding="md" className="space-y-4">
+      {/* AMU Correlation + Risk Drivers */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Card padding="lg" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold">AMU Consumption vs Resistance (Spearman)</h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Ecological correlation between facility DDD/1,000 and MDR %.
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                AMU Consumption vs Resistance
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Ecological Spearman correlation between DDD/1,000 and MDR %.
               </p>
             </div>
             <select
               aria-label="Select AMU drug-bug pair"
               value={amuPair}
               onChange={(e) => setAmuPair(e.target.value as typeof amuPair)}
-              className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              className="min-h-[34px] px-3 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
             >
               <option value="overall">Total DDD vs Overall MDR</option>
               <option value="3gc_esbl">3GC DDD vs ESBL / 3GC-R</option>
@@ -255,7 +304,7 @@ export function AnalyticsDriversSection({
             />
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)] tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] tabular-nums">
                 <span>
                   Spearman rho:{' '}
                   <strong className="font-mono text-[var(--text-primary)]">
@@ -293,15 +342,7 @@ export function AnalyticsDriversSection({
                       stroke={palette.axisStroke}
                       tick={{ fill: palette.tickText, fontSize: 11 }}
                     />
-                    <Tooltip
-                      cursor={{ strokeDasharray: '3 3' }}
-                      contentStyle={{
-                        backgroundColor: palette.tooltipBg,
-                        borderColor: palette.tooltipBorder,
-                        color: palette.tooltipText,
-                        fontSize: 12,
-                      }}
-                    />
+                    <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={tooltipStyle} />
                     <Scatter name="Reporting Cohort" data={amu.points} fill={palette.primaryTeal} />
                   </ScatterChart>
                 </ResponsiveContainer>
@@ -313,11 +354,13 @@ export function AnalyticsDriversSection({
           )}
         </Card>
 
-        <Card padding="md" className="space-y-4">
+        <Card padding="lg" className="space-y-4">
           <div>
-            <h2 className="font-display text-base font-semibold">Epidemiological Risk Drivers (Mantel-Haenszel aOR)</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Ward-stratified adjusted odds ratios and Levin Population Attributable Fraction (PAF %) across exposure cohorts.
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+              Risk Drivers (Mantel-Haenszel aOR)
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Ward-stratified adjusted odds ratios and Population Attributable Fraction (PAF %).
             </p>
           </div>
 
@@ -334,12 +377,12 @@ export function AnalyticsDriversSection({
               description="Risk factor associations will appear once clinical exposure metadata is captured."
             />
           ) : (
-            <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
+            <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
               {drivers.map((drv) => {
                 const expRate = drv.total_with > 0 ? (drv.mdr_with_count / drv.total_with) * 100 : 0;
                 const unexpRate = drv.total_without > 0 ? (drv.mdr_without_count / drv.total_without) * 100 : 0;
                 return (
-                  <div key={drv.id} className="p-3 space-y-1.5 text-xs">
+                  <div key={drv.id} className="py-3 space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--text-primary)]">{drv.name}</span>
                       <span className="font-mono tabular-nums font-medium text-[var(--status-warning-text)]">
@@ -348,9 +391,9 @@ export function AnalyticsDriversSection({
                     </div>
                     <p className="text-[var(--text-secondary)]">{drv.description}</p>
                     <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                      <span>Exposed MDR: {expRate.toFixed(1)}% ({drv.mdr_with_count}/{drv.total_with})</span>
+                      <span>Exposed: {expRate.toFixed(1)}% ({drv.mdr_with_count}/{drv.total_with})</span>
                       <span aria-hidden="true">·</span>
-                      <span>Unexposed MDR: {unexpRate.toFixed(1)}% ({drv.mdr_without_count}/{drv.total_without})</span>
+                      <span>Unexposed: {unexpRate.toFixed(1)}% ({drv.mdr_without_count}/{drv.total_without})</span>
                       <span aria-hidden="true">·</span>
                       <span>Missing: {(drv.missing_pct ?? 0).toFixed(1)}%</span>
                     </div>
@@ -419,17 +462,168 @@ export function AnalyticsHeadToHeadSection({
     [counties]
   );
 
+  const tooltipStyle = {
+    backgroundColor: palette.tooltipBg,
+    borderColor: palette.tooltipBorder,
+    color: palette.tooltipText,
+    borderRadius: 12,
+    fontSize: 12,
+  };
+
   const cmp = compareQuery.data;
 
   return (
-    <div className="space-y-6">
-      {/* Volume vs MDR Burden Funnel / Outlier Scatter */}
-      <Card padding="md" className="space-y-3">
+    <div className="space-y-5">
+      {/* Head-to-Head Cohort Comparator */}
+      <Card padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold">Volume vs MDR Burden Funnel (Denominator Reliability)</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Separates true high-volume hotspots from noisy small-denominator counties (vertical reference at n=30 caution threshold; horizontal thresholds at 40.7% national baseline and 44.0% EWS trigger).
+            <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              Cohort Comparator
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Side-by-side comparison with Newcombe difference bounds and Mantel-Haenszel case-mix adjustment.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 bg-[var(--bg-tertiary)] rounded-full">
+              <button
+                type="button"
+                onClick={() => setMode('counties')}
+                className={`px-3 py-1 text-xs rounded-full cursor-pointer transition-colors ${
+                  mode === 'counties'
+                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                County vs county
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('periods')}
+                className={`px-3 py-1 text-xs rounded-full cursor-pointer transition-colors ${
+                  mode === 'periods'
+                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Recent 3m vs prior 3m
+              </button>
+            </div>
+
+            {!lockedCounty && (
+              <select
+                aria-label="Cohort A"
+                value={scopeA}
+                onChange={(e) => setScopeA(e.target.value)}
+                className="min-h-[34px] px-3 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
+              >
+                <option value="NATIONAL">NATIONAL</option>
+                {KENYA_COUNTIES_LIST.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {mode === 'counties' && (
+              <select
+                aria-label="Cohort B"
+                value={scopeB}
+                onChange={(e) => setScopeB(e.target.value)}
+                className="min-h-[34px] px-3 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
+              >
+                <option value="NATIONAL">NATIONAL</option>
+                {KENYA_COUNTIES_LIST.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {compareQuery.isLoading ? (
+          <LoadingSkeleton variant="card" count={1} />
+        ) : compareQuery.isError || !cmp ? (
+          <ErrorState
+            message={isApiError(compareQuery.error) ? compareQuery.error.message : 'Failed to run cohort comparison.'}
+            onRetry={() => void compareQuery.refetch()}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-primary)] border-y border-[var(--border-primary)]">
+              <div className="py-3.5 md:pr-4 space-y-1">
+                <p className="text-xs text-[var(--text-muted)]">Cohort A · {cmp.scope_a.label || cmp.scope_a.county}</p>
+                <ConfidenceInterval
+                  rate={cmp.scope_a.mdr_rate}
+                  low={cmp.scope_a.ci_low}
+                  high={cmp.scope_a.ci_high}
+                  n={cmp.scope_a.isolates_n}
+                />
+              </div>
+              <div className="py-3.5 md:px-4 space-y-1">
+                <p className="text-xs text-[var(--text-muted)]">Cohort B · {cmp.scope_b.label || cmp.scope_b.county}</p>
+                <ConfidenceInterval
+                  rate={cmp.scope_b.mdr_rate}
+                  low={cmp.scope_b.ci_low}
+                  high={cmp.scope_b.ci_high}
+                  n={cmp.scope_b.isolates_n}
+                />
+              </div>
+              <div className="py-3.5 md:pl-4 space-y-1">
+                <p className="text-xs text-[var(--text-muted)]">Difference &amp; case-mix aOR</p>
+                <DeltaPill
+                  deltaPp={cmp.delta_pp}
+                  contextLabel={`95% CI [${cmp.diff_ci.ci_low_pp.toFixed(1)}, ${cmp.diff_ci.ci_high_pp.toFixed(1)}] pp`}
+                />
+                {cmp.case_mix_adjusted && (
+                  <p className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+                    MH aOR {cmp.case_mix_adjusted.adjusted_or.toFixed(2)} [{cmp.case_mix_adjusted.ci_low.toFixed(2)}–{cmp.case_mix_adjusted.ci_high.toFixed(2)}] · p={cmp.diff_ci.p_value.toFixed(3)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {(cmp.min_n_warning || cmp.intensity_warning || cmp.blind_spot_warning) && (
+              <div className="space-y-1 text-xs text-[var(--status-warning-text)]">
+                {cmp.min_n_warning && <p>{cmp.min_n_warning}</p>}
+                {cmp.intensity_warning && <p>{cmp.intensity_warning}</p>}
+                {cmp.blind_spot_warning && <p>{cmp.blind_spot_warning}</p>}
+              </div>
+            )}
+
+            {cmp.phenotype_deltas && cmp.phenotype_deltas.length > 0 && (
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={cmp.phenotype_deltas}>
+                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="antibiotic_class" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 10 }} />
+                    <YAxis domain={[0, 100]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="rate_a" name={cmp.scope_a.label || cmp.scope_a.county} fill={palette.primaryTeal} radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="rate_b" name={cmp.scope_b.label || cmp.scope_b.county} fill={palette.infoBlue} radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* Volume vs MDR Burden Funnel */}
+      <Card padding="lg" className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+              Volume vs MDR Burden Funnel
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Separates high-volume hotspots from small-denominator noise (n=30 caution, 40.7% baseline, 44.0% EWS trigger).
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
@@ -473,165 +667,11 @@ export function AnalyticsHeadToHeadSection({
                     typeof value === 'number' ? value.toFixed(1) : String(value),
                     String(name),
                   ]}
-                  contentStyle={{
-                    backgroundColor: palette.tooltipBg,
-                    borderColor: palette.tooltipBorder,
-                    color: palette.tooltipText,
-                    fontSize: 12,
-                  }}
+                  contentStyle={tooltipStyle}
                 />
-                <Scatter
-                  name="County Cohort"
-                  data={funnelPoints}
-                  fill={palette.infoBlue}
-                />
+                <Scatter name="County Cohort" data={funnelPoints} fill={palette.infoBlue} />
               </ScatterChart>
             </ResponsiveContainer>
-          </div>
-        )}
-      </Card>
-
-      {/* Inline Head-to-Head Cohort Comparator */}
-      <Card padding="md" className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-semibold">Head-to-Head Cohort Comparator (Newcombe &amp; Mantel-Haenszel)</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Compare two regions or recent vs prior 3-month periods with case-mix adjustment and FDR-corrected antibiotic-class deltas.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-[var(--bg-tertiary)] rounded-[var(--radius-btn)]">
-              <button
-                type="button"
-                onClick={() => setMode('counties')}
-                className={`px-2.5 py-1 text-xs rounded-[var(--radius-btn)] cursor-pointer ${
-                  mode === 'counties'
-                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                County vs County
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('periods')}
-                className={`px-2.5 py-1 text-xs rounded-[var(--radius-btn)] cursor-pointer ${
-                  mode === 'periods'
-                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                Recent 3m vs Prior 3m
-              </button>
-            </div>
-
-            {!lockedCounty && (
-              <select
-                aria-label="Cohort A"
-                value={scopeA}
-                onChange={(e) => setScopeA(e.target.value)}
-                className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-              >
-                <option value="NATIONAL">NATIONAL</option>
-                {KENYA_COUNTIES_LIST.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {mode === 'counties' && (
-              <select
-                aria-label="Cohort B"
-                value={scopeB}
-                onChange={(e) => setScopeB(e.target.value)}
-                className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-              >
-                <option value="NATIONAL">NATIONAL</option>
-                {KENYA_COUNTIES_LIST.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {compareQuery.isLoading ? (
-          <LoadingSkeleton variant="card" count={1} />
-        ) : compareQuery.isError || !cmp ? (
-          <ErrorState
-            message={isApiError(compareQuery.error) ? compareQuery.error.message : 'Failed to run cohort comparison.'}
-            onRetry={() => void compareQuery.refetch()}
-          />
-        ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-y border-[var(--border-primary)] py-4">
-              <div className="space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Cohort A · {cmp.scope_a.label || cmp.scope_a.county}</p>
-                <ConfidenceInterval
-                  rate={cmp.scope_a.mdr_rate}
-                  low={cmp.scope_a.ci_low}
-                  high={cmp.scope_a.ci_high}
-                  n={cmp.scope_a.isolates_n}
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Cohort B · {cmp.scope_b.label || cmp.scope_b.county}</p>
-                <ConfidenceInterval
-                  rate={cmp.scope_b.mdr_rate}
-                  low={cmp.scope_b.ci_low}
-                  high={cmp.scope_b.ci_high}
-                  n={cmp.scope_b.isolates_n}
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs text-[var(--text-muted)]">Newcombe Difference &amp; Case-Mix aOR</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <DeltaPill deltaPp={cmp.delta_pp} contextLabel={`95% CI [${cmp.diff_ci.ci_low_pp.toFixed(1)}, ${cmp.diff_ci.ci_high_pp.toFixed(1)}] pp`} />
-                </div>
-                {cmp.case_mix_adjusted && (
-                  <p className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
-                    MH aOR {cmp.case_mix_adjusted.adjusted_or.toFixed(2)} [{cmp.case_mix_adjusted.ci_low.toFixed(2)}–{cmp.case_mix_adjusted.ci_high.toFixed(2)}] · p={cmp.diff_ci.p_value.toFixed(3)}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {(cmp.min_n_warning || cmp.intensity_warning || cmp.blind_spot_warning) && (
-              <div className="space-y-1 text-xs text-[var(--status-warning-text)]">
-                {cmp.min_n_warning && <p>{cmp.min_n_warning}</p>}
-                {cmp.intensity_warning && <p>{cmp.intensity_warning}</p>}
-                {cmp.blind_spot_warning && <p>{cmp.blind_spot_warning}</p>}
-              </div>
-            )}
-
-            {cmp.phenotype_deltas && cmp.phenotype_deltas.length > 0 && (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={cmp.phenotype_deltas}>
-                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
-                    <XAxis dataKey="antibiotic_class" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 10 }} />
-                    <YAxis domain={[0, 100]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: palette.tooltipBg,
-                        borderColor: palette.tooltipBorder,
-                        color: palette.tooltipText,
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend />
-                    <Bar dataKey="rate_a" name={cmp.scope_a.label || cmp.scope_a.county} fill={palette.primaryTeal} radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="rate_b" name={cmp.scope_b.label || cmp.scope_b.county} fill={palette.infoBlue} radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
           </div>
         )}
       </Card>

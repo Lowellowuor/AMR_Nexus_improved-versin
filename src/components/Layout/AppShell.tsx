@@ -13,10 +13,10 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
-  Shield,
   Sun,
   X,
 } from 'lucide-react';
+import { WelcomeBrandMark } from '@/src/pages/welcome/WelcomeHeader';
 import { apiClient } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { NAV_GROUPS, NAV_ITEMS } from '@/src/config/navigation';
@@ -127,6 +127,7 @@ export function AppShell() {
     setMobileNavOpen(false);
     setUserMenuOpen(false);
     setSearchOpen(false);
+    window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -195,10 +196,10 @@ export function AppShell() {
                       to={item.path}
                       title={compact ? item.label : undefined}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-btn)] text-sm transition-colors duration-150 ${
+                        `flex items-center gap-2.5 px-3 py-2 rounded-full text-sm transition-colors duration-150 ${
                           isActive
-                            ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium border border-[var(--accent-teal-border)]'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] border border-transparent'
+                            ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
                         } ${compact ? 'justify-center' : ''}`
                       }
                     >
@@ -217,20 +218,20 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {/* Desktop Sidebar */}
+      {/* Sticky Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-[var(--border-primary)] bg-[var(--bg-secondary)] transition-[width] duration-150 ${
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen overflow-hidden border-r border-[var(--border-primary)] bg-[var(--bg-secondary)] transition-[width] duration-150 ${
           sidebarCollapsed ? 'w-[68px]' : 'w-[256px]'
         }`}
       >
-        <div className="h-14 px-3 flex items-center justify-between border-b border-[var(--border-primary)]">
+        <div className="h-[68px] shrink-0 px-4 flex items-center justify-between border-b border-[var(--border-primary)]">
           {!sidebarCollapsed && (
             <NavLink
               to="/dashboard"
-              className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap"
+              className="flex items-center gap-2 font-editorial text-lg font-bold tracking-[-0.02em] text-[var(--text-primary)] whitespace-nowrap"
             >
-              <Shield className="h-5 w-5 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
               <span>AMR Nexus</span>
+              <WelcomeBrandMark />
             </NavLink>
           )}
           <IconButton
@@ -248,7 +249,7 @@ export function AppShell() {
         {renderSidebarLinks(sidebarCollapsed)}
 
         {!sidebarCollapsed && user && (
-          <div className="p-3 border-t border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
+          <div className="shrink-0 p-3 border-t border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
             <p className="font-medium text-[var(--text-secondary)] truncate">
               {user.county ? `${user.county} County Scope` : 'National Surveillance Scope'}
             </p>
@@ -266,10 +267,10 @@ export function AppShell() {
             aria-hidden="true"
           />
           <aside className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col bg-[var(--bg-secondary)] border-r border-[var(--border-primary)]">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border-primary)]">
-              <span className="flex items-center gap-2 font-display text-base font-semibold">
-                <Shield className="h-5 w-5 text-[var(--accent-teal-text)]" aria-hidden="true" />
+            <div className="h-[68px] shrink-0 px-4 flex items-center justify-between border-b border-[var(--border-primary)]">
+              <span className="flex items-center gap-2 font-editorial text-lg font-bold tracking-[-0.02em]">
                 <span>AMR Nexus</span>
+                <WelcomeBrandMark />
               </span>
               <IconButton aria-label="Close navigation menu" onClick={() => setMobileNavOpen(false)}>
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -280,11 +281,11 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Main Content Column */}
+      {/* Main Content Column — scrolls natively with the window */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header
           data-app-topbar="true"
-          className="h-14 px-4 lg:px-6 flex items-center justify-between gap-4 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] sticky top-0 z-30"
+          className="h-[68px] shrink-0 px-4 lg:px-6 flex items-center justify-between gap-4 border-b border-[var(--border-primary)] bg-[var(--bg-primary)] sticky top-0 z-30"
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <IconButton
@@ -322,7 +323,7 @@ export function AppShell() {
                 }}
                 placeholder="Jump to page or module (press /)"
                 aria-label="Global search"
-                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-sm bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+                className="w-full min-h-[40px] pl-10 pr-4 py-1.5 text-sm bg-[var(--bg-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-secondary)] rounded-full focus:border-[var(--accent-teal)] focus:outline-none transition-colors"
               />
 
               {searchOpen && (

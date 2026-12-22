@@ -11,6 +11,10 @@ import { useAuth } from '@/src/hooks/useAuth';
 import type { UserRole } from '@/src/types/auth';
 
 const WelcomePage = lazy(() => import('@/src/pages/welcome/WelcomePage').then((m) => ({ default: m.WelcomePage })));
+const CapabilitiesPage = lazy(() => import('@/src/pages/welcome/WelcomeSubpages').then((m) => ({ default: m.CapabilitiesPage })));
+const OneHealthOverviewPage = lazy(() => import('@/src/pages/welcome/WelcomeSubpages').then((m) => ({ default: m.OneHealthOverviewPage })));
+const SafetyRolesPage = lazy(() => import('@/src/pages/welcome/WelcomeSubpages').then((m) => ({ default: m.SafetyRolesPage })));
+const AccessFaqPage = lazy(() => import('@/src/pages/welcome/WelcomeSubpages').then((m) => ({ default: m.AccessFaqPage })));
 const LoginPage = lazy(() => import('@/src/pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const PrivacyPage = lazy(() => import('@/src/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const ForceChangePasswordPage = lazy(() => import('@/src/pages/ForceChangePasswordPage').then((m) => ({ default: m.ForceChangePasswordPage })));
@@ -84,6 +88,10 @@ export default function App() {
                   {/* Public Routes */}
                   <Route path="/" element={<RootRedirect />} />
                   <Route path="/welcome" element={<WelcomePage />} />
+                  <Route path="/welcome/capabilities" element={<CapabilitiesPage />} />
+                  <Route path="/welcome/one-health" element={<OneHealthOverviewPage />} />
+                  <Route path="/welcome/safety" element={<SafetyRolesPage />} />
+                  <Route path="/welcome/access" element={<AccessFaqPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/privacy" element={<PrivacyPage />} />
 
@@ -138,7 +146,7 @@ export default function App() {
                     <Route
                       path="/data-quality"
                       element={
-                        <ProtectedRoute allowedRoles={CLINICAL_AND_ANALYST}>
+                        <ProtectedRoute allowedRoles={ANALYST_AND_ADMIN}>
                           <DataQualityPage />
                         </ProtectedRoute>
                       }

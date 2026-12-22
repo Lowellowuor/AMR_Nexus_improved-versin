@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createFallbackApiHandler } from './serverFallback.ts';
@@ -15,6 +16,11 @@ const IS_PROD =
   process.env.NODE_ENV === 'production' ||
   process.env.AMR_ENV === 'production' ||
   (Boolean(process.env.K_SERVICE) && process.env.NODE_ENV !== 'development');
+const DISABLE_HMR =
+  process.env.DISABLE_HMR !== 'false' &&
+  (process.env.DISABLE_HMR === 'true' ||
+    Boolean(process.env.CONTROL_PLANE_PORT) ||
+    Boolean(process.env.K_SERVICE));
 
 type BackendMode = 'starting' | 'python' | 'external' | 'fallback';
 
@@ -224,7 +230,7 @@ async function handleApiRequest(
   }
 }
 
-async function mountFrontend(app: express.Express): Promise<void> {
+async function mountFrontend(app: express.Express, httpServer: http.Server): Promise<void> {
   const distDir = path.resolve(process.cwd(), 'dist');
   const distIndex = path.join(distDir, 'index.html');
   const publicDir = path.resolve(process.cwd(), 'public');
@@ -233,7 +239,12 @@ async function mountFrontend(app: express.Express): Promise<void> {
     try {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
-        server: { middlewareMode: true },
+        server: {
+          middlewareMode: true,
+          hmr: !DISABLE_HMR,
+          ws: { server: httpServer },
+          ...(DISABLE_HMR ? { watch: null } : {}),
+        },
         appType: 'spa',
       });
       if (fs.existsSync(publicDir)) {
@@ -265,15 +276,16 @@ async function bootstrap(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  const server = http.createServer(app);
 
   app.all('/health', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
   app.all('/ready', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
   app.use('/api', (req, res, next) => void handleApiRequest(req, res, next, bootPromise));
 
-  await mountFrontend(app);
+  await mountFrontend(app, server);
 
   // Bind PORT immediately so Cloud Run startup probes succeed without waiting on Python initialization.
-  const server = app.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(
       `AMR Nexus gateway listening on http://0.0.0.0:${PORT} (prod=${IS_PROD}, mode=${backendMode})`,
     );

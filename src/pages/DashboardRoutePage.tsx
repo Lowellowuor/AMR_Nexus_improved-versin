@@ -10,12 +10,21 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { ExternalLink, Filter, FlaskConical, ShieldAlert } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  ChevronDown,
+  FlaskConical,
+  PackageX,
+  ShieldAlert,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { RegionDetailDrawer } from '@/src/components/geo/RegionDetailDrawer';
@@ -23,21 +32,15 @@ import { KenyaSurveillanceMap } from '@/src/components/map/KenyaSurveillanceMap'
 import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
 import { useTheme } from '@/src/design-system/ThemeProvider';
 import {
-  Badge,
   Card,
-  ConfidenceInterval,
-  EmptyState,
   ErrorState,
   LoadingSkeleton,
-  StatCard,
-  Tabs,
 } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
 import { getChartTheme } from '@/src/lib/chartTheme';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
 import { wilsonInterval } from '@/src/lib/stats';
 import type {
-  ActionItem,
   AlertItem,
   CountyMetric,
   DashboardSummaryResponse,
@@ -45,6 +48,9 @@ import type {
   SamplingSite,
   SectorType,
 } from '@/src/types/amr';
+
+type PrimaryView = 'trend' | 'map' | 'sector';
+type TableTab = 'glass' | 'bppl';
 
 export function DashboardRoutePage() {
   const { user } = useAuth();
@@ -56,6 +62,11 @@ export function DashboardRoutePage() {
   const [sectorFilter, setSectorFilter] = useState<'all' | SectorType>('all');
   const [originFilter, setOriginFilter] = useState<'all' | 'hospital' | 'community'>('all');
   const [deduplicate, setDeduplicate] = useState<boolean>(true);
+  const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
+
+  const [primaryView, setPrimaryView] = useState<PrimaryView>('trend');
+  const [tableTab, setTableTab] = useState<TableTab>('glass');
+  const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
 
   const activeCountyScope = user?.county
     ? user.county
@@ -64,8 +75,7 @@ export function DashboardRoutePage() {
       : null;
 
   const isCountyScoped = Boolean(activeCountyScope);
-  const [countyTab, setCountyTab] = useState('overview');
-  const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
+  const isOperationalRole = user?.role === 'clinician';
 
   const baseCountyParam = useMemo(
     () => (activeCountyScope ? { county: activeCountyScope } : undefined),
@@ -117,14 +127,6 @@ export function DashboardRoutePage() {
     staleTime: STALE_TIMES.analytics,
   });
 
-  const actionsQuery = useQuery({
-    queryKey: ['actions', baseCountyParam] as const,
-    queryFn: () =>
-      apiClient.get<{ items: ActionItem[] }>(API_ENDPOINTS.actions.list, { params: baseCountyParam }),
-    enabled: Boolean(user && user.role !== 'viewer'),
-    staleTime: STALE_TIMES.analytics,
-  });
-
   const countyAlerts = useMemo(
     () => alertsQuery.data?.items ?? [],
     [alertsQuery.data?.items]
@@ -165,7 +167,7 @@ export function DashboardRoutePage() {
     reservePct: 0,
     targetAccessPct: 70,
     n: totalIsolates,
-    metricBasis: 'Isolate AST susceptibility exposure proxy',
+    metricBasis: 'Isolate AST exposure proxy',
   };
   const countiesList = summary.counties ?? [];
   const glassIndicators = summary.glass_indicators ?? [];
@@ -174,92 +176,122 @@ export function DashboardRoutePage() {
   const bySector = summary.by_sector ?? [];
   const nationalBaselineRate = summary.national_baseline_rate ?? 40.7;
   const countyMetric = activeCountyScope ? countiesList[0] ?? null : null;
-  const countyActions = actionsQuery.data?.items ?? [];
   const countySites = samplingSitesQuery.data?.items ?? [];
   const pulse = summary.operational_pulse;
   const readiness = summary.lab_readiness_summary;
   const m39 = summary.m39_summary;
   const amuDdd = summary.stewardship_and_reporting?.amu_ddd;
   const khisSync = summary.stewardship_and_reporting?.khis_sync;
+
+  const accessPct = amuDdd?.access_pct ?? aware.accessPct ?? 0;
+  const accessTarget = aware.targetAccessPct ?? 70;
+  const accessBelowTarget = accessPct < accessTarget;
+
+  const mdrDelta = isCountyScoped && countyMetric
+    ? (countyMetric.delta_vs_national_pp ?? 0)
+    : (summary.delta_vs_prev_period_pp ?? 0);
+
+  const openAlertsTotal = summary.open_alerts ?? countyAlerts.filter((a) => a.status !== 'resolved').length;
+  const criticalOpen = countyAlerts.filter((a) => a.severity === 'Critical' && a.status !== 'resolved').length;
+  const stockAlertsCount = (readiness?.stockout ?? 0) + (readiness?.low_stock ?? 0);
   const topCluster = pulse?.cluster_items?.[0] ?? null;
 
+  const activeFilterCount =
+    (sectorFilter !== 'all' ? 1 : 0) +
+    (originFilter !== 'all' ? 1 : 0) +
+    (!deduplicate ? 1 : 0);
+
+  const dashboardTitle = isCountyScoped
+    ? `${activeCountyScope} County Overview`
+    : isOperationalRole
+      ? 'Clinical & Lab Operations'
+      : 'National AMR Overview';
+
+  const dashboardModeLabel = isOperationalRole
+    ? 'Operational view'
+    : user?.role === 'analyst'
+      ? 'Analytical view'
+      : 'Strategic overview';
+
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+    <div className="space-y-5">
+      {/* Slim Header + Minimal Controls (3 essentials upfront, rest collapsible) */}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="space-y-1">
           <p className="text-xs font-medium text-[var(--accent-teal-text)]">
-            {isCountyScoped ? `${activeCountyScope} County Surveillance` : 'Republic of Kenya · National Surveillance'}
+            {isCountyScoped ? `${activeCountyScope} County` : 'Kenya · 47 Counties'} · {dashboardModeLabel}
           </p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            {isCountyScoped ? `${activeCountyScope} County AMR Cockpit` : 'National AMR Surveillance Dashboard'}
+          <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-[-0.02em] text-[var(--text-primary)] leading-tight">
+            {dashboardTitle}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Isolate-level multidrug resistance surveillance across Human, Animal, and Environment sectors.
+          <p className="text-xs text-[var(--text-muted)]">
+            Pre-AST decision support — confirm definitive therapy with CLSI/EUCAST culture and susceptibility testing.
           </p>
         </div>
 
-        {!user?.county && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="scope-switcher" className="text-xs text-[var(--text-muted)]">
-              County scope:
-            </label>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            aria-label="Time window"
+            value={windowFilter}
+            onChange={(e) => setWindowFilter(e.target.value as 'all' | '30d' | '90d' | '180d')}
+            className="min-h-[38px] px-3.5 py-1.5 text-xs font-medium bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
+          >
+            <option value="all">Last 6 months</option>
+            <option value="30d">Last 30 days</option>
+            <option value="90d">Last 90 days</option>
+            <option value="180d">Last 180 days</option>
+          </select>
+
+          {!user?.county && (
             <select
-              id="scope-switcher"
+              aria-label="County scope"
               value={selectedScope}
               onChange={(e) => {
                 setSelectedScope(e.target.value);
-                setCountyTab('overview');
+                setPrimaryView('trend');
               }}
-              className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              className="min-h-[38px] px-3.5 py-1.5 text-xs font-medium bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
             >
-              <option value="NATIONAL">National Dashboard (All Counties)</option>
+              <option value="NATIONAL">National scope</option>
               {KENYA_COUNTIES_LIST.map((c) => (
                 <option key={c} value={c}>
-                  County View: {c}
+                  {c} County
                 </option>
               ))}
             </select>
-          </div>
-        )}
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters((prev) => !prev)}
+            aria-expanded={showMoreFilters}
+            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-full border inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+              showMoreFilters || activeFilterCount > 0
+                ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] border-[var(--accent-teal-border)]'
+                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              More filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-150 ${showMoreFilters ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
       </div>
 
-      {/* Global Surveillance Filter Bar */}
-      <Card padding="sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              Cohort filters:
-            </span>
-            <div className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden" role="group" aria-label="Time window filter">
-              {([
-                { id: 'all', label: 'All 6m' },
-                { id: '30d', label: '30d' },
-                { id: '90d', label: '90d' },
-                { id: '180d', label: '180d' },
-              ] as const).map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => setWindowFilter(w.id)}
-                  aria-pressed={windowFilter === w.id}
-                  className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
-                    windowFilter === w.id
-                      ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
-                      : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
-                  }`}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
-
+      {/* Collapsible Secondary Filters */}
+      {showMoreFilters && (
+        <div className="p-4 rounded-[var(--radius-card)] bg-[var(--bg-tertiary)] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               aria-label="Sector filter"
               value={sectorFilter}
               onChange={(e) => setSectorFilter(e.target.value as 'all' | SectorType)}
-              className="min-h-[32px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              className="min-h-[34px] px-3 py-1 bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full"
             >
               <option value="all">Sector: All Pillars</option>
               <option value="Human">Human Clinical</option>
@@ -271,583 +303,698 @@ export function DashboardRoutePage() {
               aria-label="Infection origin filter"
               value={originFilter}
               onChange={(e) => setOriginFilter(e.target.value as 'all' | 'hospital' | 'community')}
-              className="min-h-[32px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              className="min-h-[34px] px-3 py-1 bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full"
             >
               <option value="all">Origin: All Settings</option>
               <option value="hospital">Hospital-origin (&gt;48h)</option>
               <option value="community">Community-origin (&le;48h)</option>
             </select>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
             <button
               type="button"
               onClick={() => setDeduplicate((d) => !d)}
               aria-pressed={deduplicate}
-              className={`px-2.5 py-1.5 rounded-[var(--radius-btn)] border cursor-pointer transition-colors tabular-nums ${
+              className={`min-h-[34px] px-3 py-1 rounded-full border cursor-pointer transition-colors tabular-nums ${
                 deduplicate
                   ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] border-[var(--accent-teal-border)] font-medium'
-                  : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-secondary)]'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-secondary)]'
               }`}
             >
               CLSI M39 First-Isolate: {deduplicate ? 'On' : 'Off'}
             </button>
+          </div>
+
+          <div className="flex items-center gap-3 text-[var(--text-muted)]">
             {m39 && m39.duplicates_removed > 0 && (
-              <span className="font-mono tabular-nums text-[var(--text-muted)]">
-                {m39.duplicates_removed} repeat isolates excluded
+              <span className="font-mono tabular-nums">
+                {m39.duplicates_removed} repeats excluded
               </span>
+            )}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSectorFilter('all');
+                  setOriginFilter('all');
+                  setDeduplicate(true);
+                }}
+                className="font-semibold text-[var(--accent-teal-text)] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
             )}
           </div>
         </div>
-      </Card>
-
-      {/* Headline KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total isolates"
-          value={totalIsolates.toLocaleString()}
-          n={totalIsolates}
-          subtitle={`Completeness: ${summary.completeness_rate ?? 0}%${summary.data_as_of ? ` · As of ${summary.data_as_of.slice(0, 10)}` : ''}`}
-        />
-        <StatCard
-          label="MDR prevalence"
-          value={`${(mdrCi.rate ?? 0).toFixed(1)}%`}
-          n={totalIsolates}
-          subtitle={`95% CI [${(mdrCi.low ?? 0).toFixed(1)}%–${(mdrCi.high ?? 0).toFixed(1)}%]`}
-          delta={{
-            value: isCountyScoped && countyMetric
-              ? (countyMetric.delta_vs_national_pp ?? 0)
-              : (summary.delta_vs_prev_period_pp ?? 0),
-            label: isCountyScoped ? 'vs national' : 'vs prior 6m',
-            higherIsWorse: true,
-          }}
-        />
-        <StatCard
-          label="Testing intensity"
-          value={
-            summary.testing_intensity
-              ? `${(summary.testing_intensity.cultures_per_1000_admissions ?? 0).toFixed(1)} / 1k`
-              : `${(summary.open_alerts ?? 0).toLocaleString()} alerts`
-          }
-          subtitle={
-            summary.testing_intensity
-              ? `Blood culture ${(summary.testing_intensity.blood_culture_rate_pct ?? 0).toFixed(1)}% · ${summary.testing_intensity.facilities_reporting ?? 0} sites`
-              : `${countyAlerts.filter((a) => a.severity === 'Critical' && a.status !== 'resolved').length} critical open`
-          }
-        />
-        <StatCard
-          label="Confirmed lab outcomes"
-          value={(summary.confirmed_outcomes ?? 0).toLocaleString()}
-          subtitle={`Open alerts: ${summary.open_alerts ?? 0} · KHIS counties: ${khisSync?.reporting_counties ?? 0}/${khisSync?.target_counties ?? 47}`}
-        />
-      </div>
-
-      {/* Operational IPC, Lab SLA & Reagent Readiness Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card padding="md" className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
-              <ShieldAlert className="h-3.5 w-3.5 text-[var(--status-critical-text)]" aria-hidden="true" />
-              Active 14-day ward clusters (IPC)
-            </span>
-            <Link to="/cases" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-              IPC dossiers
-            </Link>
-          </div>
-          <p className="font-display text-xl font-semibold tabular-nums">
-            {pulse?.active_clusters ?? 0} active {(pulse?.active_clusters ?? 0) === 1 ? 'cluster' : 'clusters'}
-          </p>
-          {topCluster ? (
-            <p className="text-xs text-[var(--text-secondary)]">
-              <span className="font-medium text-[var(--text-primary)]">{topCluster.facility_name}</span> ({topCluster.ward_type}) ·{' '}
-              <span className="italic">{topCluster.pathogen}</span> · {topCluster.mechanism} ({topCluster.patient_count} patients)
-            </p>
-          ) : (
-            <p className="text-xs text-[var(--text-muted)]">No &ge;2-patient 14-day nosocomial clusters detected in current scope.</p>
-          )}
-        </Card>
-
-        <Card padding="md" className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
-              <FlaskConical className="h-3.5 w-3.5 text-[var(--accent-teal-text)]" aria-hidden="true" />
-              Lab verification queue & SLA
-            </span>
-            <Link to="/lab-queue" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-              Open Lab Queue
-            </Link>
-          </div>
-          <p className="font-display text-xl font-semibold tabular-nums">
-            {pulse?.lab_queue_pending ?? 0} pending
-            {(pulse?.lab_queue_breached ?? 0) > 0 && (
-              <span className="ml-2 text-xs font-mono text-[var(--status-critical-text)]">
-                ({pulse?.lab_queue_breached} SLA breached)
-              </span>
-            )}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-            Open CLSI/model discrepancies: <span className="font-mono font-medium">{pulse?.discrepancies_open ?? 0}</span> · Closed-loop verification feeds retraining.
-          </p>
-        </Card>
-
-        <Card padding="md" className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">Diagnostic blind spots & KHIS/DHIS2</span>
-            <Link to="/data-quality" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-              Readiness check
-            </Link>
-          </div>
-          <p className="font-display text-xl font-semibold tabular-nums">
-            {(readiness?.stockout ?? 0) + (readiness?.low_stock ?? 0)} stock alerts
-          </p>
-          {readiness?.blind_spot_counties && readiness.blind_spot_counties.length > 0 ? (
-            <p className="text-xs text-[var(--status-warning-text)]">
-              {readiness.blind_spot_counties.map((b) => `${b.county} (${b.status.replace('_', ' ')}${b.missing_agents.length ? `: ${b.missing_agents.join(', ')}` : ''})`).join(' · ')}
-            </p>
-          ) : (
-            <p className="text-xs text-[var(--text-muted)]">
-              All monitored labs report AST disks & culture media operational · KHIS sync: {khisSync?.last_system || 'ready'}.
-            </p>
-          )}
-        </Card>
-      </div>
-
-      {/* County 5-Tab Navigation */}
-      {isCountyScoped && (
-        <Tabs
-          ariaLabel="County dashboard sections"
-          activeId={countyTab}
-          onChange={setCountyTab}
-          items={[
-            { id: 'overview', label: 'Overview' },
-            { id: 'coverage', label: 'Coverage & operations' },
-            { id: 'geography', label: 'Geography' },
-            { id: 'alerts', label: 'Alerts', count: countyAlerts.length },
-            { id: 'trends', label: 'Trends' },
-          ]}
-        />
       )}
 
-      {/* NATIONAL VIEW */}
-      {!isCountyScoped && (
-        <>
-          {/* WHO GLASS Indicator Strip + WHO BPPL 2024 + AWaRe Isolate Exposure */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card padding="md" className="lg:col-span-2 space-y-4">
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <h2 className="font-display text-sm font-semibold">WHO GLASS Priority Pathogen Strip</h2>
-                  <Link to="/pathogen-explorer" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-                    Open Pathogen Explorer
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {glassIndicators.map((ind) => (
-                    <div
-                      key={ind.code}
-                      className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold italic truncate">{ind.name}</span>
-                        <Badge
-                          tone={ind.who_priority === 'Critical' ? 'critical' : 'warning'}
-                          label={ind.who_priority}
-                        />
-                      </div>
-                      <ConfidenceInterval rate={ind.mdr_rate ?? 0} low={ind.ci_low ?? 0} high={ind.ci_high ?? 0} n={ind.n ?? 0} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {priorityPhenotypes.length > 0 && (
-                <div className="pt-3 border-t border-[var(--border-primary)]">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                      WHO BPPL 2024 Priority Phenotypes
-                    </h3>
-                    <span className="text-[11px] text-[var(--text-muted)]">CRPA reclassified to High tier (2024)</span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {priorityPhenotypes.map((pp) => {
-                      const tier = pp.tier ?? pp.who_tier ?? 'High';
-                      const pct = pp.pct ?? pp.rate ?? 0;
-                      const count = pp.n ?? pp.tested_n ?? 0;
-                      return (
-                        <div
-                          key={pp.code}
-                          className="p-2.5 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-mono font-semibold">{pp.code}</span>
-                            <Badge tone={tier === 'Critical' ? 'critical' : 'warning'} label={tier} />
-                          </div>
-                          <p className="text-[11px] text-[var(--text-muted)] truncate" title={pp.label}>
-                            {pp.label}
-                          </p>
-                          <p className="font-mono tabular-nums font-medium">
-                            {pct.toFixed(1)}% <span className="text-[var(--text-muted)]">({count})</span>
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </Card>
-
-            <Card padding="md" className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-semibold">WHO AWaRe Stewardship</h2>
-                <Badge
-                  tone={
-                    (amuDdd?.access_pct ?? aware.accessPct ?? 0) >= (aware.targetAccessPct ?? 70)
-                      ? 'success'
-                      : 'warning'
-                  }
-                  label={`UNGA >= ${aware.targetAccessPct ?? 70}% Access`}
-                />
-              </div>
-
-              {/* Clinical AMU DDD/1,000 */}
-              {amuDdd && (
-                <div className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Hospital AMU Consumption (DDD/1k)</span>
-                    <span className="font-mono tabular-nums font-semibold">{amuDdd.mean_ddd_per_1000.toFixed(1)} DDD/1k</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
-                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
-                      <p className="text-[10px] text-[var(--text-muted)]">Access</p>
-                      <p className="font-semibold text-[var(--status-success-text)]">{amuDdd.access_pct.toFixed(1)}%</p>
-                    </div>
-                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
-                      <p className="text-[10px] text-[var(--text-muted)]">Watch</p>
-                      <p className="font-semibold text-[var(--status-warning-text)]">{amuDdd.watch_pct.toFixed(1)}%</p>
-                    </div>
-                    <div className="p-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
-                      <p className="text-[10px] text-[var(--text-muted)]">Reserve</p>
-                      <p className="font-semibold text-[var(--status-critical-text)]">{amuDdd.reserve_pct.toFixed(1)}%</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                  {aware.metricBasis || 'Isolate AST exposure proxy'} (n={(aware.n ?? 0).toLocaleString()})
-                </p>
-                <div className="mt-2.5 space-y-2 text-xs">
-                  {[
-                    { label: 'Access', pct: aware.accessPct ?? 0, color: 'bg-[var(--status-success-text)]' },
-                    { label: 'Watch', pct: aware.watchPct ?? 0, color: 'bg-[var(--status-warning-text)]' },
-                    { label: 'Reserve', pct: aware.reservePct ?? 0, color: 'bg-[var(--status-critical-text)]' },
-                  ].map((item) => (
-                    <div key={item.label} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span>{item.label}</span>
-                        <span className="font-mono tabular-nums font-medium">{item.pct.toFixed(1)}%</span>
-                      </div>
-                      <div className="h-2 rounded-sm bg-[var(--bg-tertiary)] overflow-hidden">
-                        <div className={`h-full ${item.color}`} style={{ width: `${item.pct}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-primary)]">
-                <span>UNGA 2024 target: &ge; 70% Access</span>
-                <Link to="/amu" className="text-[var(--accent-teal-text)] hover:underline">
-                  AMU &amp; Scorecard
-                </Link>
-              </div>
-            </Card>
+      {/* ROW 1: 4 Single-Glance KPI Cards with Context & Drill-Down */}
+      <section aria-label="Key surveillance indicators" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link
+          to="/history"
+          className="group p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] hover:border-[var(--accent-teal-border)] transition-colors flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>Total isolates</span>
+            <ArrowRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--accent-teal-text)]" aria-hidden="true" />
           </div>
+          <div>
+            <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+              {totalIsolates.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
+              Completeness {summary.completeness_rate ?? 0}% · {summary.confirmed_outcomes ?? 0} lab confirmed
+            </p>
+          </div>
+        </Link>
 
-          {/* Interactive County Map */}
-          <Card padding="md">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 className="font-display text-base font-semibold">Kenya County MDR Choropleth & Evolution</h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Click any county marker or county selector below to open its full surveillance drawer.
-                </p>
-              </div>
-              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                National baseline: {nationalBaselineRate.toFixed(1)}%
-              </span>
-            </div>
-            <KenyaSurveillanceMap
-              counties={countiesList}
-              selectedCounty={drawerCounty?.county}
-              onSelectCounty={(c) => setDrawerCounty(c)}
-            />
-          </Card>
-
-          {/* Charts Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card padding="md">
-              <h2 className="font-display text-sm font-semibold mb-1">Monthly National MDR Trend</h2>
-              <p className="text-xs text-[var(--text-muted)] mb-4">
-                Percentage of multidrug-resistant isolates with 95% Wilson upper/lower bounds
+        <Link
+          to="/analytics"
+          className="group p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] hover:border-[var(--accent-teal-border)] transition-colors flex flex-col justify-between gap-2"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>MDR prevalence</span>
+            <span
+              className={`font-mono text-[11px] font-semibold tabular-nums ${
+                mdrDelta > 0
+                  ? 'text-[var(--status-critical-text)]'
+                  : 'text-[var(--status-success-text)]'
+              }`}
+            >
+              {mdrDelta > 0 ? `+${mdrDelta.toFixed(1)}` : mdrDelta.toFixed(1)} pp
+            </span>
+          </div>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                {(mdrCi.rate ?? 0).toFixed(1)}%
               </p>
-              <div className="h-64 w-full">
+              <p className="mt-1 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                95% CI [{(mdrCi.low ?? 0).toFixed(1)}–{(mdrCi.high ?? 0).toFixed(1)}%]
+              </p>
+            </div>
+            {mdrTrend.length > 1 && (
+              <div className="w-20 h-9 shrink-0" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={mdrTrend}>
-                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
-                    <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
-                    <YAxis domain={[25, 55]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: palette.tooltipBg,
-                        borderColor: palette.tooltipBorder,
-                        color: palette.tooltipText,
-                        fontSize: 12,
-                      }}
-                    />
-                    <Area
+                  <LineChart data={mdrTrend}>
+                    <Line
                       type="monotone"
                       dataKey="mdr_rate"
-                      name="MDR Rate (%)"
-                      stroke={palette.primaryTeal}
-                      fill={palette.primaryTeal}
-                      fillOpacity={0.18}
+                      stroke={mdrDelta > 0 ? palette.criticalRed : palette.primaryTeal}
                       strokeWidth={2}
+                      dot={false}
+                      isAnimationActive={false}
                     />
-                  </AreaChart>
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
-            </Card>
+            )}
+          </div>
+        </Link>
 
-            <Card padding="md">
-              <h2 className="font-display text-sm font-semibold mb-1">MDR Prevalence by One Health Sector</h2>
-              <p className="text-xs text-[var(--text-muted)] mb-4">
-                Human, Animal, and Environment isolate burden across active sites
+        <Link
+          to="/amu"
+          className="group p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] hover:border-[var(--accent-teal-border)] transition-colors flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>AWaRe Access share</span>
+            <span
+              className={`text-[11px] font-semibold ${
+                accessBelowTarget
+                  ? 'text-[var(--status-warning-text)]'
+                  : 'text-[var(--status-success-text)]'
+              }`}
+            >
+              Target &ge; {accessTarget}%
+            </span>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+              {accessPct.toFixed(1)}%
+            </p>
+            <div className="relative h-2 rounded-full bg-[var(--bg-tertiary)] overflow-visible">
+              <div
+                className={`h-full rounded-full ${
+                  accessBelowTarget
+                    ? 'bg-[var(--status-warning-text)]'
+                    : 'bg-[var(--accent-teal)]'
+                }`}
+                style={{ width: `${Math.min(100, Math.max(0, accessPct))}%` }}
+              />
+              <span
+                aria-hidden="true"
+                title={`UNGA target ${accessTarget}%`}
+                className="absolute top-[-3px] bottom-[-3px] w-[2px] bg-[var(--text-primary)]"
+                style={{ left: `${accessTarget}%` }}
+              />
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          to={isOperationalRole ? '/lab-queue' : '/alerts'}
+          className="group p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] hover:border-[var(--accent-teal-border)] transition-colors flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span>{isOperationalRole ? 'Pending Lab Queue' : 'Open alerts'}</span>
+            {criticalOpen > 0 && (
+              <span className="text-[11px] font-semibold text-[var(--status-critical-text)] tabular-nums">
+                {criticalOpen} critical
+              </span>
+            )}
+          </div>
+          <div>
+            <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+              {(isOperationalRole ? (pulse?.lab_queue_pending ?? 0) : openAlertsTotal).toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
+              {pulse?.active_clusters ?? 0} IPC clusters · {stockAlertsCount} stock alerts
+            </p>
+          </div>
+        </Link>
+      </section>
+
+      {/* ROW 2: Dominant Visual Anchor (8 cols) + Actionable Needs Attention Panel (4 cols) */}
+      <section aria-label="Primary surveillance view and urgent actions" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <Card padding="md" className="lg:col-span-8 flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                {primaryView === 'trend'
+                  ? isCountyScoped
+                    ? `${activeCountyScope} vs. National MDR Trend`
+                    : 'Monthly National MDR Trend'
+                  : primaryView === 'map'
+                    ? 'County MDR Geographic Distribution'
+                    : 'MDR Prevalence by One Health Sector'}
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                {primaryView === 'trend'
+                  ? `National baseline ${nationalBaselineRate.toFixed(1)}% · Hover for monthly figures`
+                  : primaryView === 'map'
+                    ? 'Click any county marker to inspect its surveillance drawer'
+                    : 'Comparing Human, Animal, and Environment sentinel pillars'}
               </p>
-              <div className="h-64 w-full">
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Primary visualization"
+              className="flex items-center gap-1 p-1 rounded-full bg-[var(--bg-tertiary)]"
+            >
+              {([
+                { id: 'trend', label: 'Trend' },
+                { id: 'map', label: 'Map' },
+                { id: 'sector', label: 'One Health' },
+              ] as const).map((tab) => {
+                const active = primaryView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPrimaryView(tab.id)}
+                    className={`min-h-[32px] px-3.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="w-full min-h-[290px] flex-1">
+            {primaryView === 'trend' && (
+              <div className="h-[290px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={bySector}>
-                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
-                    <XAxis dataKey="sector" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
+                  {isCountyScoped && countyMetric ? (
+                    <LineChart data={countyMetric.monthly_rates}>
+                      <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
+                      <YAxis domain={[20, 65]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: palette.tooltipBg,
+                          borderColor: palette.tooltipBorder,
+                          color: palette.tooltipText,
+                          borderRadius: 12,
+                          fontSize: 12,
+                        }}
+                      />
+                      <Legend />
+                      <Line
+                        type="monotone"
+                        dataKey="county_rate"
+                        name={`${countyMetric.county} MDR %`}
+                        stroke={palette.criticalRed}
+                        strokeWidth={2.5}
+                        dot={{ r: 3 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="national_rate"
+                        name="National Baseline %"
+                        stroke={palette.primaryTeal}
+                        strokeWidth={2}
+                        strokeDasharray="4 4"
+                        dot={false}
+                      />
+                    </LineChart>
+                  ) : (
+                    <AreaChart data={mdrTrend}>
+                      <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
+                      <YAxis domain={[25, 55]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
+                      <ReferenceLine
+                        y={nationalBaselineRate}
+                        stroke={palette.mutedSlate}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `Baseline ${nationalBaselineRate.toFixed(1)}%`,
+                          position: 'insideTopRight',
+                          fill: palette.tickText,
+                          fontSize: 11,
+                        }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: palette.tooltipBg,
+                          borderColor: palette.tooltipBorder,
+                          color: palette.tooltipText,
+                          borderRadius: 12,
+                          fontSize: 12,
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="mdr_rate"
+                        name="MDR Rate (%)"
+                        stroke={palette.primaryTeal}
+                        fill={palette.primaryTeal}
+                        fillOpacity={0.14}
+                        strokeWidth={2.5}
+                      />
+                    </AreaChart>
+                  )}
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            {primaryView === 'map' && (
+              <KenyaSurveillanceMap
+                counties={isCountyScoped && countyMetric ? [countyMetric] : countiesList}
+                selectedCounty={drawerCounty?.county ?? (countyMetric?.county || undefined)}
+                onSelectCounty={(c) => setDrawerCounty(c)}
+                samplingSites={isCountyScoped ? countySites : undefined}
+              />
+            )}
+
+            {primaryView === 'sector' && (
+              <div className="h-[290px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={bySector} barSize={46}>
+                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="sector" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 12 }} />
                     <YAxis domain={[0, 60]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: palette.tooltipBg,
                         borderColor: palette.tooltipBorder,
                         color: palette.tooltipText,
+                        borderRadius: 12,
                         fontSize: 12,
                       }}
                     />
-                    <Bar dataKey="mdr_rate" name="MDR Rate (%)" fill={palette.infoBlue} radius={[4, 4, 0, 0]} />
+                    <Bar
+                      dataKey="mdr_rate"
+                      name="MDR Rate (%)"
+                      fill={palette.infoBlue}
+                      radius={[10, 10, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </Card>
+            )}
           </div>
-        </>
-      )}
+        </Card>
 
-      {/* COUNTY VIEW TABS */}
-      {isCountyScoped && countyMetric && (
-        <>
-          {countyTab === 'overview' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <Card padding="md" className="lg:col-span-2 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-semibold">County situation summary</h2>
-                  <Badge preset="hotspot" label={countyMetric.hotspot_class} />
-                </div>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {countyMetric.county} reported{' '}
-                  <span className="font-mono font-semibold">{countyMetric.isolates_n}</span> isolates
-                  with an MDR rate of{' '}
-                  <ConfidenceInterval
-                    rate={countyMetric.mdr_rate}
-                    low={countyMetric.ci_low}
-                    high={countyMetric.ci_high}
-                    n={countyMetric.isolates_n}
-                  />
-                  .
-                </p>
-
-                <div>
-                  <h3 className="font-display text-sm font-semibold mb-2">Sub-county burden ranking</h3>
-                  <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                    {countyMetric.sub_counties.map((sc) => {
-                      const ci = wilsonInterval(sc.mdr_count, sc.n);
-                      return (
-                        <div key={sc.sub_county} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
-                          <span className="font-medium">{sc.sub_county}</span>
-                          <ConfidenceInterval rate={ci.rate} low={ci.low} high={ci.high} n={ci.n} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </Card>
-
-              <Card padding="md" className="space-y-3">
-                <h2 className="font-display text-base font-semibold">Priority isolates (top 5)</h2>
-                {priorityIsolates.length === 0 ? (
-                  <EmptyState
-                    title="No priority isolates"
-                    description="No individual priority isolates are recorded for this county yet."
-                  />
-                ) : (
-                  <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                    {priorityIsolates.map((iso) => (
-                      <Link
-                        key={iso.id}
-                        to={`/history?record=${encodeURIComponent(iso.id)}`}
-                        className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs hover:bg-[var(--bg-tertiary)]"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-medium italic truncate">{iso.pathogen}</p>
-                          <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {iso.patient_id_hash} · {iso.specimen_type}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 font-mono font-semibold shrink-0">
-                          {(iso.mdr_probability * 100).toFixed(0)}%
-                          <ExternalLink className="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </Card>
+        {/* Right: Needs Attention Queue (Clean hairline-divided list, max 4–5 rows) */}
+        <Card padding="md" className="lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-primary)]">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                Needs attention
+              </h2>
+              <Link to="/alerts" className="text-xs font-semibold text-[var(--accent-teal-text)] hover:underline whitespace-nowrap">
+                View all alerts
+              </Link>
             </div>
-          )}
 
-          {countyTab === 'coverage' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Card padding="md" className="space-y-3">
-                <h2 className="font-display text-base font-semibold">Reporting completeness & sectors</h2>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Field completeness: <span className="font-mono font-semibold">{countyMetric.completeness_rate}%</span>
-                </p>
-                <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                  {countyMetric.sector_split.map((s) => (
-                    <div key={s.sector} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
-                      <span>{s.sector}</span>
-                      <span className="font-mono tabular-nums">
-                        {s.mdr_count}/{s.n} MDR
-                      </span>
-                    </div>
-                  ))}
+            <ul className="divide-y divide-[var(--border-primary)]">
+              <li className="py-3.5 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <ShieldAlert className="h-4 w-4 text-[var(--status-critical-text)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                      {pulse?.active_clusters ?? 0} active IPC {(pulse?.active_clusters ?? 0) === 1 ? 'cluster' : 'clusters'}
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] line-clamp-2">
+                      {topCluster
+                        ? `${topCluster.facility_name} (${topCluster.ward_type}) · ${topCluster.mechanism}`
+                        : 'No 14-day ward clusters in current scope.'}
+                    </p>
+                  </div>
                 </div>
-              </Card>
-              <Card padding="md" className="space-y-3">
-                <h2 className="font-display text-base font-semibold">Intervention tracker</h2>
-                {countyActions.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)]">No active county interventions open.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {countyActions.map((act) => (
-                      <div key={act.id} className="p-3 rounded-[var(--radius-btn)] border border-[var(--border-primary)] text-xs space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium">{act.title}</span>
-                          <Badge preset="sla" label={act.sla_status} />
-                        </div>
-                        <p className="text-[var(--text-muted)]">
-                          Assignee: {act.assignee} · Due {act.due_date}
+                {user?.role !== 'viewer' && (
+                  <Link to="/cases" className="text-xs font-semibold text-[var(--accent-teal-text)] hover:underline shrink-0">
+                    Cases
+                  </Link>
+                )}
+              </li>
+
+              <li className="py-3.5 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <FlaskConical className="h-4 w-4 text-[var(--accent-teal-text)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                      {pulse?.lab_queue_pending ?? 0} lab verifications pending
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                      {(pulse?.lab_queue_breached ?? 0) > 0
+                        ? `${pulse?.lab_queue_breached} SLA breached · `
+                        : ''}
+                      {pulse?.discrepancies_open ?? 0} CLSI discrepancies open
+                    </p>
+                  </div>
+                </div>
+                {user?.role !== 'viewer' && (
+                  <Link to="/lab-queue" className="text-xs font-semibold text-[var(--accent-teal-text)] hover:underline shrink-0">
+                    Queue
+                  </Link>
+                )}
+              </li>
+
+              <li className="py-3.5 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <PackageX className="h-4 w-4 text-[var(--status-warning-text)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                      {stockAlertsCount} diagnostic stock alerts
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)] line-clamp-2">
+                      {readiness?.blind_spot_counties && readiness.blind_spot_counties.length > 0
+                        ? readiness.blind_spot_counties.map((b) => b.county).join(', ')
+                        : 'All monitored sites report AST media operational.'}
+                    </p>
+                  </div>
+                </div>
+                {(user?.role === 'admin' || user?.role === 'analyst') && (
+                  <Link to="/data-quality" className="text-xs font-semibold text-[var(--accent-teal-text)] hover:underline shrink-0">
+                    Audit
+                  </Link>
+                )}
+              </li>
+
+              {countyAlerts
+                .filter((a) => a.status !== 'resolved')
+                .slice(0, 2)
+                .map((alert) => (
+                  <li key={alert.id} className="py-3.5 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <AlertTriangle
+                        className={`h-4 w-4 shrink-0 mt-0.5 ${
+                          alert.severity === 'Critical'
+                            ? 'text-[var(--status-critical-text)]'
+                            : 'text-[var(--status-warning-text)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                          {alert.title}
+                        </p>
+                        <p className="text-xs text-[var(--text-muted)] truncate">
+                          {alert.severity} · {alert.county || 'National'}
                         </p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-            </div>
-          )}
-
-          {countyTab === 'geography' && (
-            <Card padding="md">
-              <h2 className="font-display text-base font-semibold mb-3">{countyMetric.county} County Geography</h2>
-              <KenyaSurveillanceMap
-                counties={[countyMetric]}
-                selectedCounty={countyMetric.county}
-                onSelectCounty={(c) => setDrawerCounty(c)}
-                samplingSites={countySites}
-              />
-            </Card>
-          )}
-
-          {countyTab === 'alerts' && (
-            <Card padding="md" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-base font-semibold">County alerts</h2>
-                <Link to="/alerts" className="text-xs text-[var(--accent-teal-text)] hover:underline">
-                  Open full Alerts queue
-                </Link>
-              </div>
-              {countyAlerts.length === 0 ? (
-                <EmptyState title="No active alerts" description="No surveillance alerts are currently open for this county." />
-              ) : (
-                <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                  {countyAlerts.map((alt) => (
-                    <div key={alt.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Badge preset="severity" label={alt.severity} />
-                          <span className="text-sm font-medium">{alt.title}</span>
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)]">{alt.description}</p>
-                      </div>
-                      <Badge preset="sla" label={alt.sla_status} />
                     </div>
-                  ))}
-                </div>
-              )}
-            </Card>
+                    <Link to="/alerts" className="text-xs font-semibold text-[var(--accent-teal-text)] hover:underline shrink-0">
+                      Open
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--border-primary)] flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
+            <span>KHIS counties: {khisSync?.reporting_counties ?? 0}/{khisSync?.target_counties ?? 47}</span>
+            <span>{summary.data_as_of ? `Updated ${summary.data_as_of.slice(0, 10)}` : 'Live feed'}</span>
+          </div>
+        </Card>
+      </section>
+
+      {/* ROW 3: Compact Ranked Summary Table (Zero Nested Cards, Hairline Dividers) */}
+      <Card padding="none" className="overflow-hidden">
+        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-primary)]">
+          <div>
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              {isCountyScoped ? `${activeCountyScope} breakdown` : 'Priority resistance summary'}
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              {isCountyScoped
+                ? 'Sub-county MDR rates and top pre-AST priority isolates'
+                : 'Click a column view or open Pathogen Explorer for full antibiogram details'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div
+              role="tablist"
+              aria-label="Summary table view"
+              className="flex items-center gap-1 p-1 rounded-full bg-[var(--bg-tertiary)]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tableTab === 'glass'}
+                onClick={() => setTableTab('glass')}
+                className={`min-h-[30px] px-3 py-1 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                  tableTab === 'glass'
+                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {isCountyScoped ? 'Sub-counties' : 'WHO GLASS'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tableTab === 'bppl'}
+                onClick={() => setTableTab('bppl')}
+                className={`min-h-[30px] px-3 py-1 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                  tableTab === 'bppl'
+                    ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {isCountyScoped ? 'Priority isolates' : 'BPPL 2024'}
+              </button>
+            </div>
+
+            <Link
+              to={isCountyScoped ? '/history' : '/pathogen-explorer'}
+              className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-teal-text)] hover:underline whitespace-nowrap"
+            >
+              <span>{isCountyScoped ? 'All isolates' : 'Pathogen Explorer'}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {!isCountyScoped && tableTab === 'glass' && (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="px-5 py-2.5 font-medium">Pathogen</th>
+                  <th className="px-4 py-2.5 font-medium">Priority</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Isolates (n)</th>
+                  <th className="px-4 py-2.5 font-medium text-right">MDR Rate (95% CI)</th>
+                  <th className="px-5 py-2.5 font-medium w-44">Burden</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {glassIndicators.slice(0, 6).map((ind) => {
+                  const rate = ind.mdr_rate ?? 0;
+                  const highBurden = rate >= 50;
+                  return (
+                    <tr key={ind.code} className="hover:bg-[var(--bg-tertiary)]/50 transition-colors">
+                      <td className="px-5 py-3 font-medium italic text-[var(--text-primary)]">
+                        {ind.name}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text-secondary)]">
+                        {ind.who_priority}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        {(ind.n ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                        {rate.toFixed(1)}%{' '}
+                        <span className="font-normal text-[var(--text-muted)]">
+                          [{(ind.ci_low ?? 0).toFixed(1)}–{(ind.ci_high ?? 0).toFixed(1)}%]
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="h-2 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              highBurden
+                                ? 'bg-[var(--status-critical-text)]'
+                                : 'bg-[var(--accent-teal)]'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, rate))}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
 
-          {countyTab === 'trends' && (
-            <Card padding="md">
-              <h2 className="font-display text-base font-semibold mb-1">
-                {countyMetric.county} vs National Monthly MDR Trend
-              </h2>
-              <p className="text-xs text-[var(--text-muted)] mb-4">
-                Month-by-month comparison against national baseline
-              </p>
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={countyMetric.monthly_rates}>
-                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
-                    <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
-                    <YAxis domain={[20, 65]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: palette.tooltipBg,
-                        borderColor: palette.tooltipBorder,
-                        color: palette.tooltipText,
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="county_rate"
-                      name={`${countyMetric.county} MDR %`}
-                      stroke={palette.criticalRed}
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="national_rate"
-                      name="National Baseline %"
-                      stroke={palette.primaryTeal}
-                      strokeWidth={2}
-                      strokeDasharray="4 4"
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
+          {!isCountyScoped && tableTab === 'bppl' && (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="px-5 py-2.5 font-medium">Phenotype</th>
+                  <th className="px-4 py-2.5 font-medium">Description</th>
+                  <th className="px-4 py-2.5 font-medium">Tier</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Tested (n)</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Rate</th>
+                  <th className="px-5 py-2.5 font-medium w-40">Share</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {priorityPhenotypes.slice(0, 6).map((pp) => {
+                  const pct = pp.pct ?? pp.rate ?? 0;
+                  const tier = pp.tier ?? pp.who_tier ?? 'High';
+                  const count = pp.n ?? pp.tested_n ?? 0;
+                  return (
+                    <tr key={pp.code} className="hover:bg-[var(--bg-tertiary)]/50 transition-colors">
+                      <td className="px-5 py-3 font-mono font-semibold text-[var(--text-primary)]">
+                        {pp.code}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text-secondary)]">{pp.label}</td>
+                      <td className="px-4 py-3 text-[var(--text-secondary)]">{tier}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        {count.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                        {pct.toFixed(1)}%
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="h-2 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              tier === 'Critical'
+                                ? 'bg-[var(--status-critical-text)]'
+                                : 'bg-[var(--accent-teal)]'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
-        </>
-      )}
+
+          {isCountyScoped && countyMetric && tableTab === 'glass' && (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="px-5 py-2.5 font-medium">Sub-county</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Isolates (n)</th>
+                  <th className="px-4 py-2.5 font-medium text-right">MDR Rate (95% CI)</th>
+                  <th className="px-5 py-2.5 font-medium w-44">Burden</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {countyMetric.sub_counties.slice(0, 6).map((sc) => {
+                  const ci = wilsonInterval(sc.mdr_count, sc.n);
+                  return (
+                    <tr key={sc.sub_county} className="hover:bg-[var(--bg-tertiary)]/50 transition-colors">
+                      <td className="px-5 py-3 font-medium text-[var(--text-primary)]">
+                        {sc.sub_county}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                        {ci.n.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                        {ci.rate.toFixed(1)}%{' '}
+                        <span className="font-normal text-[var(--text-muted)]">
+                          [{ci.low.toFixed(1)}–{ci.high.toFixed(1)}%]
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="h-2 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              ci.rate >= 50 ? 'bg-[var(--status-critical-text)]' : 'bg-[var(--accent-teal)]'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, ci.rate))}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+
+          {isCountyScoped && tableTab === 'bppl' && (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="px-5 py-2.5 font-medium">Pathogen</th>
+                  <th className="px-4 py-2.5 font-medium">Specimen</th>
+                  <th className="px-4 py-2.5 font-medium">Patient Hash</th>
+                  <th className="px-5 py-2.5 font-medium text-right">Pre-AST MDR Prob.</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {priorityIsolates.map((iso) => (
+                  <tr key={iso.id} className="hover:bg-[var(--bg-tertiary)]/50 transition-colors">
+                    <td className="px-5 py-3 font-medium italic text-[var(--text-primary)]">
+                      <Link
+                        to={`/history?record=${encodeURIComponent(iso.id)}`}
+                        className="hover:underline"
+                      >
+                        {iso.pathogen}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{iso.specimen_type}</td>
+                    <td className="px-4 py-3 font-mono text-[var(--text-muted)]">
+                      {iso.patient_id_hash}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                      {(iso.mdr_probability * 100).toFixed(0)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </Card>
 
       <RegionDetailDrawer
         county={drawerCounty}

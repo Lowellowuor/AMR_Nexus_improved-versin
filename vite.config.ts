@@ -47,7 +47,7 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/health$/, /^\/ready$/, /^\/images\//, /^\/assets\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/health$/, /^\/ready$/, /^\/images\//, /^\/assets\//, /^\/docs\//, /\.pdf$/i],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/(analytics|guidance|ml)\/.*/i,

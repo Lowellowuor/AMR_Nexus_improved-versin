@@ -1,59 +1,80 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
-export function HowItWorksSection() {
+interface HowItWorksSectionProps {
+  externalSpecId?: string;
+}
+
+const STEP_TONES = [
+  'bg-[#F4ECE4]',
+  'bg-[#ECE8FC]',
+  'bg-[#E5F0EA]',
+  'bg-[#F7ECE2]',
+];
+
+export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
   const specs = WELCOME_CONTENT.howItWorks.standardsSpecs;
   const [activeSpecId, setActiveSpecId] = useState<string>(specs[0].id);
+
+  useEffect(() => {
+    if (externalSpecId && specs.some((s) => s.id === externalSpecId)) {
+      setActiveSpecId(externalSpecId);
+    }
+  }, [externalSpecId, specs]);
+
   const activeSpec = specs.find((s) => s.id === activeSpecId) ?? specs[0];
 
   return (
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="border-t border-[var(--border-primary)]"
+      className="border-t border-[#EAE1D8] bg-[#FAF6F2]"
     >
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-10">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-14 lg:py-18 space-y-10">
         <div className="max-w-2xl">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
+            Specimen pipeline
+          </p>
           <h2
             id="how-it-works-heading"
-            className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)] [text-wrap:balance]"
+            className="mt-2 font-editorial text-2xl sm:text-3xl font-bold tracking-[-0.015em] text-[#241E1C] [text-wrap:balance]"
           >
             {WELCOME_CONTENT.howItWorks.heading}
           </h2>
-          <p className="mt-2.5 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+          <p className="mt-2.5 font-editorial-body text-sm sm:text-base text-[#4B413A] leading-relaxed">
             {WELCOME_CONTENT.howItWorks.subheading}
           </p>
         </div>
 
         <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {WELCOME_CONTENT.howItWorks.steps.map((step) => (
+          {WELCOME_CONTENT.howItWorks.steps.map((step, idx) => (
             <li
               key={step.stepNumber}
-              className="p-5 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-col"
+              className={`p-6 rounded-[24px] ${STEP_TONES[idx % STEP_TONES.length]} flex flex-col gap-2.5`}
             >
               <div className="flex items-baseline gap-2 text-xs">
-                <span className="font-mono tabular-nums font-semibold text-[var(--accent-teal-text)]">
+                <span className="font-mono tabular-nums font-bold text-[#CF572E]">
                   {step.stepNumber}.
                 </span>
-                <span className="text-[var(--text-muted)]">{step.meta}</span>
+                <span className="text-[#5F554E]">{step.meta}</span>
               </div>
-              <h3 className="mt-2.5 font-display text-base font-semibold text-[var(--text-primary)]">
+              <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
                 {step.title}
               </h3>
-              <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p className="font-editorial-body text-sm text-[#433B36] leading-relaxed">
                 {step.description}
               </p>
             </li>
           ))}
         </ol>
 
-        <div className="p-6 sm:p-8 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[var(--border-primary)] pb-5">
+        <div className="p-7 sm:p-9 rounded-[28px] bg-white border border-[#E6DDD3] space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-[#EAE1D8] pb-5">
             <div>
-              <h3 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              <h3 className="font-editorial text-xl font-bold text-[#241E1C]">
                 {WELCOME_CONTENT.howItWorks.standardsTabsHeading}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm text-[var(--text-muted)]">
+              <p className="mt-1 font-editorial-body text-xs sm:text-sm text-[#6B6159]">
                 Select a clinical, analytical, or statutory standard to inspect enforced rules.
               </p>
             </div>
@@ -61,7 +82,7 @@ export function HowItWorksSection() {
             <div
               role="tablist"
               aria-label="Clinical and regulatory standards"
-              className="flex flex-wrap items-center gap-1.5 p-1 rounded-[var(--radius-btn)] bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
+              className="flex flex-wrap items-center gap-1.5"
             >
               {specs.map((spec) => {
                 const isSelected = spec.id === activeSpec.id;
@@ -74,10 +95,10 @@ export function HowItWorksSection() {
                     aria-selected={isSelected}
                     aria-controls={`std-panel-${spec.id}`}
                     onClick={() => setActiveSpecId(spec.id)}
-                    className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-[calc(var(--radius-btn)-2px)] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                        ? 'bg-[#4E693F] text-white'
+                        : 'bg-[#F4ECE4] text-[#3F3630] hover:bg-[#ECE8FC]'
                     }`}
                   >
                     {spec.tabLabel}
@@ -93,27 +114,28 @@ export function HowItWorksSection() {
             aria-labelledby={`std-tab-${activeSpec.id}`}
             className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
           >
-            <div className="lg:col-span-5 space-y-2">
-              <p className="font-mono text-xs text-[var(--accent-teal-text)]">
+            <div className="lg:col-span-5 space-y-2.5">
+              <p className="font-mono text-xs font-semibold text-[#4E693F]">
                 {activeSpec.edition}
               </p>
-              <h4 className="font-display text-xl font-semibold text-[var(--text-primary)]">
+              <h4 className="font-editorial text-xl font-bold text-[#241E1C]">
                 {activeSpec.title}
               </h4>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p className="font-editorial-body text-sm text-[#433B36] leading-relaxed">
                 {activeSpec.summary}
               </p>
             </div>
 
-            <ul className="lg:col-span-7 space-y-3 border-t lg:border-t-0 lg:border-l border-[var(--border-primary)] pt-4 lg:pt-0 lg:pl-6">
-              {activeSpec.criteria.map((criterion, index) => (
+            <ul className="lg:col-span-7 space-y-3 border-t lg:border-t-0 lg:border-l border-[#EAE1D8] pt-4 lg:pt-0 lg:pl-6">
+              {activeSpec.criteria.map((criterion) => (
                 <li
                   key={criterion}
-                  className="flex items-start gap-3 text-sm text-[var(--text-secondary)] leading-relaxed"
+                  className="flex items-start gap-2.5 font-editorial-body text-sm text-[#3F3630] leading-relaxed"
                 >
-                  <span className="font-mono tabular-nums text-xs font-semibold text-[var(--accent-teal-text)] mt-0.5 shrink-0">
-                    0{index + 1}.
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 h-2 w-2 rounded-full bg-[#D96B38] shrink-0"
+                  />
                   <span>{criterion}</span>
                 </li>
               ))}

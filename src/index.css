@@ -12,11 +12,19 @@
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    font-family: "Bitter", Georgia, "Times New Roman", serif;
   }
 
   .font-mono, code, pre, kbd {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .font-editorial {
+    font-family: "Bitter", Georgia, "Times New Roman", serif;
+  }
+
+  .font-editorial-body {
+    font-family: "Lora", "Public Sans", Georgia, serif;
   }
 
   body {
@@ -24,6 +32,7 @@
     min-height: 100vh;
     background-color: var(--bg-primary);
     color: var(--text-primary);
+    overflow-x: clip;
   }
 
   .tabular-nums {

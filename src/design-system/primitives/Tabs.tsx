@@ -41,7 +41,7 @@ export function Tabs({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-card)] bg-[var(--bg-tertiary)] border border-[var(--border-primary)] ${className}`}
+      className={`inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[var(--bg-tertiary)] ${className}`}
     >
       {items.map((item) => {
         const isActive = item.id === activeId;
@@ -53,10 +53,10 @@ export function Tabs({
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-[var(--radius-btn)] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
               isActive
-                ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-primary)]'
-                : 'text-[var(--text-muted)] border border-transparent hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span>{item.label}</span>

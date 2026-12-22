@@ -3,10 +3,11 @@ import { useMutation } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
+import { CAPABILITY_ACCESS_MATRIX, getRoleAccessSpec } from '@/src/config/roles';
 import { useTheme } from '@/src/design-system/ThemeProvider';
 import { Button, Card, Modal, useToast } from '@/src/design-system/primitives';
 import { useAuth } from '@/src/hooks/useAuth';
-import type { AuthUser } from '@/src/types/auth';
+import type { AuthUser, UserRole } from '@/src/types/auth';
 
 interface ExportDataResponse {
   user: AuthUser;
@@ -193,6 +194,66 @@ export function SettingsPage() {
           </Button>
         </form>
       </Card>
+
+      {/* Role Capability Matrix */}
+      {user && (
+        <Card padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold">Module &amp; Capability Access Matrix</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Active role: <span className="font-medium text-[var(--text-primary)]">{getRoleAccessSpec(user.role).title}</span> ({getRoleAccessSpec(user.role).scopeLabel})
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
+                  <th className="py-2 pr-3 font-medium">Module / Capability</th>
+                  {(['admin', 'analyst', 'clinician', 'viewer'] as UserRole[]).map((roleKey) => (
+                    <th
+                      key={roleKey}
+                      className={`py-2 px-2.5 font-medium capitalize ${
+                        user.role === roleKey ? 'text-[var(--accent-teal-text)] font-semibold' : ''
+                      }`}
+                    >
+                      {roleKey}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-primary)]">
+                {CAPABILITY_ACCESS_MATRIX.map((row) => (
+                  <tr key={row.capability}>
+                    <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">{row.capability}</td>
+                    {(['admin', 'analyst', 'clinician', 'viewer'] as UserRole[]).map((roleKey) => {
+                      const level = row[roleKey];
+                      const isActive = user.role === roleKey;
+                      const toneClass =
+                        level === 'Restricted'
+                          ? 'text-[var(--text-muted)]'
+                          : level === 'Read-only'
+                            ? 'text-[var(--status-warning-text)]'
+                            : 'text-[var(--status-success-text)]';
+                      return (
+                        <td
+                          key={roleKey}
+                          className={`py-2 px-2.5 whitespace-nowrap ${toneClass} ${
+                            isActive ? 'bg-[var(--bg-secondary)] font-semibold' : ''
+                          }`}
+                        >
+                          {level}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {/* Privacy & Data (DPA 2019) */}
       <Card padding="md" className="space-y-3">

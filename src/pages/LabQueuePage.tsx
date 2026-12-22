@@ -6,7 +6,6 @@ import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
   Badge,
   Button,
-  Card,
   DataTable,
   type DataTableColumn,
   EmptyState,
@@ -445,14 +444,13 @@ export function LabQueuePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Laboratory Operations</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
             Laboratory Confirmation Queue
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Track specimen confirmation SLAs, record structured multi-drug AST panels with CLSI M100 checks, and audit ML discrepancies.
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            Track specimen confirmation SLAs, record AST panels with CLSI M100 checks, and audit ML discrepancies.
           </p>
         </div>
 
@@ -479,30 +477,30 @@ export function LabQueuePage() {
         </div>
       </div>
 
-      {/* Technician Workload & SLA Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card padding="sm" className="space-y-1">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Pending / In Progress</p>
-          <p className="font-display text-2xl font-semibold tabular-nums">{slaSummary.pending}</p>
-        </Card>
-        <Card padding="sm" className="space-y-1">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">SLA Breached / Escalated</p>
-          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-critical-text)]">
+      {/* Flat Hairline SLA Context Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-primary)] border-y border-[var(--border-primary)] bg-[var(--bg-secondary)]/60 rounded-[var(--radius-card)]">
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Pending / in progress</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">{slaSummary.pending}</p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">SLA breached / escalated</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--status-critical-text)]">
             {slaSummary.breachedOrEscalated}
           </p>
-        </Card>
-        <Card padding="sm" className="space-y-1">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">ML Discrepancies Logged</p>
-          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-warning-text)]">
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">ML discrepancies</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--status-warning-text)]">
             {slaSummary.discrepancies}
           </p>
-        </Card>
-        <Card padding="sm" className="space-y-1">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Completed Confirmations</p>
-          <p className="font-display text-2xl font-semibold tabular-nums text-[var(--status-success-text)]">
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Completed confirmations</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--status-success-text)]">
             {slaSummary.completed}
           </p>
-        </Card>
+        </div>
       </div>
 
       <FilterBar
@@ -520,9 +518,9 @@ export function LabQueuePage() {
           aria-label="Filter queue status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
         >
-          <option value="all">All Statuses</option>
+          <option value="all">All statuses</option>
           <option value="queued">Queued</option>
           <option value="acknowledged">Acknowledged</option>
           <option value="completed">Completed</option>
@@ -533,9 +531,9 @@ export function LabQueuePage() {
           aria-label="Filter queue trigger reason"
           value={queueReasonFilter}
           onChange={(e) => setQueueReasonFilter(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
         >
-          <option value="all">All Routing Reasons</option>
+          <option value="all">All routing reasons</option>
           <option value="Impossible Phenotype Hold">Impossible Phenotype Hold</option>
           <option value="Pre-Culture Empiric Pending AST">Pre-Culture Empiric Pending AST</option>
           <option value="High MDR Escalation">High MDR Escalation</option>

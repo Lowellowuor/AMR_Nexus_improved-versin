@@ -111,22 +111,19 @@ export function ComparePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">
-            Comparative Epidemiology · Newcombe-Wilson CI · Mantel-Haenszel OR · BH FDR
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
             Compare Scopes &amp; Periods
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Compare counties, national baselines, or surveillance time periods with sector-stratified odds ratios and Benjamini-Hochberg FDR control.
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            Compare counties, national baselines, or time periods with Newcombe CIs and case-mix adjustment.
           </p>
         </div>
 
         {/* Mode switcher */}
         <div
-          className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden text-xs"
+          className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-tertiary)] text-xs"
           role="group"
           aria-label="Comparison mode"
         >
@@ -134,10 +131,10 @@ export function ComparePage() {
             type="button"
             onClick={() => setMode('counties')}
             aria-pressed={mode === 'counties'}
-            className={`px-3 py-2 cursor-pointer transition-colors ${
+            className={`px-3.5 py-1.5 rounded-full cursor-pointer transition-colors whitespace-nowrap ${
               mode === 'counties'
-                ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Counties / National
@@ -146,13 +143,13 @@ export function ComparePage() {
             type="button"
             onClick={() => setMode('periods')}
             aria-pressed={mode === 'periods'}
-            className={`px-3 py-2 cursor-pointer transition-colors ${
+            className={`px-3.5 py-1.5 rounded-full cursor-pointer transition-colors whitespace-nowrap ${
               mode === 'periods'
-                ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
-                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Time Periods (Same Scope)
+            Time periods
           </button>
         </div>
       </div>

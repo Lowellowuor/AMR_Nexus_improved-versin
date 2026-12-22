@@ -168,12 +168,11 @@ export function CasesPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Episode &amp; Outbreak Surveillance</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">AMR Cases &amp; IPC Dossiers</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Grouped patient episodes and nosocomial ward outbreak dossiers linked across serial isolates, alerts, and IPC bundles.
+          <h1 className="font-display text-2xl font-semibold tracking-tight">AMR Cases &amp; IPC Dossiers</h1>
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            Patient episodes and ward outbreak dossiers linked across isolates, alerts, and IPC bundles.
           </p>
         </div>
         <Button
@@ -211,9 +210,9 @@ export function CasesPage() {
           aria-label="Filter by validation state"
           value={validationFilter}
           onChange={(e) => setValidationFilter(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
         >
-          <option value="all">All Validation States</option>
+          <option value="all">All validation states</option>
           <option value="confirmed">Confirmed</option>
           <option value="pending">Pending</option>
           <option value="discrepancy">Discrepancy</option>

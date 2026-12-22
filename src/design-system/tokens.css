@@ -1,102 +1,108 @@
-/* AMR Nexus Design Tokens — Light (neutral, calm) & Dark (deep navy, medical-grade) */
+/* AMR Nexus Design Tokens — Warm Editorial Cream (Light) & Warm Charcoal (Dark) */
 :root {
   color-scheme: light;
 
   /* Surfaces */
-  --bg-primary: #f8fafc;
+  --bg-primary: #faf6f2;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f1f5f9;
+  --bg-tertiary: #f4ece4;
   --bg-elevated: #ffffff;
-  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --bg-overlay: rgba(36, 30, 28, 0.45);
 
-  /* Text (WCAG AA verified against --bg-primary & --bg-secondary) */
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  /* Text (WCAG AA verified against #faf6f2 & #ffffff) */
+  --text-primary: #241e1c;
+  --text-secondary: #4b413a;
+  --text-muted: #6b6159;
 
   /* Borders */
-  --border-primary: #e2e8f0;
-  --border-secondary: #cbd5e1;
+  --border-primary: #e8dfd6;
+  --border-secondary: #d7cbc0;
 
-  /* Radii */
-  --radius-card: 0.75rem;
-  --radius-btn: 0.5rem;
-  --radius-input: 0.5rem;
+  /* Radii (echoing the landing page's rounded editorial aesthetic) */
+  --radius-card: 1.25rem;
+  --radius-btn: 9999px;
+  --radius-input: 0.875rem;
 
-  /* Accent */
-  --accent-teal: #0d9488;
-  --accent-teal-btn: #0f766e;
-  --accent-teal-hover: #115e59;
-  --accent-teal-text: #0f766e;
-  --accent-teal-surface: #f0fdfa;
-  --accent-teal-border: #99f6e4;
-  --accent-teal-fg: #ffffff;
+  /* Primary Editorial Accent (Olive-Sage) */
+  --accent-teal: #4e693f;
+  --accent-teal-btn: #4e693f;
+  --accent-teal-hover: #3f5732;
+  --accent-teal-text: #4e693f;
+  --accent-teal-surface: #e5f0ea;
+  --accent-teal-border: #c5ddd0;
+  --accent-teal-fg: #faf6f2;
 
-  /* Status tokens (WCAG AA text & borders) */
-  --status-critical-text: #b91c1c;
-  --status-critical-bg: #fef2f2;
-  --status-critical-border: #fecaca;
+  /* Secondary Accent (Terracotta) */
+  --accent-terracotta: #cf572e;
 
-  --status-warning-text: #92400e;
-  --status-warning-bg: #fffbeb;
-  --status-warning-border: #fde68a;
+  /* Status tokens (WCAG AA harmonized with warm editorial palette) */
+  --status-critical-text: #a3301d;
+  --status-critical-bg: #fceae6;
+  --status-critical-border: #f2c3ba;
 
-  --status-success-text: #166534;
-  --status-success-bg: #f0fdf4;
-  --status-success-border: #bbf7d0;
+  --status-warning-text: #854614;
+  --status-warning-bg: #fcebd6;
+  --status-warning-border: #edd0ab;
 
-  --status-info-text: #0369a1;
-  --status-info-bg: #f0f9ff;
-  --status-info-border: #bae6fd;
+  --status-success-text: #2f5524;
+  --status-success-bg: #e5f0ea;
+  --status-success-border: #c2dacd;
+
+  --status-info-text: #3d3668;
+  --status-info-bg: #ece8fc;
+  --status-info-border: #d4ccf5;
 
   /* Focus ring */
-  --focus-ring: #0d9488;
+  --focus-ring: #4e693f;
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Surfaces (deep navy medical-grade) */
-  --bg-primary: #070d18;
-  --bg-secondary: #0d1626;
-  --bg-tertiary: #142238;
-  --bg-elevated: #111d31;
-  --bg-overlay: rgba(2, 6, 15, 0.75);
+  /* Surfaces (warm editorial charcoal-espresso) */
+  --bg-primary: #171412;
+  --bg-secondary: #201c19;
+  --bg-tertiary: #2b2521;
+  --bg-elevated: #241f1c;
+  --bg-overlay: rgba(12, 10, 9, 0.72);
 
-  /* Text (WCAG AA verified against #070d18 & #0d1626) */
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  /* Text (WCAG AA verified against #171412 & #201c19) */
+  --text-primary: #f6efe8;
+  --text-secondary: #d7cbc0;
+  --text-muted: #a89a8e;
 
   /* Borders */
-  --border-primary: #1e2e4a;
-  --border-secondary: #2c4166;
+  --border-primary: #362e29;
+  --border-secondary: #4a3f38;
 
-  /* Accent */
-  --accent-teal: #0d9488;
-  --accent-teal-btn: #0f766e;
-  --accent-teal-hover: #0d9488;
-  --accent-teal-text: #2dd4bf;
-  --accent-teal-surface: rgba(13, 148, 136, 0.16);
-  --accent-teal-border: rgba(45, 212, 191, 0.35);
-  --accent-teal-fg: #ffffff;
+  /* Primary Editorial Accent (Olive-Sage Dark) */
+  --accent-teal: #7ea16b;
+  --accent-teal-btn: #4e693f;
+  --accent-teal-hover: #5c7b4b;
+  --accent-teal-text: #a9cb95;
+  --accent-teal-surface: rgba(78, 105, 63, 0.24);
+  --accent-teal-border: rgba(169, 203, 149, 0.34);
+  --accent-teal-fg: #faf6f2;
 
-  /* Status tokens (WCAG AA on dark surfaces) */
-  --status-critical-text: #fca5a5;
-  --status-critical-bg: rgba(185, 28, 28, 0.18);
-  --status-critical-border: rgba(248, 113, 113, 0.38);
+  /* Secondary Accent (Terracotta) */
+  --accent-terracotta: #e37b56;
 
-  --status-warning-text: #fcd34d;
-  --status-warning-bg: rgba(180, 83, 9, 0.18);
-  --status-warning-border: rgba(251, 191, 36, 0.38);
+  /* Status tokens (WCAG AA on warm charcoal) */
+  --status-critical-text: #f5b4a7;
+  --status-critical-bg: rgba(163, 48, 29, 0.22);
+  --status-critical-border: rgba(242, 152, 134, 0.36);
 
-  --status-success-text: #86efac;
-  --status-success-bg: rgba(21, 128, 61, 0.18);
-  --status-success-border: rgba(74, 222, 128, 0.36);
+  --status-warning-text: #f4cc92;
+  --status-warning-bg: rgba(180, 98, 24, 0.2);
+  --status-warning-border: rgba(244, 204, 146, 0.35);
 
-  --status-info-text: #7dd3fc;
-  --status-info-bg: rgba(3, 105, 161, 0.2);
-  --status-info-border: rgba(56, 189, 248, 0.38);
+  --status-success-text: #b2d4a1;
+  --status-success-bg: rgba(63, 99, 48, 0.24);
+  --status-success-border: rgba(169, 203, 149, 0.35);
 
-  --focus-ring: #2dd4bf;
+  --status-info-text: #c8bef4;
+  --status-info-bg: rgba(94, 79, 158, 0.24);
+  --status-info-border: rgba(190, 178, 242, 0.35);
+
+  --focus-ring: #a9cb95;
 }

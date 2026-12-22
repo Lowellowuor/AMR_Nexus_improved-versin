@@ -167,17 +167,138 @@ class AmrApiIntegrationTests(unittest.TestCase):
         with urllib.request.urlopen(req_bad, timeout=5) as resp:
             self.assertIsNone(resp.headers.get("Access-Control-Allow-Origin"))
 
+    def _create_verified_user(self, email: str, full_name: str, role: str, password: str) -> str:
+        st_u, _ = self._request(
+            "POST",
+            "/api/admin/users",
+            token=self.admin_token,
+            body={
+                "email": email,
+                "full_name": full_name,
+                "role": role,
+                "password": password,
+            },
+        )
+        self.assertEqual(st_u, 201)
+        st_l1, login1 = self._request(
+            "POST",
+            "/api/auth/login",
+            body={"email": email, "password": password},
+        )
+        self.assertEqual(st_l1, 200)
+        rotated = f"{password}_R1!"
+        st_fc, forced = self._request(
+            "POST",
+            "/api/user/force-change-password",
+            token=login1["access_token"],
+            body={"new_password": rotated},
+        )
+        self.assertEqual(st_fc, 200)
+        self.assertEqual(forced["status"], "password_updated")
+        st_l2, login2 = self._request(
+            "POST",
+            "/api/auth/login",
+            body={"email": email, "password": rotated},
+        )
+        self.assertEqual(st_l2, 200)
+        return login2["access_token"]
+
     def test_rbac_blocks_viewer_writes_and_admin_endpoints(self) -> None:
-        st_pred, _ = self._request(
+        analyst_token = self._create_verified_user(
+            "analyst.rbac@amrnexus.ke", "Surveillance Analyst", "analyst", "Analyst#Pass2026!"
+        )
+        clinician_token = self._create_verified_user(
+            "clinician.rbac@amrnexus.ke", "County Clinician", "clinician", "Clinician#Pass2026!"
+        )
+
+        # 1. Surveillance & Maps: all 4 roles can view
+        for tok in (self.admin_token, analyst_token, clinician_token, self.viewer_token):
+            st_dash, _ = self._request("GET", "/api/analytics/dashboard_summary", token=tok)
+            self.assertEqual(st_dash, 200)
+
+        # 2. Prediction History & Alerts: viewer is read-only; admin/analyst/clinician can read + write
+        st_h_v, _ = self._request("GET", "/api/predictions", token=self.viewer_token)
+        self.assertEqual(st_h_v, 200)
+        st_al_v, _ = self._request("GET", "/api/alerts", token=self.viewer_token)
+        self.assertEqual(st_al_v, 200)
+        st_sim_v, _ = self._request("POST", "/api/alerts/simulate", token=self.viewer_token)
+        self.assertEqual(st_sim_v, 403)
+        st_sim_c, _ = self._request("POST", "/api/alerts/simulate", token=clinician_token)
+        self.assertEqual(st_sim_c, 201)
+
+        # 3. Predict MDR, Cases, Lab Queue: viewer restricted; admin/analyst/clinician allowed
+        st_pred_v, _ = self._request(
             "POST",
             "/api/predict",
             token=self.viewer_token,
             body={"county": "Nairobi", "pathogen": "Escherichia coli"},
         )
-        self.assertEqual(st_pred, 403)
+        self.assertEqual(st_pred_v, 403)
+        st_ast_v, _ = self._request(
+            "POST",
+            "/api/ast/interpret",
+            token=self.viewer_token,
+            body={"pathogen": "Escherichia coli", "antibiotic_tested": "Ceftriaxone", "sir_result": "R"},
+        )
+        self.assertEqual(st_ast_v, 403)
+        st_cases_v, _ = self._request("GET", "/api/cases", token=self.viewer_token)
+        self.assertEqual(st_cases_v, 403)
+        st_lq_v, _ = self._request("GET", "/api/lab-queue", token=self.viewer_token)
+        self.assertEqual(st_lq_v, 403)
+        st_lq_c, _ = self._request("GET", "/api/lab-queue", token=clinician_token)
+        self.assertEqual(st_lq_c, 200)
 
-        st_admin, _ = self._request("GET", "/api/admin/users", token=self.viewer_token)
-        self.assertEqual(st_admin, 403)
+        # 4. Clinical Guidance & Bulk Import: viewer restricted; clinician/analyst allowed
+        st_guid_v, _ = self._request("GET", "/api/guidance", token=self.viewer_token)
+        self.assertEqual(st_guid_v, 403)
+        st_guid_c, _ = self._request("GET", "/api/guidance", token=clinician_token)
+        self.assertEqual(st_guid_c, 200)
+        st_dhis_v, _ = self._request("GET", "/api/interop/dhis2-export", token=self.viewer_token)
+        self.assertEqual(st_dhis_v, 403)
+
+        # 5. Action Tracker: viewer restricted; clinician/analyst allowed
+        st_act_v, _ = self._request("GET", "/api/actions", token=self.viewer_token)
+        self.assertEqual(st_act_v, 403)
+        st_act_c, _ = self._request("GET", "/api/actions", token=clinician_token)
+        self.assertEqual(st_act_c, 200)
+
+        # 6. Data Quality Audits: admin & analyst allowed; clinician & viewer restricted
+        st_dq_a, _ = self._request("GET", "/api/analytics/data_quality", token=analyst_token)
+        self.assertEqual(st_dq_a, 200)
+        st_dq_c, _ = self._request("GET", "/api/analytics/data_quality", token=clinician_token)
+        self.assertEqual(st_dq_c, 403)
+        st_dq_v, _ = self._request("GET", "/api/analytics/data_quality", token=self.viewer_token)
+        self.assertEqual(st_dq_v, 403)
+
+        # 7. Reports & WHO GLASS Exports: all 4 roles can export/preview; viewer cannot write archive snapshots
+        for tok in (self.admin_token, analyst_token, clinician_token, self.viewer_token):
+            st_rep, _ = self._request("GET", "/api/analytics/report_preview?template=monthly_amr", token=tok)
+            self.assertEqual(st_rep, 200)
+            st_arch_g, _ = self._request("GET", "/api/reports/archive", token=tok)
+            self.assertEqual(st_arch_g, 200)
+        st_arch_v, _ = self._request(
+            "POST",
+            "/api/reports/archive",
+            token=self.viewer_token,
+            body={"template_id": "monthly_amr", "title": "Viewer Snapshot"},
+        )
+        self.assertEqual(st_arch_v, 403)
+
+        # 8. Notification Routing & Admin: admin only; analyst, clinician, viewer restricted
+        for tok in (analyst_token, clinician_token, self.viewer_token):
+            for admin_ep in (
+                "/api/admin/users",
+                "/api/admin/glass-mappings",
+                "/api/admin/glass-mappings/unmapped",
+                "/api/notifications/preferences",
+                "/api/notifications/status",
+                "/api/notifications/log",
+                "/api/audit/stats",
+            ):
+                st_adm, _ = self._request("GET", admin_ep, token=tok)
+                self.assertEqual(st_adm, 403, f"Expected 403 on {admin_ep}")
+        st_np_admin, _ = self._request("GET", "/api/notifications/preferences", token=self.admin_token)
+        self.assertEqual(st_np_admin, 200)
 
     def test_clsi_intrinsic_rule_and_idempotent_predict(self) -> None:
         st_ast, ast_res = self._request(

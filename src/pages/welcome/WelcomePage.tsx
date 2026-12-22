@@ -1,15 +1,11 @@
 import React, { useEffect } from 'react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
+import { EditorialBentoSection } from '@/src/pages/welcome/EditorialBentoSection';
 import { FinalCtaSection } from '@/src/pages/welcome/FinalCtaSection';
 import { HeroSection } from '@/src/pages/welcome/HeroSection';
-import { HowItWorksSection } from '@/src/pages/welcome/HowItWorksSection';
-import { OneHealthSection } from '@/src/pages/welcome/OneHealthSection';
-import { SafetyPrivacySection } from '@/src/pages/welcome/SafetyPrivacySection';
 import { TrustStripSection } from '@/src/pages/welcome/TrustStripSection';
 import { WelcomeFooter } from '@/src/pages/welcome/WelcomeFooter';
 import { WelcomeHeader } from '@/src/pages/welcome/WelcomeHeader';
-import { WhatItDoesSection } from '@/src/pages/welcome/WhatItDoesSection';
-import { WhoUsesItSection } from '@/src/pages/welcome/WhoUsesItSection';
 
 function setMetaTag(selector: string, attrs: Record<string, string>, content: string) {
   let el = document.querySelector<HTMLMetaElement>(selector);
@@ -25,6 +21,7 @@ function setMetaTag(selector: string, attrs: Record<string, string>, content: st
 
 export function WelcomePage() {
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
     document.title = WELCOME_CONTENT.seo.title;
 
     const canonicalUrl = `${window.location.origin}/welcome`;
@@ -89,17 +86,13 @@ export function WelcomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#FAF6F2] text-[#241E1C] overflow-x-clip">
       <WelcomeHeader />
 
       <main id="main-content" className="flex-1">
         <HeroSection />
+        <EditorialBentoSection />
         <TrustStripSection />
-        <WhatItDoesSection />
-        <HowItWorksSection />
-        <OneHealthSection />
-        <WhoUsesItSection />
-        <SafetyPrivacySection />
         <FinalCtaSection />
       </main>
 

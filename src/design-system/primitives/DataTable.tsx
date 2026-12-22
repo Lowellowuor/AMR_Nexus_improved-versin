@@ -94,7 +94,7 @@ export function DataTable<T>({
   return (
     <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-[var(--radius-card)] overflow-hidden">
       {enableDensityToggle && (
-        <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border-primary)] bg-[var(--bg-primary)]">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--border-primary)]">
           <span className="text-xs text-[var(--text-muted)] tabular-nums">
             Showing {visibleRows.length.toLocaleString()} of {rows.length.toLocaleString()} records
           </span>
@@ -108,7 +108,7 @@ export function DataTable<T>({
         <table className="w-full border-collapse text-left">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-tertiary)]">
+            <tr className="border-b border-[var(--border-primary)]">
               {columns.map((col) => {
                 const isSorted = sortKey === col.key;
                 const alignClass = col.align === 'right' ? 'text-right justify-end' : 'text-left';
@@ -163,8 +163,8 @@ export function DataTable<T>({
                 }
                 className={
                   onRowClick
-                    ? 'hover:bg-[var(--bg-tertiary)] cursor-pointer transition-colors duration-100'
-                    : 'hover:bg-[var(--bg-tertiary)]/50 transition-colors duration-100'
+                    ? 'hover:bg-[var(--bg-tertiary)]/70 cursor-pointer transition-colors duration-100'
+                    : 'hover:bg-[var(--bg-tertiary)]/45 transition-colors duration-100'
                 }
               >
                 {columns.map((col) => (
@@ -184,7 +184,7 @@ export function DataTable<T>({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between gap-4 px-4 py-2.5 border-t border-[var(--border-primary)] bg-[var(--bg-primary)]">
+        <div className="flex items-center justify-between gap-4 px-4 py-2.5 border-t border-[var(--border-primary)]">
           <span className="text-xs text-[var(--text-muted)] tabular-nums">
             Page {safePage} of {totalPages} (n={rows.length.toLocaleString()})
           </span>

@@ -1,74 +1,126 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
-import { Button } from '@/src/design-system/primitives';
+import { apiClient } from '@/src/api/client';
+import { API_ENDPOINTS } from '@/src/api/endpoints';
+import heroIllustration from '@/src/assets/images/hero_scientist_window_1797950709666.jpg';
 import { useAuth } from '@/src/hooks/useAuth';
+import { STALE_TIMES } from '@/src/lib/queryClient';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
-import { WelcomePicture } from '@/src/pages/welcome/WelcomePicture';
+import type { StandardsRegistry } from '@/src/types/amr';
 
 export function HeroSection() {
   const { isAuthenticated } = useAuth();
   const authHref = isAuthenticated ? '/dashboard' : '/login';
-  const authLabel = isAuthenticated
-    ? WELCOME_CONTENT.hero.signedInCta
-    : WELCOME_CONTENT.hero.primaryCta;
+
+  const publicStandardsQuery = useQuery({
+    queryKey: ['public', 'standards-snapshot'] as const,
+    queryFn: () => apiClient.get<StandardsRegistry>(API_ENDPOINTS.system.standards),
+    staleTime: STALE_TIMES.reference,
+    retry: false,
+  });
+
+  const liveData = publicStandardsQuery.data;
+  const reportingCount =
+    typeof liveData?.facilities_reporting === 'number' && liveData.facilities_reporting > 0
+      ? liveData.facilities_reporting
+      : null;
+  const updatedLabel = liveData?.data_as_of ? liveData.data_as_of.slice(0, 10) : null;
+  const snapshot = WELCOME_CONTENT.hero.snapshotLabels;
 
   return (
     <section
       aria-labelledby="hero-heading"
-      className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-8 lg:pt-14 lg:pb-10"
+      className="relative overflow-hidden bg-[#FAF6F2]"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-8 lg:gap-10">
-        <div className="lg:col-span-6 flex flex-col justify-center">
-          <p className="text-xs sm:text-sm font-medium text-[var(--accent-teal-text)]">
-            {WELCOME_CONTENT.brand.supervisionLine}
-          </p>
+      {/* Subtle organic editorial corner shapes matching reference screenshot */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:block absolute top-0 left-0 w-24 h-28 bg-[#CFE2D3]/80 rounded-br-[48px] -translate-x-8 -translate-y-4 rotate-[-14deg]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:block absolute bottom-10 right-0 w-24 h-28 bg-[#F9DCAD]/85 rounded-tl-[44px] translate-x-10 rotate-[18deg]"
+      />
 
-          <h1
-            id="hero-heading"
-            className="mt-3 font-display font-bold tracking-tight leading-[1.08] text-[var(--text-primary)] [text-wrap:balance] text-[clamp(2.25rem,4vw,3.5rem)]"
-          >
-            {WELCOME_CONTENT.hero.headline}
-          </h1>
-
-          <p className="mt-4 text-base text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
-            {WELCOME_CONTENT.hero.subhead}
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            <Link to={authHref} className="shrink-0">
-              <Button
-                variant="primary"
-                size="lg"
-                className="whitespace-nowrap shrink-0"
-                rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-              >
-                {authLabel}
-              </Button>
-            </Link>
-            <a
-              href="#safety-privacy"
-              className="min-h-[44px] px-4 py-2 inline-flex items-center text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent-teal-text)] hover:underline whitespace-nowrap shrink-0 transition-colors"
-            >
-              {WELCOME_CONTENT.hero.secondaryCta}
-            </a>
+      <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-12 lg:pt-7 lg:pb-16">
+        {/* Subtle right-aligned supervision endorsement line under header */}
+        <div className="flex justify-end mb-6 lg:mb-4">
+          <div className="inline-flex items-center gap-2 text-xs text-[#6B6159]">
+            <span>Supervised by</span>
+            <span className="font-editorial font-bold text-[#1E3A5F] tracking-tight border border-[#1E3A5F]/25 bg-white/80 px-2 py-0.5 rounded-sm">
+              MoH Kenya
+            </span>
           </div>
         </div>
 
-        <div className="lg:col-span-6">
-          <div className="relative aspect-[16/9] lg:aspect-auto lg:h-full lg:min-h-[440px] rounded-[var(--radius-card)] overflow-hidden border border-[var(--border-primary)] bg-[#070d18]">
-            <WelcomePicture
-              image={WELCOME_CONTENT.hero.image}
-              priority
-              className="absolute inset-0 w-full h-full"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#070d18]/90 via-[#070d18]/50 to-transparent"
-            />
-            <p className="absolute bottom-4 left-4 right-4 text-xs sm:text-sm font-medium text-[#f1f5f9]">
-              {WELCOME_CONTENT.hero.imageCaption}
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
+          {/* Left column: Slab-serif headline, warm prose, olive pill CTA */}
+          <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
+            <h1
+              id="hero-heading"
+              className="font-editorial font-bold text-[#241E1C] tracking-[-0.025em] leading-[1.08] [text-wrap:balance] text-[clamp(2.4rem,4.5vw,3.75rem)]"
+            >
+              Antimicrobial Resistance in Kenya
+            </h1>
+
+            <p className="font-editorial-body text-base sm:text-[1.06rem] text-[#3F3630] leading-[1.65] max-w-[46ch]">
+              AMR Nexus supports Kenyan clinicians, microbiology laboratories, and county teams with
+              One Health isolate surveillance, automated CLSI/EUCAST breakpoint validation, and
+              calibrated pre-AST risk guidance across 47 counties.
             </p>
+
+            <div className="pt-2 flex flex-wrap items-center gap-4">
+              <a
+                href="#highlights"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#4E693F] hover:bg-[#3F5732] text-[#FAF6F2] px-7 py-3 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                Read more
+              </a>
+
+              <Link
+                to={authHref}
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[#241E1C] hover:text-[#CF572E] hover:underline transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>{isAuthenticated ? 'Go to dashboard' : 'Authorized sign in'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="pt-4 border-t border-[#E8DFD6] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#6B6159] font-mono tabular-nums">
+              <span>{snapshot.counties}</span>
+              <span aria-hidden="true">·</span>
+              {reportingCount !== null ? (
+                <span>
+                  {reportingCount} {snapshot.reportingSites.toLowerCase()}
+                </span>
+              ) : (
+                <span>{snapshot.unavailable}</span>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>{snapshot.priorityPathogens}</span>
+              {updatedLabel && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {snapshot.updated} {updatedLabel}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right column: Seamless flat-gouache Nairobi researcher illustration */}
+          <div className="lg:col-span-7 flex items-center justify-center">
+            <div className="w-full max-w-[650px] aspect-[4/3] overflow-hidden bg-[#FAF6F2]">
+              <img
+                src={heroIllustration}
+                alt="Editorial illustration of a Kenyan public health researcher reviewing AMR charts on a tablet beside a window overlooking Nairobi."
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain mix-blend-multiply"
+              />
+            </div>
           </div>
         </div>
       </div>

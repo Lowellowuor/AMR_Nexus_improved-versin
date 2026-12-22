@@ -524,21 +524,20 @@ export function PredictPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Clinical Decision Support</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-2xl font-semibold tracking-tight">
             Isolate MDR Risk Prediction
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Switch between bedside Pre-Culture Empiric risk scoring and Post-AST multi-drug laboratory verification (<code className="font-mono">patient_id_hash</code> only).
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            Bedside pre-culture empiric scoring and post-AST lab verification (<code className="font-mono">patient_id_hash</code> only).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 no-print">
           {/* Clinical Submission Mode Switcher */}
           <div
-            className="inline-flex rounded-[var(--radius-btn)] border border-[var(--border-secondary)] overflow-hidden text-xs"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-tertiary)] text-xs"
             role="group"
             aria-label="Clinical submission workflow"
           >
@@ -546,10 +545,10 @@ export function PredictPage() {
               type="button"
               onClick={() => setSubmissionMode('post_ast')}
               aria-pressed={submissionMode === 'post_ast'}
-              className={`px-3 py-2 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                 submissionMode === 'post_ast'
-                  ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
-                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                  ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -559,10 +558,10 @@ export function PredictPage() {
               type="button"
               onClick={() => setSubmissionMode('empiric')}
               aria-pressed={submissionMode === 'empiric'}
-              className={`px-3 py-2 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                 submissionMode === 'empiric'
-                  ? 'bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
-                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]'
+                  ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1350,7 +1349,7 @@ export function PredictPage() {
                     {watchedCounty} · <span className="italic">{watchedPathogen}</span>
                   </h2>
                 </div>
-                <Link to="/antibiograms" className="text-xs text-[var(--accent-teal-text)] hover:underline">
+                <Link to="/antibiogram" className="text-xs text-[var(--accent-teal-text)] hover:underline">
                   Full Matrix
                 </Link>
               </div>

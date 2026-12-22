@@ -1,156 +1,344 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Menu, X } from 'lucide-react';
-import { Button } from '@/src/design-system/primitives';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { FileDown, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '@/src/hooks/useAuth';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
+import {
+  buildWelcomeSearchIndex,
+  filterWelcomeSearch,
+  type WelcomeSearchItem,
+} from '@/src/pages/welcome/searchIndex';
 
 export function WelcomeBrandMark() {
   return (
     <svg
-      width="24"
-      height="24"
-      viewBox="0 0 64 64"
+      width="28"
+      height="28"
+      viewBox="0 0 36 36"
       fill="none"
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="64" height="64" rx="14" fill="var(--accent-teal)" />
       <path
-        d="M32 12L17 18.5V31.5C17 41.2 23.4 49.9 32 52.5C40.6 49.9 47 41.2 47 31.5V18.5L32 12Z"
-        stroke="#ffffff"
-        strokeWidth="3.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M25 32.5L30 37.5L40 26.5"
-        stroke="#ffffff"
-        strokeWidth="3.5"
+        d="M18 31V14M18 22L10 15M18 19L26 13M18 14L13 8M18 14L23 8"
+        stroke="currentColor"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx="10" cy="14.5" r="2.6" fill="#4E693F" />
+      <circle cx="26" cy="12.5" r="2.6" fill="#CF572E" />
+      <circle cx="12.5" cy="7.5" r="2.3" fill="#8B72BE" />
+      <circle cx="23.5" cy="7.5" r="2.3" fill="#3B82A6" />
+      <circle cx="18" cy="13.5" r="2.4" fill="#D99B38" />
     </svg>
   );
 }
 
-export function WelcomeHeader() {
+interface WelcomeHeaderProps {
+  hideSignInButton?: boolean;
+}
+
+export function WelcomeHeader({ hideSignInButton = false }: WelcomeHeaderProps) {
   const { isAuthenticated } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const firstMobileLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const searchRef = useRef<HTMLDivElement | null>(null);
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const searchIndex = useMemo(() => buildWelcomeSearchIndex(), []);
+  const results = useMemo(
+    () => filterWelcomeSearch(searchQuery, searchIndex),
+    [searchQuery, searchIndex]
+  );
 
   const authHref = isAuthenticated ? '/dashboard' : '/login';
-  const authLabel = isAuthenticated
-    ? WELCOME_CONTENT.header.dashboardLabel
-    : WELCOME_CONTENT.header.signInLabel;
+  const authLabel = isAuthenticated ? 'Open Dashboard' : 'Sign in';
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-    firstMobileLinkRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileMenuOpen(false);
-        menuButtonRef.current?.focus();
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (searchRef.current && !searchRef.current.contains(target)) {
+        setSearchFocused(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const handleResultClick = (item: WelcomeSearchItem) => {
+    setSearchFocused(false);
+    setMenuOpen(false);
+    setSearchQuery('');
+
+    if (item.external) {
+      window.open(item.route, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    navigate(item.route);
+  };
+
+  const handleSearchSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (results.length > 0) {
+      handleResultClick(results[0]);
+    }
+  };
+
+  const showDropdownResults = searchFocused && searchQuery.trim().length > 0;
 
   return (
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-[var(--radius-btn)] focus:bg-[var(--accent-teal-btn)] focus:text-white focus:text-sm focus:font-medium"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#4E693F] focus:text-white focus:text-sm focus:font-medium"
       >
         {WELCOME_CONTENT.header.skipLinkLabel}
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-40 bg-[#FAF6F2] border-b border-[#EAE1D8]">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-[74px] flex items-center justify-between gap-4 lg:gap-8">
           {/* Zone 1: Brand wordmark */}
           <Link
             to="/welcome"
-            className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 text-[#241E1C] whitespace-nowrap shrink-0"
           >
+            <span className="font-editorial text-[1.15rem] font-bold leading-none tracking-[-0.02em]">
+              {WELCOME_CONTENT.brand.name}
+            </span>
             <WelcomeBrandMark />
-            <span>{WELCOME_CONTENT.brand.name}</span>
           </Link>
 
-          {/* Zone 2: Primary navigation links */}
+          {/* Zone 2: Clean single-line sub-page nav links */}
           <nav
-            aria-label="Primary sections"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--text-secondary)]"
+            aria-label="Primary pages"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#4B413A]"
           >
-            {WELCOME_CONTENT.header.navLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="hover:text-[var(--text-primary)] hover:underline whitespace-nowrap shrink-0 transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
+            {WELCOME_CONTENT.header.navLinks.map((item) => {
+              const isActive = location.pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#241E1C] ${
+                    isActive
+                      ? 'text-[#241E1C] underline decoration-[#CF572E] decoration-2 underline-offset-8'
+                      : 'hover:underline underline-offset-8'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          {/* Zone 3: Single primary CTA on desktop + mobile toggle */}
+          {/* Zone 3: Live pill search + Terracotta CTA + Drawer toggle */}
           <div className="flex items-center gap-3 shrink-0">
-            <Link to={authHref} className="hidden md:inline-flex shrink-0">
-              <Button
-                variant="primary"
-                size="md"
-                className="whitespace-nowrap shrink-0"
-                rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            <div ref={searchRef} className="relative hidden sm:block w-[210px] xl:w-[250px]">
+              <form onSubmit={handleSearchSubmit} role="search" aria-label="Search AMR Nexus">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F554E]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setSearchFocused(true);
+                  }}
+                  placeholder="Search anything..."
+                  aria-label="Search capabilities, standards, glossary, roles, or FAQ"
+                  className="w-full h-10 pl-10 pr-8 rounded-full border border-[#CFC5BB] bg-[#FAF6F2] text-sm text-[#241E1C] placeholder:text-[#6E635B] focus:bg-white focus:border-[#4E693F] focus:outline-none transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 h-5 w-5 inline-flex items-center justify-center rounded-full text-[#6E635B] hover:text-[#241E1C] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </form>
+
+              {showDropdownResults && (
+                <div
+                  role="listbox"
+                  aria-label="Search results"
+                  className="absolute right-0 top-full mt-2 w-[340px] sm:w-[390px] max-h-[380px] overflow-y-auto rounded-[22px] bg-white border border-[#E5DCD2] shadow-xl p-2 z-50"
+                >
+                  {results.length === 0 ? (
+                    <p className="px-4 py-5 text-sm text-[#6E635B] text-center">
+                      No matches for &ldquo;{searchQuery}&rdquo;. Try CLSI, One Health, offline, or
+                      privacy.
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5">
+                      {results.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => handleResultClick(item)}
+                            className="w-full text-left px-3.5 py-2.5 rounded-[14px] hover:bg-[#F4ECE4] transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-editorial text-sm font-semibold text-[#241E1C] truncate">
+                                {item.title}
+                              </span>
+                              <span className="text-[11px] font-medium text-[#4E693F] shrink-0">
+                                {item.category}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-[#645A53] line-clamp-2">
+                              {item.summary}
+                            </p>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {!hideSignInButton && (
+              <Link
+                to={authHref}
+                className="hidden md:inline-flex min-h-[40px] items-center justify-center rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-5 py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
               >
                 {authLabel}
-              </Button>
-            </Link>
+              </Link>
+            )}
 
             <button
-              ref={menuButtonRef}
               type="button"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="welcome-mobile-nav"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-btn)] border border-[var(--border-secondary)] bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] cursor-pointer"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+              aria-controls="welcome-nav-drawer"
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+                setTimeout(() => mobileInputRef.current?.focus(), 60);
+              }}
+              className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#241E1C] hover:bg-[#EFE7DE] transition-colors cursor-pointer shrink-0"
             >
-              {mobileMenuOpen ? (
-                <X className="h-4 w-4" aria-hidden="true" />
+              {menuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <Menu className="h-4 w-4" aria-hidden="true" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
 
-        {mobileMenuOpen && (
+        {/* Mobile / tablet drawer */}
+        {menuOpen && (
           <nav
-            id="welcome-mobile-nav"
+            id="welcome-nav-drawer"
             aria-label="Mobile navigation"
-            className="md:hidden border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-4 space-y-2"
+            className="lg:hidden border-t border-[#EAE1D8] bg-[#FAF6F2] px-4 sm:px-6 py-5"
           >
-            {WELCOME_CONTENT.header.navLinks.map((item, idx) => (
-              <a
-                key={item.href}
-                ref={idx === 0 ? firstMobileLinkRef : undefined}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="block py-2.5 px-3 rounded-[var(--radius-btn)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
-              >
-                {item.label}
-              </a>
-            ))}
-            <div className="pt-2 border-t border-[var(--border-primary)]">
-              <Link
-                to={authHref}
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full min-h-[44px] px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--accent-teal-btn)] text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <span>{authLabel}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+            <div className="max-w-[1200px] mx-auto space-y-4">
+              <div className="sm:hidden relative">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F554E]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={mobileInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search standards, roles, FAQ..."
+                  className="w-full h-11 pl-10 pr-4 rounded-full border border-[#CFC5BB] bg-white text-sm text-[#241E1C] placeholder:text-[#6E635B] focus:border-[#4E693F] focus:outline-none"
+                />
+                {searchQuery.trim().length > 0 && (
+                  <div className="mt-2 rounded-[18px] bg-white border border-[#E5DCD2] p-2 space-y-0.5">
+                    {results.length === 0 ? (
+                      <p className="px-3 py-3 text-xs text-[#6E635B]">No matching topics found.</p>
+                    ) : (
+                      results.slice(0, 5).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleResultClick(item)}
+                          className="w-full text-left px-3 py-2 rounded-[12px] hover:bg-[#F4ECE4] text-sm text-[#241E1C]"
+                        >
+                          <span className="font-semibold">{item.title}</span>
+                          <span className="ml-2 text-xs text-[#4E693F]">{item.category}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <Link
+                  to="/welcome"
+                  onClick={() => setMenuOpen(false)}
+                  className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#F4ECE4] transition-colors"
+                >
+                  Overview
+                </Link>
+                {WELCOME_CONTENT.header.navLinks.map((item) => (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#ECE8FC] transition-colors"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+                <Link
+                  to="/privacy"
+                  onClick={() => setMenuOpen(false)}
+                  className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#E5F0EA] transition-colors"
+                >
+                  Privacy &amp; DPIA
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[#E5DCD2]">
+                {!hideSignInButton && (
+                  <Link
+                    to={authHref}
+                    onClick={() => setMenuOpen(false)}
+                    className="inline-flex min-h-[42px] items-center rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-6 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
+                  >
+                    {authLabel}
+                  </Link>
+                )}
+                <a
+                  href={WELCOME_CONTENT.onboardingFaq.catalogHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#CFC5BB] bg-white hover:bg-[#F4ECE4] text-[#241E1C] px-5 py-2 text-sm font-medium whitespace-nowrap transition-colors"
+                >
+                  <FileDown className="h-4 w-4 text-[#4E693F]" aria-hidden="true" />
+                  <span>Feature Catalog (PDF)</span>
+                </a>
+              </div>
             </div>
           </nav>
         )}

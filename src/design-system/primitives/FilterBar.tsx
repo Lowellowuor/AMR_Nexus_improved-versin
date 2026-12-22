@@ -22,13 +22,11 @@ export function FilterBar({
   className = '',
 }: FilterBarProps) {
   return (
-    <div
-      className={`flex flex-wrap items-center gap-3 p-3 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-[var(--radius-card)] ${className}`}
-    >
+    <div className={`flex flex-wrap items-center gap-2.5 ${className}`}>
       {onSearchChange && (
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search
-            className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -37,7 +35,7 @@ export function FilterBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-sm bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            className="w-full min-h-[38px] pl-10 pr-4 py-1.5 text-sm bg-[var(--bg-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-secondary)] rounded-full focus:border-[var(--accent-teal)] focus:outline-none transition-colors"
           />
         </div>
       )}

@@ -1419,6 +1419,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'POST' && apiPath === '/ast/interpret') {
+      if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
       if (Array.isArray(body.ast_panel) && body.ast_panel.length > 0) {
         res.status(200).json(evaluateAstPanelFallback(body));
       } else {
@@ -1962,6 +1963,7 @@ export function createFallbackApiHandler() {
     }
 
     if ((method === 'GET' && apiPath === '/analytics/clusters') || (method === 'POST' && apiPath === '/analytics/clusters/scan')) {
+      if (method === 'POST' && !requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
       res.status(200).json({ items: [], window_days: 14, clusters_processed: 0 });
       return;
     }
@@ -1985,12 +1987,12 @@ export function createFallbackApiHandler() {
     }
 
     if (apiPath === '/reports/archive') {
-      if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
       if (method === 'GET') {
         res.status(200).json({ items: state.reportArchive });
         return;
       }
       if (method === 'POST') {
+        if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
         const entry: ReportArchiveRecord = {
           id: newId('rep'),
           template_id: String(body.template_id || 'monthly_amr'),
@@ -2064,6 +2066,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && apiPath === '/interop/dhis2-export') {
+      if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
       res.status(200).json({
         dataSet: 'KE_MOH_AMR_GLASS_MONTHLY',
         completeDate: nowIso().slice(0, 10),
@@ -2092,11 +2095,13 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && apiPath === '/interop/sync-log') {
+      if (!requireRoles(['admin', 'analyst', 'clinician'], apiPath)) return;
       res.status(200).json({ items: state.interopSyncLog.slice(0, 50) });
       return;
     }
 
     if (method === 'GET' && apiPath === '/analytics/data_quality') {
+      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
       res.status(200).json({
         overall_completeness: state.predictions.length ? 94.0 : 0,
         total_n: state.predictions.length,
@@ -2187,6 +2192,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'POST' && apiPath === '/analytics/sampling_sites') {
+      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
       const body = (req.body || {}) as Record<string, unknown>;
       const created = {
         id: `site_${Date.now()}`,
@@ -2211,6 +2217,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'PATCH' && apiPath.startsWith('/analytics/sampling_sites/')) {
+      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
       const id = decodeURIComponent(apiPath.split('/')[3] || '');
       const body = (req.body || {}) as Record<string, unknown>;
       res.status(200).json({
@@ -2691,7 +2698,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && apiPath === '/admin/glass-mappings/unmapped') {
-      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
+      if (!requireRoles(['admin'], apiPath)) return;
       const mappedSet = new Set(state.glassMappings.filter((m) => m.mapped).map((m) => `${m.source_field}:${m.local_value.toLowerCase()}`));
       const counts = new Map<string, { source_field: string; local_value: string; occurrences: number }>();
       for (const p of state.predictions) {
@@ -2741,6 +2748,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && apiPath === '/notifications/status') {
+      if (!requireRoles(['admin'], apiPath)) return;
       res.status(200).json({
         channels: [
           { channel: 'In-App', status: 'Healthy' },
@@ -2753,7 +2761,7 @@ export function createFallbackApiHandler() {
     }
 
     if (method === 'GET' && apiPath === '/notifications/log') {
-      if (!requireRoles(['admin', 'analyst'], apiPath)) return;
+      if (!requireRoles(['admin'], apiPath)) return;
       res.status(200).json({ items: state.notificationLog });
       return;
     }

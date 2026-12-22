@@ -1,6 +1,75 @@
 import { NAV_GROUPS, NAV_ITEMS, type NavGroupKey } from '@/src/config/navigation';
 import type { UserRole } from '@/src/types/auth';
 
+export type CapabilityAccessLevel = 'View' | 'Read + Write' | 'Read-only' | 'Full' | 'Export' | 'Restricted';
+
+export interface CapabilityAccessRow {
+  capability: string;
+  admin: CapabilityAccessLevel;
+  analyst: CapabilityAccessLevel;
+  clinician: CapabilityAccessLevel;
+  viewer: CapabilityAccessLevel;
+}
+
+export const CAPABILITY_ACCESS_MATRIX: CapabilityAccessRow[] = [
+  {
+    capability: 'Surveillance & Maps (10 views)',
+    admin: 'View',
+    analyst: 'View',
+    clinician: 'View',
+    viewer: 'View',
+  },
+  {
+    capability: 'Prediction History & Alerts',
+    admin: 'Read + Write',
+    analyst: 'Read + Write',
+    clinician: 'Read + Write',
+    viewer: 'Read-only',
+  },
+  {
+    capability: 'Predict MDR, Cases, Lab Queue',
+    admin: 'Full',
+    analyst: 'Full',
+    clinician: 'Full',
+    viewer: 'Restricted',
+  },
+  {
+    capability: 'Clinical Guidance & Bulk Import',
+    admin: 'Full',
+    analyst: 'Full',
+    clinician: 'Full',
+    viewer: 'Restricted',
+  },
+  {
+    capability: 'Action Tracker',
+    admin: 'Full',
+    analyst: 'Full',
+    clinician: 'Full',
+    viewer: 'Restricted',
+  },
+  {
+    capability: 'Data Quality Audits',
+    admin: 'Full',
+    analyst: 'Full',
+    clinician: 'Restricted',
+    viewer: 'Restricted',
+  },
+  {
+    capability: 'Reports & WHO GLASS Exports',
+    admin: 'Export',
+    analyst: 'Export',
+    clinician: 'Export',
+    viewer: 'Export',
+  },
+  {
+    capability: 'Notification Routing & Admin',
+    admin: 'Full',
+    analyst: 'Restricted',
+    clinician: 'Restricted',
+    viewer: 'Restricted',
+  },
+];
+
 export interface RoleAccessSpec {
   role: UserRole;
   title: string;

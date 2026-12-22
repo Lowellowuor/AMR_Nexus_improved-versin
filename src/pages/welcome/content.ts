@@ -61,6 +61,22 @@ export interface ContactEntry {
   email: string;
 }
 
+export interface GlossaryTerm {
+  id: string;
+  term: string;
+  fullForm: string;
+  definition: string;
+}
+
+export interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  linkLabel?: string;
+  linkHref?: string;
+  external?: boolean;
+}
+
 export const WELCOME_CONTENT = {
   seo: {
     allowSearchIndexing: false,
@@ -82,10 +98,10 @@ export const WELCOME_CONTENT = {
   header: {
     skipLinkLabel: 'Skip to main content',
     navLinks: [
-      { label: 'Capabilities', href: '#what-it-does' },
-      { label: 'Standards', href: '#how-it-works' },
-      { label: 'One Health', href: '#one-health' },
-      { label: 'Clinical Safety', href: '#safety-privacy' },
+      { label: 'Capabilities', href: '/welcome/capabilities' },
+      { label: 'One Health', href: '/welcome/one-health' },
+      { label: 'Safety & Roles', href: '/welcome/safety' },
+      { label: 'Access & FAQ', href: '/welcome/access' },
     ],
     signInLabel: 'Sign in',
     dashboardLabel: 'Go to dashboard',
@@ -94,11 +110,18 @@ export const WELCOME_CONTENT = {
   hero: {
     headline: 'Clinical-grade antimicrobial resistance surveillance across Kenya.',
     subhead:
-      'AMR Nexus unifies isolate records from hospitals, microbiology laboratories, veterinary sites, and waterways with automated CLSI M100 / EUCAST v16.1 interpretation, CLSI M39 antibiograms, IPC cluster detection, and calibrated pre-AST risk support.',
+      'One Health isolate surveillance, automated CLSI/EUCAST validation, deduplicated antibiograms, and calibrated pre-AST risk support for Kenyan clinicians, labs, and counties.',
     primaryCta: 'Sign in',
     signedInCta: 'Go to dashboard',
     secondaryCta: 'Clinical safety & standards',
     imageCaption: 'Kenya National Reference & County Microbiology Surveillance Network',
+    snapshotLabels: {
+      reportingSites: 'Reporting sites',
+      counties: '47 counties',
+      priorityPathogens: '6 WHO BPPL priority phenotypes',
+      updated: 'Updated',
+      unavailable: 'Offline standards profile',
+    },
     image: {
       id: 'H1',
       webpSrcSet:
@@ -137,6 +160,65 @@ export const WELCOME_CONTENT = {
       detail: 'Calibration slope 1.008, Brier 0.1834, and 5-dimension PSI drift monitoring.',
     },
   ] satisfies BenchmarkMetric[],
+
+  aboutAmr: {
+    heading: 'Why antimicrobial resistance surveillance matters',
+    lead:
+      'Antimicrobial resistance (AMR) occurs when bacteria, viruses, fungi, or parasites evolve mechanisms that render standard medicines ineffective. Driven by misuse and overuse across human healthcare, livestock production, and agriculture, AMR leads to harder-to-treat infections, higher healthcare costs, and preventable mortality.',
+    mandate:
+      'Aligned with the WHO Global Antimicrobial Resistance and Use Surveillance System (GLASS) and Kenya’s One Health framework, AMR Nexus moves beyond isolated laboratory spreadsheets to connect clinical, epidemiological, veterinary, and environmental surveillance—helping facilities protect life-saving Access antibiotics while tracking Watch and Reserve escalation.',
+    pillarsSummary: [
+      { label: 'Core driver', value: 'Antimicrobial misuse across human & animal care' },
+      { label: 'Global standard', value: 'WHO GLASS 2025 & UNGA >= 70% Access target' },
+      { label: 'Data discipline', value: 'Separate human vs. veterinary/ECOFF cut-offs' },
+    ],
+    glossaryHeading: 'Quick glossary for non-specialists',
+    glossarySubheading: 'Select a standard or clinical term to view a plain-language definition.',
+    glossary: [
+      {
+        id: 'clsi-m39',
+        term: 'CLSI M39',
+        fullForm: 'Analysis & Presentation of Cumulative Antimicrobial Susceptibility Test Data',
+        definition:
+          'Guideline requiring first-isolate deduplication per patient over 365 days and flagging small sample sizes (< 30 isolates) so repeat cultures do not artificially inflate local resistance percentages.',
+      },
+      {
+        id: 'ecoff',
+        term: 'ECOFF',
+        fullForm: 'Epidemiological Cut-Off Value (EUCAST)',
+        definition:
+          'Microbiological threshold distinguishing wild-type organisms from those with acquired resistance in veterinary and environmental isolates. Kept separate from human clinical treatment breakpoints.',
+      },
+      {
+        id: 'aware',
+        term: 'WHO AWaRe',
+        fullForm: 'Access, Watch, and Reserve Antibiotic Classification',
+        definition:
+          'WHO stewardship framework grouping antibiotics by resistance risk. The UNGA 2024 declaration targets >= 70% of national human antibiotic use from the Access group by 2030.',
+      },
+      {
+        id: 'bppl',
+        term: 'WHO BPPL',
+        fullForm: 'WHO Bacterial Priority Pathogens List (2024)',
+        definition:
+          'Global ranking guiding surveillance and R&D toward the highest-burden drug-resistant bacteria, including CRAB, CRE, 3GC-R Enterobacterales, CRPA, MRSA, and FQ-R Salmonella.',
+      },
+      {
+        id: 'glass',
+        term: 'WHO GLASS',
+        fullForm: 'Global Antimicrobial Resistance and Use Surveillance System',
+        definition:
+          'WHO collaborative initiative standardizing national AMR and antimicrobial consumption reporting by linking microbiology results with clinical and population denominators.',
+      },
+      {
+        id: 'tripod-ai',
+        term: 'TRIPOD+AI',
+        fullForm: 'Transparent Reporting of a Multivariable Prediction Model for Individual Prognosis or Diagnosis + AI',
+        definition:
+          'International reporting guideline requiring published sample sizes, discrimination and calibration intervals, subgroup fairness audits, and verification-bias disclosures for clinical AI models.',
+      },
+    ] satisfies GlossaryTerm[],
+  },
 
   whatItDoes: {
     heading: 'Platform capabilities',
@@ -452,12 +534,80 @@ export const WELCOME_CONTENT = {
     privacyLinkLabel: 'Read full Privacy Notice & DPIA Summary',
   },
 
+  onboardingFaq: {
+    heading: 'Getting started & frequently asked questions',
+    subheading:
+      'Guidance for first-time Ministry of Health, county, hospital, and laboratory personnel requesting authorized access.',
+    accessTitle: 'How to request authorized access',
+    accessDescription:
+      'AMR Nexus uses role-separated accounts provisioned by the Ministry of Health or your designated county administrator.',
+    accessSteps: [
+      {
+        step: '01',
+        title: 'Confirm your institutional role',
+        detail: 'Review permitted modules for Admin, Analyst, Clinician, or Viewer accounts in the Sign-In Role Inspector.',
+      },
+      {
+        step: '02',
+        title: 'Submit a facility authorization request',
+        detail: 'Email amr@health.go.ke with your work email, facility or county unit, and requested role scope.',
+      },
+      {
+        step: '03',
+        title: 'Activate with mandatory rotation',
+        detail: 'Sign in with your one-time temporary password and set a personal 12+ character passphrase before accessing records.',
+      },
+    ],
+    roleInspectorLabel: 'Inspect role permissions',
+    catalogLabel: 'Download Feature Catalog (PDF)',
+    catalogHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
+    items: [
+      {
+        id: 'credentials',
+        question: 'How do I obtain credentials or change my assigned county scope?',
+        answer:
+          'Accounts are created solely by authorized MoH administrators in User Management—there is no public self-registration. Contact your county AMR focal person or amr@health.go.ke to provision an account, reset access, or adjust county/national scope.',
+      },
+      {
+        id: 'offline',
+        question: 'Can clinicians and laboratories submit isolates when clinic internet drops?',
+        answer:
+          'Yes. AMR Nexus is an installable Progressive Web App (PWA) with an IndexedDB offline queue. Submitted isolates and site readiness updates attach idempotency keys so they synchronize safely once connectivity returns without creating duplicates.',
+      },
+      {
+        id: 'pii',
+        question: 'What patient data can and cannot be entered into the system?',
+        answer:
+          'Never enter patient names, phone numbers, or National ID numbers. Use only pseudonymous patient_id_hash tokens generated via keyed HMAC-SHA256. Free-text clinical notes run a live Kenya DPA 2019 PII detector, and exported maps apply ~5.5 km (0.05°) geomasking plus n < 5 suppression.',
+        linkLabel: 'Read Privacy & DPIA Notice',
+        linkHref: '/privacy',
+      },
+      {
+        id: 'interop',
+        question: 'Does AMR Nexus work with WHONET, HL7 FHIR, and Kenya KHIS / DHIS2?',
+        answer:
+          'Yes. The Bulk Import module parses native WHONET CSV/TSV exports, ingests HL7 FHIR R4 Bundle/DiagnosticReport/Observation payloads with dry-run CLSI pre-flight checks, and generates KE_MOH_AMR_GLASS_MONTHLY indicator payloads for KHIS / DHIS2.',
+      },
+      {
+        id: 'catalog',
+        question: 'Where can I review every feature across all 35 pages before onboarding?',
+        answer:
+          'Download the full AMR Nexus Feature Catalog PDF containing the module directory, 4-role RBAC capability matrix, and detailed breakdown of every surveillance, clinical, operations, governance, and admin view.',
+        linkLabel: 'Open Feature Catalog (PDF)',
+        linkHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
+        external: true,
+      },
+    ] satisfies FaqItem[],
+  },
+
   finalCta: {
     heading: 'Access the Kenya AMR Nexus workspace',
     subhead:
       'Sign in with your Ministry of Health, county surveillance, hospital clinician, or accredited microbiology laboratory credentials.',
     buttonLabel: 'Sign in',
     signedInButtonLabel: 'Go to dashboard',
+    secondaryLabel: 'Feature Catalog (PDF)',
+    secondaryHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
   },
 
   footer: {
@@ -468,8 +618,9 @@ export const WELCOME_CONTENT = {
       { label: 'Ministry of Health AMR Unit', email: 'amr@health.go.ke' },
     ] satisfies ContactEntry[],
     links: [
-      { label: 'Privacy & DPIA Notice', to: '/privacy' },
-      { label: 'Authorized Sign In', to: '/login' },
+      { label: 'Privacy & DPIA Notice', to: '/privacy', external: false },
+      { label: 'Authorized Sign In', to: '/login', external: false },
+      { label: 'Feature Catalog (PDF)', to: '/docs/AMR_Nexus_Feature_Catalog.pdf', external: true },
     ],
   },
 } as const;

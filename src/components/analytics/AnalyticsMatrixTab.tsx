@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns3, Download, Search } from 'lucide-react';
 import {
   Button,
   Card,
@@ -46,12 +46,12 @@ function resistanceCellTone(pctR: number, lowN: boolean): string {
     return 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]';
   }
   if (pctR >= 55) {
-    return 'bg-[var(--status-critical-bg)] text-[var(--status-critical-text)]';
+    return 'bg-[#f8e4df] text-[#8f2d1b] dark:bg-[#3f1e18] dark:text-[#f2a898]';
   }
   if (pctR >= 25) {
-    return 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]';
+    return 'bg-[#faf0df] text-[#824912] dark:bg-[#382716] dark:text-[#ecc083]';
   }
-  return 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]';
+  return 'bg-[#edf3e7] text-[#3a522d] dark:bg-[#22301c] dark:text-[#b6d1a6]';
 }
 
 export function AnalyticsMatrixTab({
@@ -66,6 +66,7 @@ export function AnalyticsMatrixTab({
 }: AnalyticsMatrixTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [hotspotFilter, setHotspotFilter] = useState<'all' | HotspotClass>('all');
+  const [showStatsColumns, setShowStatsColumns] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('mdr_rate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -141,25 +142,43 @@ export function AnalyticsMatrixTab({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* County Epidemiological League Table */}
-      <Card padding="md" className="space-y-4">
+      <Card padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold">County Epidemiological League Table</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Crude MDR prevalence, Empirical-Bayes shrunk rate (national prior 40.7%), Benjamini-Hochberg FDR q-value, and testing intensity.
+            <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              County League Table
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Ranked MDR burden with Empirical-Bayes shrinkage and hotspot tiers.
             </p>
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onExportCountyMatrixCsv(filteredAndSortedCounties)}
-            leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Export County Matrix CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowStatsColumns((prev) => !prev)}
+              aria-pressed={showStatsColumns}
+              className={`min-h-[34px] px-3 py-1.5 text-xs rounded-full border inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                showStatsColumns
+                  ? 'border-[var(--accent-teal)] bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                  : 'border-[var(--border-secondary)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{showStatsColumns ? 'Hide stats' : 'Show stats'}</span>
+            </button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onExportCountyMatrixCsv(filteredAndSortedCounties)}
+              leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Export CSV
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -174,12 +193,12 @@ export function AnalyticsMatrixTab({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search county or sub-county..."
               aria-label="Search county or sub-county"
-              className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full"
             />
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-tertiary)] rounded-[var(--radius-btn)]"
+            className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-tertiary)] rounded-full"
             role="group"
             aria-label="Filter by hotspot classification"
           >
@@ -189,13 +208,13 @@ export function AnalyticsMatrixTab({
                 type="button"
                 onClick={() => setHotspotFilter(tier)}
                 aria-pressed={hotspotFilter === tier}
-                className={`px-2.5 py-1 text-xs rounded-[var(--radius-btn)] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`px-3 py-1 text-xs rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   hotspotFilter === tier
                     ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] font-medium shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {tier === 'all' ? 'All Tiers' : tier}
+                {tier === 'all' ? 'All tiers' : tier}
               </button>
             ))}
           </div>
@@ -207,47 +226,51 @@ export function AnalyticsMatrixTab({
             description="Adjust the county search query, hotspot tier filter, or global cohort controls above."
           />
         ) : (
-          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-[var(--radius-card)]">
+          <div className="overflow-x-auto -mx-2 px-2">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border-b border-[var(--border-primary)]">
-                  <th className="text-left font-medium px-3 py-2.5 whitespace-nowrap">
+                <tr className="text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                  <th className="text-left font-medium px-2.5 py-2.5 whitespace-nowrap">
                     <button type="button" onClick={() => toggleSort('county')} className="cursor-pointer hover:text-[var(--text-primary)]">
                       County <SortIndicator column="county" />
                     </button>
                   </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
+                  <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
                     <button type="button" onClick={() => toggleSort('isolates_n')} className="cursor-pointer hover:text-[var(--text-primary)]">
-                      Isolates (n) <SortIndicator column="isolates_n" />
+                      Isolates <SortIndicator column="isolates_n" />
                     </button>
                   </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
+                  <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
                     <button type="button" onClick={() => toggleSort('mdr_rate')} className="cursor-pointer hover:text-[var(--text-primary)]">
-                      Crude MDR % (95% CI) <SortIndicator column="mdr_rate" />
+                      MDR % (95% CI) <SortIndicator column="mdr_rate" />
                     </button>
                   </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
+                  <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
                     <button type="button" onClick={() => toggleSort('eb_shrunk_rate')} className="cursor-pointer hover:text-[var(--text-primary)]">
                       EB-Shrunk % <SortIndicator column="eb_shrunk_rate" />
                     </button>
                   </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
-                    <button type="button" onClick={() => toggleSort('exceedance_prob')} className="cursor-pointer hover:text-[var(--text-primary)]">
-                      Exceedance P <SortIndicator column="exceedance_prob" />
-                    </button>
-                  </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
-                    <button type="button" onClick={() => toggleSort('fdr_q_value')} className="cursor-pointer hover:text-[var(--text-primary)]">
-                      FDR q <SortIndicator column="fdr_q_value" />
-                    </button>
-                  </th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">
-                    <button type="button" onClick={() => toggleSort('cultures_per_1000_admissions')} className="cursor-pointer hover:text-[var(--text-primary)]">
-                      Cultures / 1k <SortIndicator column="cultures_per_1000_admissions" />
-                    </button>
-                  </th>
-                  <th className="text-left font-medium px-3 py-2.5 whitespace-nowrap">Classification &amp; Readiness</th>
-                  <th className="text-right font-medium px-3 py-2.5 whitespace-nowrap">Actions</th>
+                  {showStatsColumns && (
+                    <>
+                      <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
+                        <button type="button" onClick={() => toggleSort('exceedance_prob')} className="cursor-pointer hover:text-[var(--text-primary)]">
+                          Exceedance P <SortIndicator column="exceedance_prob" />
+                        </button>
+                      </th>
+                      <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
+                        <button type="button" onClick={() => toggleSort('fdr_q_value')} className="cursor-pointer hover:text-[var(--text-primary)]">
+                          FDR q <SortIndicator column="fdr_q_value" />
+                        </button>
+                      </th>
+                      <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">
+                        <button type="button" onClick={() => toggleSort('cultures_per_1000_admissions')} className="cursor-pointer hover:text-[var(--text-primary)]">
+                          Cultures / 1k <SortIndicator column="cultures_per_1000_admissions" />
+                        </button>
+                      </th>
+                    </>
+                  )}
+                  <th className="text-left font-medium px-2.5 py-2.5 whitespace-nowrap">Tier &amp; Readiness</th>
+                  <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-primary)]">
@@ -255,8 +278,8 @@ export function AnalyticsMatrixTab({
                   const isBlindSpot = c.readiness_status === 'stockout' || c.diagnostic_blind_spot;
                   const isLowStock = c.readiness_status === 'low_stock';
                   return (
-                    <tr key={c.county} className="hover:bg-[var(--bg-tertiary)] transition-colors">
-                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)] whitespace-nowrap">
+                    <tr key={c.county} className="hover:bg-[var(--bg-tertiary)]/70 transition-colors">
+                      <td className="px-2.5 py-3 font-medium text-[var(--text-primary)] whitespace-nowrap">
                         {c.county}
                         {c.low_n_caution && (
                           <span className="ml-1.5 text-[11px] font-normal text-[var(--status-warning-text)]">
@@ -264,10 +287,10 @@ export function AnalyticsMatrixTab({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-2.5 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
                         {(c.isolates_n ?? 0).toLocaleString()}
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap">
                         {c.small_cell_suppressed ? (
                           <span className="text-[var(--text-muted)]">Suppressed (n&lt;5)</span>
                         ) : (
@@ -279,19 +302,23 @@ export function AnalyticsMatrixTab({
                           />
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-2.5 py-3 text-right font-mono tabular-nums text-[var(--text-primary)]">
                         {(c.eb_shrunk_rate ?? c.mdr_rate ?? 0).toFixed(1)}%
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                        {((c.exceedance_prob ?? 0) * 100).toFixed(0)}%
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                        {(c.fdr_q_value ?? 1).toFixed(3)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                        {(c.cultures_per_1000_admissions ?? 0).toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">
+                      {showStatsColumns && (
+                        <>
+                          <td className="px-2.5 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                            {((c.exceedance_prob ?? 0) * 100).toFixed(0)}%
+                          </td>
+                          <td className="px-2.5 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                            {(c.fdr_q_value ?? 1).toFixed(3)}
+                          </td>
+                          <td className="px-2.5 py-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
+                            {(c.cultures_per_1000_admissions ?? 0).toFixed(1)}
+                          </td>
+                        </>
+                      )}
+                      <td className="px-2.5 py-3 whitespace-nowrap text-[var(--text-secondary)]">
                         <span
                           className={
                             c.hotspot_class === 'Persistent'
@@ -310,7 +337,7 @@ export function AnalyticsMatrixTab({
                           <span className="text-[var(--status-warning-text)]"> · Low stock</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap space-x-2">
+                      <td className="px-2.5 py-3 text-right whitespace-nowrap space-x-3">
                         <button
                           type="button"
                           onClick={() => onInspectCounty(c)}
@@ -338,19 +365,39 @@ export function AnalyticsMatrixTab({
       </Card>
 
       {/* Pathogen x Antibiotic Cross-Tabulation Resistance Heatmap */}
-      <Card padding="md" className="space-y-4">
+      <Card padding="lg" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold">Pathogen × Antimicrobial Resistance Matrix</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Percentage resistant (%R) with tested denominator (n). Click any pathogen row to toggle the global pathogen filter.
+            <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              Pathogen × Antibiotic Matrix
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Percentage resistant (%R) with tested denominator (n). Click any pathogen row to filter the workbench.
             </p>
           </div>
-          {activePathogen && (
-            <Button variant="ghost" size="sm" onClick={() => onSelectPathogen('')}>
-              Clear pathogen filter ({activePathogen})
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#edf3e7] dark:bg-[#22301c] border border-[var(--border-primary)]" />
+              &lt;25%
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#faf0df] dark:bg-[#382716] border border-[var(--border-primary)]" />
+              25–54%
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#f8e4df] dark:bg-[#3f1e18] border border-[var(--border-primary)]" />
+              ≥55%
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--bg-tertiary)] border border-[var(--border-primary)]" />
+              n&lt;30
+            </span>
+            {activePathogen && (
+              <Button variant="ghost" size="sm" onClick={() => onSelectPathogen('')}>
+                Clear ({activePathogen})
+              </Button>
+            )}
+          </div>
         </div>
 
         {pathogens.length === 0 ? (
@@ -359,11 +406,11 @@ export function AnalyticsMatrixTab({
             description="Submit or import laboratory isolates to populate the pathogen × antimicrobial matrix."
           />
         ) : (
-          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-[var(--radius-card)]">
+          <div className="overflow-x-auto -mx-2 px-2">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-[var(--bg-tertiary)] text-[var(--text-secondary)] border-b border-[var(--border-primary)]">
-                  <th className="text-left font-medium px-3 py-2.5 whitespace-nowrap">Pathogen (WHO BPPL)</th>
+                <tr className="text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                  <th className="text-left font-medium px-2.5 py-2.5 whitespace-nowrap">Pathogen (WHO BPPL)</th>
                   <th className="text-right font-medium px-2.5 py-2.5 whitespace-nowrap">MDR %</th>
                   {HEATMAP_ANTIBIOTICS.map((abx) => (
                     <th key={abx} className="text-center font-medium px-2 py-2.5 whitespace-nowrap">
@@ -379,10 +426,10 @@ export function AnalyticsMatrixTab({
                     <tr
                       key={p.code}
                       className={`transition-colors ${
-                        isActive ? 'bg-[var(--accent-teal-surface)]' : 'hover:bg-[var(--bg-tertiary)]'
+                        isActive ? 'bg-[var(--accent-teal-surface)]' : 'hover:bg-[var(--bg-tertiary)]/50'
                       }`}
                     >
-                      <td className="px-3 py-2 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onSelectPathogen(isActive ? '' : p.name)}
@@ -394,7 +441,7 @@ export function AnalyticsMatrixTab({
                           </span>
                         </button>
                       </td>
-                      <td className="px-2.5 py-2 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-semibold whitespace-nowrap text-[var(--text-primary)]">
                         {(p.mdr_rate ?? 0).toFixed(1)}%
                       </td>
                       {HEATMAP_ANTIBIOTICS.map((abx) => {
@@ -414,7 +461,7 @@ export function AnalyticsMatrixTab({
                           <td
                             key={abx}
                             title={`${p.name} · ${abx}: ${pctR.toFixed(1)}% R (${cell.resistant_n}/${cell.total_n})`}
-                            className={`px-2 py-2 text-center font-mono tabular-nums whitespace-nowrap border-l border-[var(--border-primary)] ${resistanceCellTone(
+                            className={`px-2 py-2 text-center font-mono tabular-nums whitespace-nowrap border-l border-[var(--bg-secondary)] ${resistanceCellTone(
                               pctR,
                               lowN
                             )}`}

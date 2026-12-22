@@ -1,6 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookmarkPlus, Download, FileJson, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkPlus,
+  ChevronDown,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   Area,
   Bar,
@@ -23,7 +35,6 @@ import {
 } from '@/src/components/analytics/AnalyticsDriversAndCompareTab';
 import { AnalyticsMatrixTab } from '@/src/components/analytics/AnalyticsMatrixTab';
 import { RegionDetailDrawer } from '@/src/components/geo/RegionDetailDrawer';
-import { KenyaSurveillanceMap } from '@/src/components/map/KenyaSurveillanceMap';
 import { KENYA_COUNTIES_LIST } from '@/src/constants/kenya';
 import { useTheme } from '@/src/design-system/ThemeProvider';
 import {
@@ -34,9 +45,7 @@ import {
   type DateRangeValue,
   DeltaPill,
   ErrorState,
-  FilterBar,
   LoadingSkeleton,
-  StatCard,
   Tabs,
   useToast,
 } from '@/src/design-system/primitives';
@@ -157,9 +166,29 @@ export function AnalyticsPage() {
   const [deduplicate, setDeduplicate] = useState(true);
   const [drawerCounty, setDrawerCounty] = useState<CountyMetric | null>(null);
 
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [showModelDetails, setShowModelDetails] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [viewsMenuOpen, setViewsMenuOpen] = useState(false);
   const [customViews, setCustomViews] = useState<SavedCohortView[]>(() => loadCustomSavedViews());
   const [showSaveViewInput, setShowSaveViewInput] = useState(false);
   const [newViewLabel, setNewViewLabel] = useState('');
+
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const viewsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setExportMenuOpen(false);
+      }
+      if (viewsMenuRef.current && !viewsMenuRef.current.contains(event.target as Node)) {
+        setViewsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   const windowParam = inferWindowFromDates(dateRange);
   const savedViews = useMemo(() => [...DEFAULT_SAVED_VIEWS, ...customViews], [customViews]);
@@ -276,6 +305,7 @@ export function AnalyticsPage() {
     setSpecimenType(view.specimenType);
     setOrigin(view.origin);
     setDeduplicate(view.deduplicate);
+    setViewsMenuOpen(false);
     pushToast({ title: `Applied view: ${view.label}`, tone: 'info' });
   };
 
@@ -302,7 +332,7 @@ export function AnalyticsPage() {
     }
     setNewViewLabel('');
     setShowSaveViewInput(false);
-    pushToast({ title: `Saved cohort bookmark "${trimmed}"`, tone: 'success' });
+    pushToast({ title: `Saved cohort view "${trimmed}"`, tone: 'success' });
   };
 
   const handleDeleteCustomView = (id: string) => {
@@ -315,7 +345,17 @@ export function AnalyticsPage() {
     }
   };
 
+  const resetFilters = () => {
+    setSector('');
+    setCounty(user?.county || '');
+    setPathogen('');
+    setSpecimenType('all');
+    setOrigin('all');
+    setDeduplicate(true);
+  };
+
   const handleExportGlassCsv = () => {
+    setExportMenuOpen(false);
     const glassRows = summary?.glass_ris_rows ?? [];
     let lines: string[];
     if (glassRows.length > 0) {
@@ -376,6 +416,7 @@ export function AnalyticsPage() {
   };
 
   const handleExportCountyMatrixCsv = (rows: CountyMetric[]) => {
+    setExportMenuOpen(false);
     const headers = [
       'county',
       'isolates_n',
@@ -422,6 +463,7 @@ export function AnalyticsPage() {
   };
 
   const handleExportJsonBundle = () => {
+    setExportMenuOpen(false);
     const bundle = {
       exported_at: new Date().toISOString(),
       period: dateRange,
@@ -453,311 +495,450 @@ export function AnalyticsPage() {
   }
 
   const deltaPp = summary.delta_vs_prev_period_pp ?? 0;
-  const criticalPhenotypeCount = (summary.priority_phenotypes ?? []).filter(
-    (p) => (p.tier ?? p.who_tier) === 'Critical'
-  ).length;
   const blindSpotsCount = summary.lab_readiness_summary?.blind_spot_counties?.length ?? 0;
   const specimenBreakdown = summary.specimen_breakdown ?? [];
-  const activeFilterSummary = [
-    county || 'National',
-    sector || 'All Sectors',
-    pathogen || 'All Pathogens',
-    specimenType === 'all' ? 'All Specimens' : specimenType,
-    origin === 'all' ? 'All Origins' : `${origin}-onset`,
-    deduplicate ? 'M39 Dedup On' : 'M39 Dedup Off',
-  ];
+  const reportingCountiesCount = filteredCounties.filter((c) => c.isolates_n > 0).length;
+  const secondaryActiveCount =
+    (sector ? 1 : 0) +
+    (specimenType !== 'all' ? 1 : 0) +
+    (origin !== 'all' ? 1 : 0) +
+    (!deduplicate ? 1 : 0);
+  const hasAnyActiveFilter = Boolean(
+    sector || (!user?.county && county) || pathogen || specimenType !== 'all' || origin !== 'all' || !deduplicate
+  );
+
+  const activeChips: Array<{ label: string; onClear?: () => void }> = [];
+  if (!user?.county && county) activeChips.push({ label: `${county} County`, onClear: () => setCounty('') });
+  if (pathogen) activeChips.push({ label: pathogen, onClear: () => setPathogen('') });
+  if (sector) activeChips.push({ label: `${sector} sector`, onClear: () => setSector('') });
+  if (specimenType !== 'all') activeChips.push({ label: specimenType, onClear: () => setSpecimenType('all') });
+  if (origin !== 'all') activeChips.push({ label: `${origin}-onset`, onClear: () => setOrigin('all') });
+  if (!deduplicate) activeChips.push({ label: 'M39 dedup off', onClear: () => setDeduplicate(true) });
+
+  const tooltipStyle = {
+    backgroundColor: palette.tooltipBg,
+    borderColor: palette.tooltipBorder,
+    color: palette.tooltipText,
+    borderRadius: 12,
+    fontSize: 12,
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Header & Exports */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-5">
+      {/* Slim Header + Single Export Menu */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[var(--accent-teal-text)]">Epidemiological Analytics Workbench</p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             Surveillance Analytics
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Multi-stratified denominators, Multivariate Ridge EWS forecast overlay, county league statistics, and stewardship drivers.
-          </p>
-          <p className="mt-1.5 text-xs text-[var(--text-muted)] tabular-nums">
-            Scope: {activeFilterSummary.join(' · ')}
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            Filter cohorts, inspect resistance forecasts, compare regions, and export WHO GLASS datasets.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="secondary"
             size="sm"
             onClick={() => setShowSaveViewInput((prev) => !prev)}
             leftIcon={<BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            Save Cohort View
+            Save view
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleExportJsonBundle}
-            leftIcon={<FileJson className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Export JSON
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleExportGlassCsv}
-            leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Export GLASS RIS CSV
-          </Button>
-        </div>
-      </div>
 
-      {/* Saved Cohort Bookmarks Strip */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-muted)]">Saved views:</span>
-          {savedViews.map((view) => (
-            <div key={view.id} className="inline-flex items-center">
-              <button
-                type="button"
-                onClick={() => applySavedView(view)}
-                className="px-2.5 py-1 text-xs rounded-[var(--radius-btn)] bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          <div ref={exportMenuRef} className="relative">
+            <Button
+              variant="primary"
+              size="sm"
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+              leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+              rightIcon={<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Export
+            </Button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 w-56 rounded-[var(--radius-card)] border border-[var(--border-secondary)] bg-[var(--bg-secondary)] py-1.5 shadow-lg z-40"
               >
-                {view.label}
-              </button>
-              {!view.builtin && (
                 <button
                   type="button"
-                  onClick={() => handleDeleteCustomView(view.id)}
-                  aria-label={`Remove saved view ${view.label}`}
-                  className="ml-1 p-1 text-[var(--text-muted)] hover:text-[var(--status-critical-text)] cursor-pointer"
+                  role="menuitem"
+                  onClick={handleExportGlassCsv}
+                  className="w-full px-3.5 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] flex items-center gap-2.5 cursor-pointer"
                 >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--accent-teal-text)] shrink-0" aria-hidden="true" />
+                  <span>WHO GLASS RIS CSV</span>
                 </button>
-              )}
-            </div>
-          ))}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleExportCountyMatrixCsv(filteredCounties)}
+                  className="w-full px-3.5 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                  <span>County Matrix CSV</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportJsonBundle}
+                  className="w-full px-3.5 py-2 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileJson className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                  <span>Analytics JSON bundle</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-
-        {showSaveViewInput && (
-          <form onSubmit={handleSaveCurrentView} className="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              type="text"
-              value={newViewLabel}
-              onChange={(e) => setNewViewLabel(e.target.value)}
-              placeholder="Bookmark name (e.g., Kisumu Blood ESBL)"
-              aria-label="New saved cohort view name"
-              className="min-h-[34px] w-64 px-3 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-            />
-            <Button type="submit" variant="primary" size="sm">
-              Save Bookmark
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowSaveViewInput(false)}>
-              Cancel
-            </Button>
-          </form>
-        )}
       </div>
 
-      {/* Cohort Filter Bar */}
-      <FilterBar
-        hasActiveFilters={Boolean(
-          sector || (!user?.county && county) || pathogen || specimenType !== 'all' || origin !== 'all' || !deduplicate
-        )}
-        onReset={() => {
-          setSector('');
-          setCounty(user?.county || '');
-          setPathogen('');
-          setSpecimenType('all');
-          setOrigin('all');
-          setDeduplicate(true);
-        }}
-      >
-        <DateRangePicker value={dateRange} onChange={setDateRange} />
-        <select
-          aria-label="Filter by sector"
-          value={sector}
-          onChange={(e) => setSector(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+      {/* Inline Save View Input */}
+      {showSaveViewInput && (
+        <form
+          onSubmit={handleSaveCurrentView}
+          className="flex flex-wrap items-center gap-2 px-4 py-3 rounded-[var(--radius-card)] border border-[var(--border-primary)] bg-[var(--bg-secondary)]"
         >
-          <option value="">All Sectors</option>
-          <option value="Human">Human</option>
-          <option value="Animal">Animal</option>
-          <option value="Environment">Environment</option>
-        </select>
+          <input
+            type="text"
+            value={newViewLabel}
+            onChange={(e) => setNewViewLabel(e.target.value)}
+            placeholder="Name this cohort view (e.g., Kisumu Blood ESBL)"
+            aria-label="New saved cohort view name"
+            className="min-h-[36px] flex-1 min-w-[220px] max-w-sm px-3 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          />
+          <Button type="submit" variant="primary" size="sm">
+            Save bookmark
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowSaveViewInput(false)}>
+            Cancel
+          </Button>
+        </form>
+      )}
 
-        {!user?.county && (
+      {/* Calm Single-Row Filter Bar + Progressive Disclosure */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DateRangePicker value={dateRange} onChange={setDateRange} />
+
+          {!user?.county && (
+            <select
+              aria-label="Filter by county"
+              value={county}
+              onChange={(e) => setCounty(e.target.value)}
+              className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full whitespace-nowrap cursor-pointer"
+            >
+              <option value="">All counties</option>
+              {KENYA_COUNTIES_LIST.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
-            aria-label="Filter by county"
-            value={county}
-            onChange={(e) => setCounty(e.target.value)}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+            aria-label="Filter by pathogen"
+            value={pathogen}
+            onChange={(e) => setPathogen(e.target.value)}
+            className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full whitespace-nowrap cursor-pointer"
           >
-            <option value="">All Counties</option>
-            {KENYA_COUNTIES_LIST.map((c) => (
-              <option key={c} value={c}>
-                {c}
+            <option value="">All pathogens</option>
+            {pathogens.map((p) => (
+              <option key={p.code} value={p.name}>
+                {p.name}
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters((prev) => !prev)}
+            aria-expanded={showMoreFilters}
+            className={`min-h-[38px] px-3.5 py-1.5 text-xs rounded-full border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              showMoreFilters || secondaryActiveCount > 0
+                ? 'border-[var(--accent-teal)] bg-[var(--accent-teal-surface)] text-[var(--accent-teal-text)] font-medium'
+                : 'border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>More filters{secondaryActiveCount > 0 ? ` (${secondaryActiveCount})` : ''}</span>
+          </button>
+
+          <div ref={viewsMenuRef} className="relative ml-auto">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={viewsMenuOpen}
+              onClick={() => setViewsMenuOpen((prev) => !prev)}
+              className="min-h-[38px] px-3.5 py-1.5 text-xs rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Saved views</span>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            {viewsMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 w-64 rounded-[var(--radius-card)] border border-[var(--border-secondary)] bg-[var(--bg-secondary)] py-1.5 shadow-lg z-40"
+              >
+                <p className="px-3.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Cohort presets
+                </p>
+                {savedViews.map((view) => (
+                  <div
+                    key={view.id}
+                    className="flex items-center justify-between gap-1 px-2 hover:bg-[var(--bg-tertiary)]"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => applySavedView(view)}
+                      className="flex-1 px-1.5 py-2 text-left text-xs text-[var(--text-primary)] truncate cursor-pointer"
+                    >
+                      {view.label}
+                    </button>
+                    {!view.builtin && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomView(view.id)}
+                        aria-label={`Remove saved view ${view.label}`}
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--status-critical-text)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Secondary Filters */}
+        {showMoreFilters && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-[var(--radius-card)] border border-[var(--border-primary)] bg-[var(--bg-secondary)]">
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span>Sector</span>
+              <select
+                aria-label="Filter by sector"
+                value={sector}
+                onChange={(e) => setSector(e.target.value)}
+                className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              >
+                <option value="">All sectors</option>
+                <option value="Human">Human</option>
+                <option value="Animal">Animal</option>
+                <option value="Environment">Environment</option>
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span>Specimen</span>
+              <select
+                aria-label="Filter by specimen type"
+                value={specimenType}
+                onChange={(e) => setSpecimenType(e.target.value)}
+                className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              >
+                <option value="all">All specimens</option>
+                <option value="Blood">Blood</option>
+                <option value="Urine">Urine</option>
+                <option value="Wound Swab">Wound Swab</option>
+                <option value="Stool / Env / Milk">Stool / Env / Milk</option>
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span>Origin</span>
+              <select
+                aria-label="Filter by infection origin"
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value as typeof origin)}
+                className="min-h-[34px] px-2.5 py-1 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+              >
+                <option value="all">All origins</option>
+                <option value="hospital">Hospital-onset (&gt;2d)</option>
+                <option value="community">Community-onset (&le;2d)</option>
+              </select>
+            </label>
+
+            <label className="min-h-[34px] px-2.5 py-1 text-xs text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deduplicate}
+                onChange={(e) => setDeduplicate(e.target.checked)}
+                className="accent-[var(--accent-teal)]"
+              />
+              <span>CLSI M39 deduplication</span>
+            </label>
+          </div>
         )}
 
-        <select
-          aria-label="Filter by pathogen"
-          value={pathogen}
-          onChange={(e) => setPathogen(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-        >
-          <option value="">All Pathogens</option>
-          {pathogens.map((p) => (
-            <option key={p.code} value={p.name}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filter by specimen type"
-          value={specimenType}
-          onChange={(e) => setSpecimenType(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-        >
-          <option value="all">All Specimens</option>
-          <option value="Blood">Blood</option>
-          <option value="Urine">Urine</option>
-          <option value="Wound Swab">Wound Swab</option>
-          <option value="Stool / Env / Milk">Stool / Env / Milk</option>
-        </select>
-
-        <select
-          aria-label="Filter by infection origin"
-          value={origin}
-          onChange={(e) => setOrigin(e.target.value as typeof origin)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
-        >
-          <option value="all">All Origins</option>
-          <option value="hospital">Hospital-onset (&gt;2d)</option>
-          <option value="community">Community-onset (&le;2d)</option>
-        </select>
-
-        <label className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)] flex items-center gap-1.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={deduplicate}
-            onChange={(e) => setDeduplicate(e.target.checked)}
-            className="accent-[var(--accent-teal)]"
-          />
-          <span>M39 Dedup</span>
-        </label>
-      </FilterBar>
-
-      {/* 5-KPI Executive Telemetry Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard
-          label="Filtered cohort MDR rate"
-          value={`${summary.mdr_ci.rate.toFixed(1)}%`}
-          n={summary.mdr_ci.n}
-          subtitle={`95% Wilson CI [${summary.mdr_ci.low.toFixed(1)}%–${summary.mdr_ci.high.toFixed(1)}%]`}
-        />
-        <Card padding="md" className="flex flex-col justify-between">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Period-over-period shift</p>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="font-display text-2xl font-semibold tabular-nums">
-              {deltaPp > 0 ? `+${deltaPp.toFixed(1)}` : deltaPp.toFixed(1)} pp
-            </span>
-            <DeltaPill deltaPp={deltaPp} contextLabel={`window: ${windowParam}`} />
+        {/* Active Filter Summary Line */}
+        {hasAnyActiveFilter && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
+            <span className="text-[var(--text-muted)]">Active:</span>
+            {activeChips.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.onClear}
+                className="inline-flex items-center gap-1 text-[var(--text-primary)] hover:text-[var(--accent-teal-text)] cursor-pointer"
+              >
+                <span>{chip.label}</span>
+                <X className="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="ml-1 text-[var(--accent-teal-text)] font-medium hover:underline cursor-pointer"
+            >
+              Reset all
+            </button>
           </div>
-          <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
-            {dateRange.startDate} to {dateRange.endDate}
-          </p>
-        </Card>
-        <StatCard
-          label="Surveillance intensity"
-          value={`${(summary.testing_intensity?.cultures_per_1000_admissions ?? 0).toFixed(1)} / 1k`}
-          subtitle={
-            summary.m39_summary?.duplicates_removed
-              ? `${summary.m39_summary.duplicates_removed} repeat isolates removed`
-              : `Blood cultures ${(summary.testing_intensity?.blood_culture_rate_pct ?? 0).toFixed(1)}%`
-          }
-        />
-        <StatCard
-          label="Critical BPPL &amp; IPC"
-          value={`${criticalPhenotypeCount} · ${summary.operational_pulse?.active_clusters ?? 0}`}
-          subtitle={`${criticalPhenotypeCount} Critical WHO BPPL · ${summary.operational_pulse?.active_clusters ?? 0} ward clusters`}
-        />
-        <StatCard
-          label="Reporting &amp; readiness"
-          value={`${filteredCounties.filter((c) => c.isolates_n > 0).length} counties`}
-          subtitle={
-            blindSpotsCount > 0
-              ? `${blindSpotsCount} diagnostic stock alert${blindSpotsCount === 1 ? '' : 's'}`
-              : `Completeness ${summary.completeness_rate.toFixed(1)}%`
-          }
-        />
+        )}
       </div>
 
-      {/* Workbench View Switcher */}
+      {/* Flat 4-Metric Hairline Context Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-primary)] border-y border-[var(--border-primary)] bg-[var(--bg-secondary)]/60 rounded-[var(--radius-card)]">
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Cohort MDR rate</p>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-display text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+              {summary.mdr_ci.rate.toFixed(1)}%
+            </span>
+            <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+              n={summary.mdr_ci.n.toLocaleString()}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+            95% CI [{summary.mdr_ci.low.toFixed(1)}–{summary.mdr_ci.high.toFixed(1)}%]
+          </p>
+        </div>
+
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Period shift</p>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="font-display text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+              {deltaPp > 0 ? `+${deltaPp.toFixed(1)}` : deltaPp.toFixed(1)} pp
+            </span>
+            <DeltaPill deltaPp={deltaPp} contextLabel={windowParam} />
+          </div>
+          <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+            {dateRange.startDate} – {dateRange.endDate}
+          </p>
+        </div>
+
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Cultures / 1k admissions</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+            {(summary.testing_intensity?.cultures_per_1000_admissions ?? 0).toFixed(1)}
+          </p>
+          <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+            {summary.m39_summary?.duplicates_removed
+              ? `${summary.m39_summary.duplicates_removed} repeat isolates removed`
+              : `Blood cultures ${(summary.testing_intensity?.blood_culture_rate_pct ?? 0).toFixed(1)}%`}
+          </p>
+        </div>
+
+        <div className="px-4 py-3.5">
+          <p className="text-xs text-[var(--text-muted)]">Reporting counties</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+            {reportingCountiesCount}
+          </p>
+          <p
+            className={`mt-0.5 text-[11px] tabular-nums ${
+              blindSpotsCount > 0 ? 'text-[var(--status-warning-text)]' : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {blindSpotsCount > 0
+              ? `${blindSpotsCount} diagnostic stock alert${blindSpotsCount === 1 ? '' : 's'}`
+              : `Completeness ${summary.completeness_rate.toFixed(1)}%`}
+          </p>
+        </div>
+      </div>
+
+      {/* Focused 4-Tab Workbench Switcher */}
       <Tabs
         ariaLabel="Surveillance analytics views"
         activeId={activeTab}
         onChange={(id) => setActiveTab(id as AnalyticsTabId)}
         items={[
-          { id: 'overview', label: 'Overview & EWS Forecast' },
-          { id: 'matrix', label: 'County League & Heatmap', count: filteredCounties.length },
-          { id: 'drivers', label: 'BPPL, AWaRe & Risk Drivers' },
-          { id: 'compare', label: 'Cohort Comparator & Funnel' },
+          { id: 'overview', label: 'Forecast & Strata' },
+          { id: 'matrix', label: 'County & Pathogen Matrix', count: filteredCounties.length },
+          { id: 'drivers', label: 'Drivers & AWaRe' },
+          { id: 'compare', label: 'Compare Cohorts' },
         ]}
       />
 
-      {/* TAB 1: Overview & EWS Forecast */}
+      {/* TAB 1: Forecast & Strata */}
       {activeTab === 'overview' && (
-        <div className="space-y-6">
-          {/* MDR Trajectory + 3-Month Ridge EWS Overlay */}
-          <Card padding="md" className="space-y-3">
+        <div className="space-y-5">
+          {/* Dominant Full-Width MDR Trajectory + 3-Month EWS Forecast */}
+          <Card padding="lg" className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-base font-semibold">
-                  MDR Temporal Trajectory &amp; 3-Month Multivariate Ridge EWS Forecast
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  MDR Trajectory &amp; 3-Month Forecast
                 </h2>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Observed monthly cohort MDR % (95% Wilson CI) seamlessly extended with Ridge regression seasonal and AWaRe-pressure projections.
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Observed monthly prevalence extended with seasonal and AWaRe-pressure projections.
                 </p>
               </div>
-              {ewsQuery.data && (
-                <div className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-                  Projected slope: {ewsQuery.data.projected_slope_pp_per_month >= 0 ? '+' : ''}
-                  {ewsQuery.data.projected_slope_pp_per_month.toFixed(2)} pp/mo ·{' '}
-                  {ewsQuery.data.exceedance_counties.length} EWS exceedance counties
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                {ewsQuery.data && (
+                  <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                    Slope {ewsQuery.data.projected_slope_pp_per_month >= 0 ? '+' : ''}
+                    {ewsQuery.data.projected_slope_pp_per_month.toFixed(2)} pp/mo ·{' '}
+                    {ewsQuery.data.exceedance_counties.length} exceedance counties
+                  </span>
+                )}
+                <Link
+                  to="/map"
+                  className="inline-flex items-center gap-1 font-medium text-[var(--accent-teal-text)] hover:underline whitespace-nowrap"
+                >
+                  <span>Explore map</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
 
-            <div className="h-72 w-full">
+            <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={trendOverlaySeries}>
-                  <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
+                  <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="month" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} />
                   <YAxis domain={[15, 75]} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: palette.tooltipBg,
-                      borderColor: palette.tooltipBorder,
-                      color: palette.tooltipText,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Legend />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
                   <ReferenceLine
-                    y={40.7}
+                    y={summary.national_baseline_rate}
                     stroke={palette.mutedSlate}
                     strokeDasharray="3 3"
-                    label={{ value: 'National 40.7%', fill: palette.tickText, fontSize: 10 }}
+                    label={{
+                      value: `Baseline ${summary.national_baseline_rate.toFixed(1)}%`,
+                      fill: palette.tickText,
+                      fontSize: 10,
+                      position: 'insideTopRight',
+                    }}
                   />
                   <ReferenceLine
                     y={44.0}
                     stroke={palette.criticalRed}
                     strokeDasharray="4 4"
-                    label={{ value: 'EWS Threshold 44.0%', fill: palette.criticalRed, fontSize: 10 }}
+                    label={{
+                      value: 'EWS trigger 44.0%',
+                      fill: palette.criticalRed,
+                      fontSize: 10,
+                      position: 'insideBottomRight',
+                    }}
                   />
                   <Area
                     type="monotone"
@@ -765,14 +946,14 @@ export function AnalyticsPage() {
                     name="Observed MDR %"
                     stroke={palette.primaryTeal}
                     fill={palette.primaryTeal}
-                    fillOpacity={0.16}
+                    fillOpacity={0.14}
                     strokeWidth={2.5}
                     connectNulls
                   />
                   <Line
                     type="monotone"
                     dataKey="forecast"
-                    name="Ridge EWS Forecast %"
+                    name="EWS Forecast %"
                     stroke={palette.warningAmber}
                     strokeWidth={2.5}
                     strokeDasharray="5 4"
@@ -782,7 +963,7 @@ export function AnalyticsPage() {
                   <Line
                     type="monotone"
                     dataKey="band_high"
-                    name="Forecast Upper Bound"
+                    name="Upper bound"
                     stroke={palette.warningAmber}
                     strokeWidth={1}
                     strokeDasharray="2 3"
@@ -794,129 +975,137 @@ export function AnalyticsPage() {
             </div>
 
             {ewsQuery.data?.ml_drivers && ewsQuery.data.ml_drivers.length > 0 && (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-primary)] text-xs">
-                {ewsQuery.data.ml_drivers.map((drv) => (
-                  <div key={drv.factor} className="space-y-0.5">
-                    <p className="text-[var(--text-muted)]">{drv.factor}</p>
-                    <p className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                      {drv.coefficient >= 0 ? `+${drv.coefficient.toFixed(3)}` : drv.coefficient.toFixed(3)}
-                    </p>
+              <div className="border-t border-[var(--border-primary)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowModelDetails((prev) => !prev)}
+                  aria-expanded={showModelDetails}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <span>Model details &amp; Ridge coefficients</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${showModelDetails ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {showModelDetails && (
+                  <div className="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    {ewsQuery.data.ml_drivers.map((drv) => (
+                      <div key={drv.factor} className="space-y-0.5">
+                        <p className="text-[var(--text-muted)]">{drv.factor}</p>
+                        <p className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                          {drv.coefficient >= 0 ? `+${drv.coefficient.toFixed(3)}` : drv.coefficient.toFixed(3)}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
           </Card>
 
-          {/* Class Resistance + Specimen & Sector Stratification */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card padding="md">
-              <h2 className="font-display text-sm font-semibold mb-1">Resistance by Antibiotic Class</h2>
-              <p className="text-xs text-[var(--text-muted)] mb-4">
-                95% Wilson confidence intervals across tested denominators
-              </p>
-              <div className="h-56 w-full">
+          {/* Clean 2-Column Hairline Strata Breakdown (No Nested Boxes) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <Card padding="lg" className="space-y-4">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                  Resistance by Antibiotic Class
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  95% Wilson confidence intervals across tested denominators
+                </p>
+              </div>
+              <div className="h-52 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={classBars}>
-                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" />
+                    <CartesianGrid stroke={palette.gridStroke} strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="antibiotic_class" stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 10 }} />
                     <YAxis domain={[0, 'auto']} stroke={palette.axisStroke} tick={{ fill: palette.tickText, fontSize: 11 }} unit="%" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: palette.tooltipBg,
-                        borderColor: palette.tooltipBorder,
-                        color: palette.tooltipText,
-                        fontSize: 12,
-                      }}
-                    />
-                    <Bar dataKey="rate" name="Resistance %" fill={palette.primaryTeal} radius={[4, 4, 0, 0]} />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Bar dataKey="rate" name="Resistance %" fill={palette.primaryTeal} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-3 divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
+              <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
                 {classBars.map((row) => (
-                  <div key={row.antibiotic_class} className="py-2 flex items-center justify-between text-xs">
-                    <span>{row.antibiotic_class}</span>
+                  <div key={row.antibiotic_class} className="py-2.5 flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-primary)]">{row.antibiotic_class}</span>
                     <ConfidenceInterval rate={row.rate} low={row.low} high={row.high} n={row.n} />
                   </div>
                 ))}
               </div>
             </Card>
 
-            <Card padding="md" className="space-y-4">
+            <Card padding="lg" className="space-y-5">
               <div>
-                <h2 className="font-display text-sm font-semibold mb-1">Specimen &amp; One Health Stratification</h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Clinical specimen burden and cross-sectoral MDR prevalence with 95% Wilson CIs
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                  Specimen &amp; One Health Strata
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Click any row to filter the workbench cohort
                 </p>
               </div>
 
               <div>
-                <p className="text-xs font-medium text-[var(--text-secondary)] mb-2">By Specimen Type</p>
-                <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                  {specimenBreakdown.map((sp) => (
-                    <div key={sp.specimen} className="px-3 py-2 flex items-center justify-between text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setSpecimenType(specimenType === sp.specimen ? 'all' : sp.specimen)}
-                        className="font-medium text-left hover:underline cursor-pointer"
-                      >
-                        {sp.specimen}
-                      </button>
-                      <ConfidenceInterval rate={sp.mdr_rate} low={sp.ci_low} high={sp.ci_high} n={sp.n} />
-                    </div>
-                  ))}
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                  By specimen type
+                </p>
+                <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
+                  {specimenBreakdown.map((sp) => {
+                    const active = specimenType === sp.specimen;
+                    return (
+                      <div key={sp.specimen} className="py-2.5 flex items-center justify-between text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSpecimenType(active ? 'all' : sp.specimen)}
+                          className={`text-left cursor-pointer hover:underline ${
+                            active ? 'font-semibold text-[var(--accent-teal-text)]' : 'font-medium text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {sp.specimen}
+                        </button>
+                        <ConfidenceInterval rate={sp.mdr_rate} low={sp.ci_low} high={sp.ci_high} n={sp.n} />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               <div>
-                <p className="text-xs font-medium text-[var(--text-secondary)] mb-2">By One Health Pillar</p>
-                <div className="divide-y divide-[var(--border-primary)] border border-[var(--border-primary)] rounded-[var(--radius-card)]">
-                  {summary.by_sector.map((sec) => (
-                    <div key={sec.sector} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() => setSector(sector === sec.sector ? '' : sec.sector)}
-                          className="font-medium hover:underline cursor-pointer"
-                        >
-                          {sec.sector}
-                        </button>
-                        {sec.breakpoint_basis && (
-                          <p className="text-[11px] text-[var(--text-muted)]">{sec.breakpoint_basis}</p>
-                        )}
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                  By One Health pillar
+                </p>
+                <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
+                  {summary.by_sector.map((sec) => {
+                    const active = sector === sec.sector;
+                    return (
+                      <div key={sec.sector} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setSector(active ? '' : sec.sector)}
+                            className={`text-left cursor-pointer hover:underline ${
+                              active ? 'font-semibold text-[var(--accent-teal-text)]' : 'font-medium text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {sec.sector}
+                          </button>
+                          {sec.breakpoint_basis && (
+                            <p className="text-[11px] text-[var(--text-muted)]">{sec.breakpoint_basis}</p>
+                          )}
+                        </div>
+                        <ConfidenceInterval rate={sec.mdr_rate} low={sec.ci_low} high={sec.ci_high} n={sec.n} />
                       </div>
-                      <ConfidenceInterval rate={sec.mdr_rate} low={sec.ci_low} high={sec.ci_high} n={sec.n} />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </Card>
           </div>
-
-          {/* Geographic Resistance Map */}
-          <Card padding="md">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 className="font-display text-sm font-semibold">Geographic Resistance Distribution</h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Click any county marker or selector to inspect sub-counties, pathogen mix, and recent isolates.
-                </p>
-              </div>
-              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                National baseline: {summary.national_baseline_rate.toFixed(1)}%
-              </span>
-            </div>
-            <KenyaSurveillanceMap
-              counties={filteredCounties}
-              selectedCounty={drawerCounty?.county}
-              onSelectCounty={setDrawerCounty}
-              heightClass="h-[340px]"
-            />
-          </Card>
         </div>
       )}
 
-      {/* TAB 2: County League & Pathogen Heatmap */}
+      {/* TAB 2: County & Pathogen Matrix */}
       {activeTab === 'matrix' && (
         <AnalyticsMatrixTab
           counties={filteredCounties}
@@ -933,7 +1122,7 @@ export function AnalyticsPage() {
         />
       )}
 
-      {/* TAB 3: WHO BPPL, AWaRe & Risk Drivers */}
+      {/* TAB 3: Drivers & AWaRe */}
       {activeTab === 'drivers' && (
         <AnalyticsDriversSection
           summary={summary}
@@ -944,7 +1133,7 @@ export function AnalyticsPage() {
         />
       )}
 
-      {/* TAB 4: Cohort Comparator & Funnel */}
+      {/* TAB 4: Compare Cohorts */}
       {activeTab === 'compare' && (
         <AnalyticsHeadToHeadSection
           counties={filteredCounties}

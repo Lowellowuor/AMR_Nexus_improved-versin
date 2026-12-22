@@ -14,7 +14,6 @@ import {
   FilterBar,
   LoadingSkeleton,
   Modal,
-  StatCard,
   Tabs,
   useToast,
 } from '@/src/design-system/primitives';
@@ -292,44 +291,48 @@ export function AlertsPage() {
 
       {/* Nosocomial IPC Ward Clusters Panel */}
       {(clustersQuery.data?.items.length ?? 0) > 0 && (
-        <Card padding="md" className="space-y-3 border-[var(--status-critical-border)]">
+        <Card padding="lg" className="space-y-3 border-[var(--status-critical-border)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base font-semibold">
-                Detected Nosocomial Ward Clusters (14-Day Rolling Window)
+                Detected Nosocomial Ward Clusters (14-Day Window)
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 &ge; 2 distinct patients in the same facility ward sharing pathogen and resistance mechanism.
               </p>
             </div>
-            <Badge tone="critical" label={`${clustersQuery.data!.items.length} active cluster(s)`} />
+            <Badge tone="critical" label={`${clustersQuery.data!.items.length} active`} />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
             {clustersQuery.data!.items.map((cl) => (
               <div
                 key={cl.cluster_id}
-                className="p-3 rounded-[var(--radius-btn)] bg-[var(--bg-primary)] border border-[var(--border-primary)] text-xs space-y-1.5"
+                className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">
-                    {cl.facility_name} — {cl.ward_type}
-                  </span>
-                  <Badge preset="severity" label={cl.severity} />
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {cl.facility_name} — {cl.ward_type}
+                    </span>
+                    <Badge preset="severity" label={cl.severity} />
+                  </div>
+                  <p className="text-[var(--text-secondary)]">
+                    <span className="italic">{cl.pathogen}</span> · {cl.mechanism}
+                    {cl.origin_scope ? ` · ${cl.origin_scope}` : ''}
+                  </p>
                 </div>
-                <p className="text-[var(--text-secondary)]">
-                  <span className="italic">{cl.pathogen}</span> · {cl.mechanism}
-                  {cl.origin_scope ? ` · ${cl.origin_scope}` : ''}
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-muted)] font-mono">
+                <div className="flex flex-wrap items-center gap-3 text-[var(--text-muted)] font-mono shrink-0">
                   <span>
-                    {cl.patient_count} patients / {cl.isolate_count} isolates ({cl.first_seen} &rarr; {cl.last_seen})
+                    {cl.patient_count} pts / {cl.isolate_count} isolates ({cl.first_seen} &rarr; {cl.last_seen})
                   </span>
-                  <Link
-                    to={`/cases/${encodeURIComponent(`CASE-IPC-${cl.cluster_id.slice(4)}`)}`}
-                    className="text-[var(--accent-teal-text)] hover:underline"
-                  >
-                    Open IPC Dossier
-                  </Link>
+                  {!isReadOnly && (
+                    <Link
+                      to={`/cases/${encodeURIComponent(`CASE-IPC-${cl.cluster_id.slice(4)}`)}`}
+                      className="font-sans font-medium text-[var(--accent-teal-text)] hover:underline"
+                    >
+                      Open IPC Dossier
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}
@@ -363,7 +366,47 @@ export function AlertsPage() {
         </div>
       )}
 
-      {/* 3. Status Tabs */}
+      {/* 3. Flat Hairline Context Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-primary)] border-y border-[var(--border-primary)] bg-[var(--bg-secondary)]/60 rounded-[var(--radius-card)]">
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">Total visible</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">{allAlerts.length}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">Critical open</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-[var(--status-critical-text)]">
+            {criticalOpen.length}
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">SLA breached</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">{breachedCount}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">Escalated</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">
+            {allAlerts.filter((a) => a.escalated).length}
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">Precision</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">
+            {alertStatsQuery.data?.precision_pct != null
+              ? `${alertStatsQuery.data.precision_pct.toFixed(0)}%`
+              : '—'}
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-[11px] text-[var(--text-muted)]">Median ack</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums">
+            {alertStatsQuery.data?.median_ack_hours != null
+              ? `${alertStatsQuery.data.median_ack_hours.toFixed(1)}h`
+              : '—'}
+          </p>
+        </div>
+      </div>
+
+      {/* 4. Status Tabs */}
       <Tabs
         ariaLabel="Alert status tabs"
         activeId={statusTab}
@@ -384,7 +427,7 @@ export function AlertsPage() {
         ]}
       />
 
-      {/* 4. Filters */}
+      {/* 5. Filters */}
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -400,9 +443,9 @@ export function AlertsPage() {
           aria-label="Filter by severity"
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
         >
-          <option value="">All Severities</option>
+          <option value="">All severities</option>
           <option value="Critical">Critical</option>
           <option value="High">High</option>
           <option value="Medium">Medium</option>
@@ -413,9 +456,9 @@ export function AlertsPage() {
           aria-label="Filter by alert type"
           value={alertTypeFilter}
           onChange={(e) => setAlertTypeFilter(e.target.value)}
-          className="min-h-[38px] px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-[var(--radius-input)]"
+          className="min-h-[38px] px-3 py-1.5 text-xs bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-secondary)] rounded-full cursor-pointer"
         >
-          <option value="">All Alert Types</option>
+          <option value="">All alert types</option>
           {alertTypes.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -423,39 +466,6 @@ export function AlertsPage() {
           ))}
         </select>
       </FilterBar>
-
-      {/* 5. Stats Panel */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <StatCard label="Total visible" value={allAlerts.length} />
-        <StatCard label="Critical unresolved" value={criticalOpen.length} />
-        <StatCard label="SLA breached" value={breachedCount} />
-        <StatCard
-          label="Escalated"
-          value={allAlerts.filter((a) => a.escalated).length}
-        />
-        <StatCard
-          label="Alert precision"
-          value={
-            alertStatsQuery.data?.precision_pct != null
-              ? `${alertStatsQuery.data.precision_pct.toFixed(0)}%`
-              : '—'
-          }
-          subtitle="Confirmed vs false+"
-        />
-        <StatCard
-          label="Median ack / resolve"
-          value={
-            alertStatsQuery.data?.median_ack_hours != null
-              ? `${alertStatsQuery.data.median_ack_hours.toFixed(1)}h`
-              : '—'
-          }
-          subtitle={
-            alertStatsQuery.data?.median_resolve_hours != null
-              ? `Resolve: ${alertStatsQuery.data.median_resolve_hours.toFixed(1)}h`
-              : 'Awaiting closures'
-          }
-        />
-      </div>
 
       {/* 6. Bulk Action Bar */}
       {selectedIds.length > 0 && (
@@ -529,14 +539,22 @@ export function AlertsPage() {
                   <span>Root-cause hint: {alt.root_cause_hint}</span>
                   <span>Assignee: {alt.assigned_to || 'Unassigned'}</span>
                   {alt.case_id && (
-                    <Link to={`/cases/${encodeURIComponent(alt.case_id)}`} className="text-[var(--accent-teal-text)] hover:underline">
-                      Case {alt.case_id}
-                    </Link>
+                    isReadOnly ? (
+                      <span>Case {alt.case_id}</span>
+                    ) : (
+                      <Link to={`/cases/${encodeURIComponent(alt.case_id)}`} className="text-[var(--accent-teal-text)] hover:underline">
+                        Case {alt.case_id}
+                      </Link>
+                    )
                   )}
                   {alt.action_id && (
-                    <Link to="/actions" className="text-[var(--accent-teal-text)] hover:underline">
-                      Linked Action ({alt.action_id})
-                    </Link>
+                    isReadOnly ? (
+                      <span>Linked Action ({alt.action_id})</span>
+                    ) : (
+                      <Link to="/actions" className="text-[var(--accent-teal-text)] hover:underline">
+                        Linked Action ({alt.action_id})
+                      </Link>
+                    )
                   )}
                 </div>
               </Card>

@@ -27,7 +27,7 @@ function readInitialTheme(): ThemeMode {
   } catch {
     // Storage unavailable
   }
-  return 'dark';
+  return 'light';
 }
 
 function readInitialDensity(): TableDensity {
@@ -68,7 +68,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     root.dataset.theme = theme;
 
-    const themeColor = theme === 'dark' ? '#070d18' : '#f8fafc';
+    const themeColor = theme === 'dark' ? '#171412' : '#faf6f2';
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-dynamic-theme="true"]');
     if (!meta) {
       meta = document.createElement('meta');

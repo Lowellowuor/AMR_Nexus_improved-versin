@@ -1533,6 +1533,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/ast/interpret":
+            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+                return True
             body = self._read_json()
             if isinstance(body.get("ast_panel"), list) and body.get("ast_panel"):
                 self._send_json(200, evaluate_ast_panel(body))
@@ -2553,7 +2555,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "GET" and path == "/analytics/data_quality":
-            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+            if not self._require_roles(conn, user, {"admin", "analyst"}, path):
                 return True
             c_scope = self._effective_county(user, query.get("county"))
             if c_scope:
@@ -2673,8 +2675,6 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "GET" and path == "/analytics/report_preview":
-            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
-                return True
             template_id = (query.get("template") or "monthly_amr").lower()
             c_scope = self._effective_county(user, query.get("county"))
             summary = build_dashboard_summary(conn, c_scope, role=user["role"])
@@ -2757,8 +2757,6 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if path == "/reports/archive":
-            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
-                return True
             if method == "GET":
                 rows = conn.execute("SELECT * FROM report_archive ORDER BY created_at DESC LIMIT 30").fetchall()
                 items = [
@@ -2778,6 +2776,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"items": items})
                 return True
             if method == "POST":
+                if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+                    return True
                 body = self._read_json()
                 tpl_id = require_str(body, "template_id", min_len=2, max_len=64)
                 title = require_str(body, "title", min_len=2, max_len=160)
@@ -4208,7 +4208,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 return True
 
         if method == "GET" and path == "/admin/glass-mappings/unmapped":
-            if not self._require_roles(conn, user, {"admin", "analyst"}, path):
+            if not self._require_roles(conn, user, {"admin"}, path):
                 return True
             pred_rows = [
                 dict(r)
@@ -4274,6 +4274,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 return True
 
         if method == "GET" and path == "/notifications/status":
+            if not self._require_roles(conn, user, {"admin"}, path):
+                return True
             email_status = "SMTP Configured" if SETTINGS.smtp_host else "Logged Only (SMTP unset)"
             self._send_json(
                 200,
@@ -4289,7 +4291,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "GET" and path == "/notifications/log":
-            if not self._require_roles(conn, user, {"admin", "analyst"}, path):
+            if not self._require_roles(conn, user, {"admin"}, path):
                 return True
             rows = conn.execute("SELECT * FROM notification_log ORDER BY sent_at DESC LIMIT 100").fetchall()
             self._send_json(200, {"items": [dict(r) for r in rows]})
