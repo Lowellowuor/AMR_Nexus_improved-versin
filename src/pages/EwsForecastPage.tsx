@@ -91,7 +91,7 @@ export function EwsForecastPage() {
   const triggerActionMutation = useMutation({
     mutationFn: (payload: { county: string; owner: string; recommendedAction: string }) =>
       apiClient.post<ActionItem>(API_ENDPOINTS.actions.create, {
-        title: `EWS Threshold Exceedance Response — ${payload.county}`,
+        title: `EWS Threshold Exceedance Response: ${payload.county}`,
         alert_class: 'EWS Forecast Exceedance',
         county: payload.county,
         assignee: payload.owner,

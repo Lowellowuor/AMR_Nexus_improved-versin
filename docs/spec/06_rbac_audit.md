@@ -1,11 +1,11 @@
-# 06 — Identity, RBAC Matrix, Privacy & Audit Specification
+# 06: Identity, RBAC Matrix, Privacy & Audit Specification
 
 > **Authority Trace:** `[CSDB]` granular access control & auditability · `[OHAMRS]` multi-county/facility Kenyan health-data governance · `[GLASS]` de-identified surveillance exports.  
 > **Legal Disclaimer:** Privacy/retention/residency controls below are architectural requirements to be reviewed and finalized by qualified Kenyan DPO / legal counsel under the Kenya Data Protection Act 2019 and Digital Health Act 2023 regulations (**OQ-1, OQ-6**). This document does not assert legal compliance determinations.
 
 ## 1. Authentication & Privileged Access Controls
 
-- **Primary Protocol:** OIDC Authorization Code + PKCE (county/MoH SSO such as Keycloak or Entra ID — **OQ-2**).
+- **Primary Protocol:** OIDC Authorization Code + PKCE (county/MoH SSO such as Keycloak or Entra ID (**OQ-2** pending)).
 - **Tokens:**
   - Access token: short-lived **JWT (15 min)**, signed with **RS256 or EdDSA** (JWKS rotation supported). Never stored in `localStorage`.
   - Refresh token: opaque rotating token in `HttpOnly; Secure; SameSite=Strict` cookie (7-day web max; offline capture governed separately by `offline_policy.grace_hours`). Token-reuse detection revokes entire token family and bumps `users.token_version`.
@@ -28,35 +28,35 @@
 
 ## 3. Endpoint & Action RBAC Matrix
 
-*(Legend: `C` = Create · `R` = Read · `U` = Update · `W` = Write/Trigger · `A` = Approve · `—` = Denied)*
+*(Legend: `C` = Create · `R` = Read · `U` = Update · `W` = Write/Trigger · `A` = Approve · `-` = Denied)*
 
 | Endpoint / Action | FW | LT | CL | SA | IA | ADM | Segregation / Scope Enforcement |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | `GET /sites` | R | R | R | R | R | R | Assigned site (`FW`/`LT`), county/nat (`CL`/`SA`/`IA`/`ADM`); geomasked for aggregate views |
-| `POST /sites/{id}/readiness` | W | W | — | — | — | W | Assigned site (`FW`/`LT`) + `If-Match` |
-| `POST /sites`, `PATCH /sites/{id}` | — | — | — | W* | — | W | *`SA` restricted to own county |
-| `POST /isolates` | C | C | C | — | — | — | Assigned facility |
-| `POST /sync/batches` | C/U | C/U | C/U | — | — | — | Own captured records & assigned site only |
-| `POST /imports/bulk` | — | C | — | C | C | — | `LT` own facility; `SA`/`IA` authorized scope |
-| `POST /ast/interpret` | R | R | R | R | — | — | Stateless preview |
+| `POST /sites/{id}/readiness` | W | W | - |: | - | W | Assigned site (`FW`/`LT`) + `If-Match` |
+| `POST /sites`, `PATCH /sites/{id}` | - |: | - | W* | - | W | *`SA` restricted to own county |
+| `POST /isolates` | C | C | C | - |: | - | Assigned facility |
+| `POST /sync/batches` | C/U | C/U | C/U | - |: | - | Own captured records & assigned site only |
+| `POST /imports/bulk` | - | C | - | C | C | - | `LT` own facility; `SA`/`IA` authorized scope |
+| `POST /ast/interpret` | R | R | R | R | - |: | Stateless preview |
 | `GET /breakpoints/bundle` | R | R | R | R | R | R | Signed read-only offline bundle |
-| `GET /lab-queue` | — | R | R | R | — | — | Facility (`LT`/`CL`), county/nat (`SA`) |
-| `POST /lab-queue/{id}/{ack\|assign\|escalate\|complete\|reject}` | — | W | — | — | — | — | **`CL` cannot self-verify lab AST results** |
-| `POST /lab-queue/bulk-confirm` | — | W* | — | — | — | — | *Requires `lab_supervisor` permission |
-| `POST /guidance` | — | — | R | R* | — | — | *Audit/educational review only for `SA` |
-| `POST /predictions` | C* | C | C | — | — | — | *Draft pre-culture intake only |
-| `POST /clinical-overrides` | — | W† | W | — | — | — | †`LT` AST holds; `CL` guidance/predictions |
-| `GET /analytics/antibiogram`, `/clusters` | — | R | R | R | R | R | Small-cell suppression (`n < 5`) on non-clinical views |
-| `POST /analytics/*/rebuild`, `/clusters/scan` | — | — | — | W | — | W | Async job |
-| `GET /models`, `GET /models/{id}` | — | R | R | R | R | R | Open model-card transparency |
-| `POST /models/retrain` | — | — | — | W | — | W | Async `ml_worker` |
-| `POST /models/{id}/promote` / `rollback` | — | — | — | A* | — | A* | **Dual sign-off** (`ADM` + `ml_clinical_approver`) + MFA |
-| `POST /admin/breakpoints` (draft) | — | — | — | — | — | W | Draft creation only; cannot self-approve |
-| `POST /admin/breakpoints/{id}/approve` | — | — | — | — | — | — | **Requires BOTH `micro_approver` + `ams_approver` + MFA** |
-| `GET/POST/PATCH /interop/mappings` | — | — | — | R | R/W | R | Dual review recommended before marking `approved` |
-| `POST /interop/{sys}/exports`, `GET /exports` | — | — | — | R | R/W | R | `GLASS` official export requires `SA` + `IA` sign-off |
-| `GET/POST/PATCH /admin/users`, `/roles` | — | — | — | — | — | R/W | MFA required |
-| `GET /admin/audit-logs` | — | — | — | R* | R* | R | *Domain-scoped (`SA`/`IA`); full read (`ADM`) |
+| `GET /lab-queue` | - | R | R | R | - |: | Facility (`LT`/`CL`), county/nat (`SA`) |
+| `POST /lab-queue/{id}/{ack\|assign\|escalate\|complete\|reject}` | - | W | - |: | - |: | **`CL` cannot self-verify lab AST results** |
+| `POST /lab-queue/bulk-confirm` | - | W* | - |: | - |: | *Requires `lab_supervisor` permission |
+| `POST /guidance` | - |: | R | R* | - |: | *Audit/educational review only for `SA` |
+| `POST /predictions` | C* | C | C | - |: | - | *Draft pre-culture intake only |
+| `POST /clinical-overrides` | - | W† | W | - |: | - | †`LT` AST holds; `CL` guidance/predictions |
+| `GET /analytics/antibiogram`, `/clusters` | - | R | R | R | R | R | Small-cell suppression (`n < 5`) on non-clinical views |
+| `POST /analytics/*/rebuild`, `/clusters/scan` | - |: | - | W | - | W | Async job |
+| `GET /models`, `GET /models/{id}` | - | R | R | R | R | R | Open model-card transparency |
+| `POST /models/retrain` | - |: | - | W | - | W | Async `ml_worker` |
+| `POST /models/{id}/promote` / `rollback` | - |: | - | A* | - | A* | **Dual sign-off** (`ADM` + `ml_clinical_approver`) + MFA |
+| `POST /admin/breakpoints` (draft) | - |: | - |: | - | W | Draft creation only; cannot self-approve |
+| `POST /admin/breakpoints/{id}/approve` | - |: | - |: | - |: | **Requires BOTH `micro_approver` + `ams_approver` + MFA** |
+| `GET/POST/PATCH /interop/mappings` | - |: | - | R | R/W | R | Dual review recommended before marking `approved` |
+| `POST /interop/{sys}/exports`, `GET /exports` | - |: | - | R | R/W | R | `GLASS` official export requires `SA` + `IA` sign-off |
+| `GET/POST/PATCH /admin/users`, `/roles` | - |: | - |: | - | R/W | MFA required |
+| `GET /admin/audit-logs` | - |: | - | R* | R* | R | *Domain-scoped (`SA`/`IA`); full read (`ADM`) |
 
 ## 4. Append-Only, Hash-Chained Audit-Event Catalog
 

@@ -312,7 +312,7 @@ export function AlertsPage() {
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {cl.facility_name} — {cl.ward_type}
+                      {cl.facility_name}, {cl.ward_type}
                     </span>
                     <Badge preset="severity" label={cl.severity} />
                   </div>
@@ -393,7 +393,7 @@ export function AlertsPage() {
           <p className="mt-1 font-display text-xl font-semibold tabular-nums">
             {alertStatsQuery.data?.precision_pct != null
               ? `${alertStatsQuery.data.precision_pct.toFixed(0)}%`
-              : '—'}
+              : 'N/A'}
           </p>
         </div>
         <div className="px-4 py-3">
@@ -401,7 +401,7 @@ export function AlertsPage() {
           <p className="mt-1 font-display text-xl font-semibold tabular-nums">
             {alertStatsQuery.data?.median_ack_hours != null
               ? `${alertStatsQuery.data.median_ack_hours.toFixed(1)}h`
-              : '—'}
+              : 'N/A'}
           </p>
         </div>
       </div>
@@ -645,7 +645,7 @@ export function AlertsPage() {
                         <option value="confirmed_action">Confirmed epidemiological action</option>
                         <option value="false_positive">False positive / non-actionable noise</option>
                         <option value="duplicate">Duplicate alert merged</option>
-                        <option value="resolved_other">Resolved — other</option>
+                        <option value="resolved_other">Resolved (other)</option>
                       </select>
                     </div>
                     <div>

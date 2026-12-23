@@ -57,7 +57,7 @@ export function HotspotsPage() {
   const launchActionMutation = useMutation({
     mutationFn: (c: CountyMetric) =>
       apiClient.post<ActionItem>(API_ENDPOINTS.actions.create, {
-        title: `${c.hotspot_class} Hotspot Containment — ${c.county}`,
+        title: `${c.hotspot_class} Hotspot Containment: ${c.county}`,
         alert_class: c.hotspot_class === 'Persistent' ? 'Critical Outbreak Cluster' : 'Emerging Hotspot Trend',
         county: c.county,
         assignee: `${c.county} County IPC / AMS Lead`,

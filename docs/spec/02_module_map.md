@@ -1,4 +1,4 @@
-# 02 — Target Module Map & Boundary Rules
+# 02: Target Module Map & Boundary Rules
 
 > **Authority Trace:** `[CSDB]` central multi-site deployment with facility-scoped access & national aggregation · `[OHAMRS]` One Health Human/Animal/Environment capture + KHIS/DHIS2 · `[FAIR/AI]` serving/training separation & reproducibility · `[CLSI/EUCAST]` backend single source of truth for breakpoints & expert rules.
 
@@ -8,7 +8,7 @@
   [ Field / Lab / Clinician PWA (Browser) ]        [ Optional Facility LAN Gateway ]
     React 19 + TS Client (OpenAPI types)             edge-agent (SQLCipher SQLite)
     Encrypted IndexedDB Outbox                       Store-and-forward sync client
-    Signed Read-Only Offline Rule Cache              (Phase 3+ optional — see OQ-1)
+    Signed Read-Only Offline Rule Cache              (Phase 3+ optional: see OQ-1)
                     │                                              │
                     └─────────────── HTTPS /api/v1 ────────────────┘
                                            │
@@ -134,7 +134,7 @@ amr-nexus/
 │   │   └── exporter.py
 │   ├── ml/
 │   │   ├── predictor.py                   # Inference ONLY (checksum-pinned, never trains)
-│   │   ├── xgboost_engine.py              # Pure-Python evaluator (or native ADR — OQ-8)
+│   │   ├── xgboost_engine.py              # Pure-Python evaluator (or native ADR: OQ-8)
 │   │   ├── train_model.py                 # Worker-only offline training pipeline
 │   │   ├── feature_schema.py              # Pre-AST allowlist (rejects post-AST leakage)
 │   │   ├── registry.py                    # DB/object-store registry (replaces registry.json)

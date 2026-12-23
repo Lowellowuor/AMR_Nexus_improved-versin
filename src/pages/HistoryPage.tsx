@@ -318,7 +318,7 @@ export function HistoryPage() {
             `Collection Date: ${selectedRecord.collection_date} | Sector: ${selectedRecord.sector} | Mode: ${selectedRecord.submission_mode || 'post_ast'}`,
             `Pathogen: ${selectedRecord.pathogen} | Specimen: ${selectedRecord.specimen_type}`,
             `Resistance Profile: ${selectedRecord.resistance_profile || 'Non-MDR'}`,
-            `Primary Agent Tested: ${selectedRecord.antibiotic_tested} (${selectedRecord.antibiotic_class}) — Result: ${selectedRecord.sir_result}`,
+            `Primary Agent Tested: ${selectedRecord.antibiotic_tested} (${selectedRecord.antibiotic_class}) | Result: ${selectedRecord.sir_result}`,
           ],
         },
         ...(astPanelLines.length > 0
@@ -329,7 +329,7 @@ export function HistoryPage() {
           lines: [
             `Predicted MDR Probability: ${(selectedRecord.mdr_probability * 100).toFixed(1)}% (${selectedRecord.confidence_tier})`,
             `Explanation: ${selectedRecord.shap_summary}`,
-            `Lab Status: ${selectedRecord.lab_status}${selectedRecord.outcome_notes ? ` — ${selectedRecord.outcome_notes}` : ''}`,
+            `Lab Status: ${selectedRecord.lab_status}${selectedRecord.outcome_notes ? `: ${selectedRecord.outcome_notes}` : ''}`,
           ],
         },
       ],
@@ -622,7 +622,7 @@ export function HistoryPage() {
                           <td className="py-2 px-2.5 text-[var(--text-secondary)]">{row.antibiotic_class}</td>
                           <td className="py-2 px-2.5 text-center font-mono font-semibold">{row.reported_sir}</td>
                           <td className="py-2 px-2.5 text-center font-mono">
-                            {row.auto_interpreted_sir || '—'}
+                            {row.auto_interpreted_sir || 'N/A'}
                           </td>
                         </tr>
                       ))}

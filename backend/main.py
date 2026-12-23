@@ -2246,7 +2246,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             isolate_access = aware_sc["national_shares"]["access"]
             under_culturing_alert = (
                 f"Pharmacy ATC/DDD Access share ({pharmacy_access}%) differs from diagnostic AST Access share ({isolate_access}%) by "
-                f"{abs(round(pharmacy_access - isolate_access, 1))} pp — suggests empirical prescribing without paired blood cultures."
+                f"{abs(round(pharmacy_access - isolate_access, 1))} pp. This suggests empirical prescribing without paired blood cultures."
                 if aware_sc["total_n"] > 0 and abs(pharmacy_access - isolate_access) >= 8.0
                 else None
             )
@@ -2725,7 +2725,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "scope": c_scope or "National",
                     "headline_metrics": [
                         {"label": "Active Isolates", "value": str(oh_total)},
-                        {"label": "Top Burden County", "value": top_c["county"] if top_c else "—"},
+                        {"label": "Top Burden County", "value": top_c["county"] if top_c else "N/A"},
                         {"label": "Stockout / Blind-Spot Sites", "value": str((summary.get("lab_readiness_summary") or {}).get("stockout", 0))},
                         {"label": "Open Clusters", "value": str((summary.get("operational_pulse") or {}).get("active_clusters", 0))},
                     ],
@@ -3758,7 +3758,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                         "Lab-confirmed outcomes disproportionately represent flagged/critical isolates; track inverse-probability weighted performance alongside 8% verification-bias random low-risk audit sampling.",
                     ),
                     "intended_use": (
-                        "Strictly pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST."
+                        "Pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only. It never replaces culture and AST."
                     ),
                 },
             )

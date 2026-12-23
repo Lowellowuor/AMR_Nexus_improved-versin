@@ -80,9 +80,9 @@ export interface FaqItem {
 export const WELCOME_CONTENT = {
   seo: {
     allowSearchIndexing: false,
-    title: 'AMR Nexus — Kenya National Antimicrobial Resistance Surveillance & Clinical Decision Support',
+    title: 'AMR Nexus: Kenya National Antimicrobial Resistance Surveillance & Clinical Decision Support',
     description:
-      'National One Health AMR surveillance and pre-AST clinical decision-support platform for Kenya aligned with CLSI M100 36th Ed., EUCAST v16.1, CLSI M39, WHO GLASS 2025, TRIPOD+AI, and the Kenya Data Protection Act 2019.',
+      'One Health AMR surveillance and pre-AST clinical decision-support platform for Kenya, aligned with CLSI M100 36th Ed., EUCAST v16.1, CLSI M39, WHO GLASS 2025, TRIPOD+AI, and the Kenya Data Protection Act 2019.',
     ogImagePath: '/images/og-share.jpg',
     ogImageAlt: 'AMR Nexus: Kenya national antimicrobial resistance surveillance and clinical decision support.',
   },
@@ -108,9 +108,9 @@ export const WELCOME_CONTENT = {
   },
 
   hero: {
-    headline: 'Clinical-grade antimicrobial resistance surveillance across Kenya.',
+    headline: 'Antimicrobial resistance surveillance across Kenya.',
     subhead:
-      'One Health isolate surveillance, automated CLSI/EUCAST validation, deduplicated antibiograms, and calibrated pre-AST risk support for Kenyan clinicians, labs, and counties.',
+      'Track One Health isolates, check CLSI and EUCAST breakpoints automatically, build deduplicated antibiograms, and review pre-AST risk scores built for Kenyan clinicians, labs, and counties.',
     primaryCta: 'Sign in',
     signedInCta: 'Go to dashboard',
     secondaryCta: 'Clinical safety & standards',
@@ -166,7 +166,7 @@ export const WELCOME_CONTENT = {
     lead:
       'Antimicrobial resistance (AMR) occurs when bacteria, viruses, fungi, or parasites evolve mechanisms that render standard medicines ineffective. Driven by misuse and overuse across human healthcare, livestock production, and agriculture, AMR leads to harder-to-treat infections, higher healthcare costs, and preventable mortality.',
     mandate:
-      'Aligned with the WHO Global Antimicrobial Resistance and Use Surveillance System (GLASS) and Kenya’s One Health framework, AMR Nexus moves beyond isolated laboratory spreadsheets to connect clinical, epidemiological, veterinary, and environmental surveillance—helping facilities protect life-saving Access antibiotics while tracking Watch and Reserve escalation.',
+      'Following the WHO Global Antimicrobial Resistance and Use Surveillance System (GLASS) and Kenya’s One Health framework, AMR Nexus replaces disconnected lab spreadsheets with one shared network for human health, veterinary, and environmental teams. It helps facilities protect Access antibiotics while keeping an eye on Watch and Reserve use.',
     pillarsSummary: [
       { label: 'Core driver', value: 'Antimicrobial misuse across human & animal care' },
       { label: 'Global standard', value: 'WHO GLASS 2025 & UNGA >= 70% Access target' },
@@ -223,7 +223,7 @@ export const WELCOME_CONTENT = {
   whatItDoes: {
     heading: 'Platform capabilities',
     subheading:
-      'Engineered to protect national AMR denominators, support empiric stewardship before AST completion, and detect nosocomial transmission early.',
+      'Built to keep national AMR denominators accurate, support empiric prescribing before AST results are back, and catch hospital clusters early.',
     items: [
       {
         id: 'breakpoints',
@@ -378,7 +378,7 @@ export const WELCOME_CONTENT = {
         title: 'Statutory Health Data Protection & Geomasking',
         edition: 'Kenya Digital Health Act 2023 (2025 Regs) · Kenya DPA 2019',
         summary:
-          'Architected for Kenyan public-health governance with privacy-by-design across clinical intake, geospatial mapping, and analytical exports.',
+          'Built for Kenyan public-health rules, with privacy handled at intake, on maps, and in every exported file.',
         criteria: [
           'Zero direct patient names or National IDs stored; patient identifiers use server-side keyed HMAC-SHA256 pseudonymisation plus client-side PII scanning.',
           'Small-cell suppression hides county/stratum counts below 5 to prevent re-identification, and One Health coordinates are geomasked to a ~5.5 km (0.05°) grid.',
@@ -564,7 +564,7 @@ export const WELCOME_CONTENT = {
         id: 'credentials',
         question: 'How do I obtain credentials or change my assigned county scope?',
         answer:
-          'Accounts are created solely by authorized MoH administrators in User Management—there is no public self-registration. Contact your county AMR focal person or amr@health.go.ke to provision an account, reset access, or adjust county/national scope.',
+          'Authorized Ministry of Health administrators create accounts in User Management. There is no public sign-up. Contact your county AMR focal person or amr@health.go.ke for a new account, password reset, or county scope change.',
       },
       {
         id: 'offline',

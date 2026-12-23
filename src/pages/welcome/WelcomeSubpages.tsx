@@ -20,7 +20,7 @@ import { WhoUsesItSection } from '@/src/pages/welcome/WhoUsesItSection';
 function usePageMeta(title: string) {
   const { hash } = useLocation();
   useEffect(() => {
-    document.title = `${title} — AMR Nexus`;
+    document.title = `${title} | AMR Nexus`;
     if (hash) {
       const target = document.querySelector(hash);
       if (target) {
@@ -44,7 +44,7 @@ export function CapabilitiesPage() {
         <PublicSubpageHeader
           kicker="Modules & Standards"
           title="Capabilities & clinical standards"
-          description="Explore every core surveillance module alongside the automated CLSI M100, EUCAST v16.1, CLSI M39, WHO GLASS, and TRIPOD+AI rules enforced across the specimen lifecycle."
+          description="See each surveillance module and the CLSI M100, EUCAST v16.1, CLSI M39, WHO GLASS, and TRIPOD+AI rules applied as specimens move through the system."
           accentTone="bg-[#ECE8FC]"
           imageSrc={capabilitiesImg}
           imageAlt="Kenyan clinical microbiologist examining culture plates beside a microscope."
@@ -98,7 +98,7 @@ export function SafetyRolesPage() {
         <PublicSubpageHeader
           kicker="Governance & Boundaries"
           title="Clinical safety, roles & privacy"
-          description="Inspect how access is strictly separated across clinicians, laboratories, epidemiologists, and administrators—plus our clinical decision-support boundaries and Kenya DPA 2019 protections."
+          description="See how access is separated across clinicians, laboratories, epidemiologists, and administrators, along with clinical decision-support limits and Kenya DPA 2019 protections."
           accentTone="bg-[#F4ECE4]"
           imageSrc={safetyImg}
           imageAlt="Kenyan clinical governance officer standing beside a protective shield with botanical leaf and padlock."

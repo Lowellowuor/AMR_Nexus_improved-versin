@@ -307,7 +307,7 @@ export function AmuResistancePage() {
               WHO AWaRe Facility Stewardship Scorecard (&ge; {targetAccessPct}% Access Target)
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              {scorecard?.metric_basis || 'Isolate AST exposure proxy'} — tracks facility Access-group share against the UNGA 2024 &ge; {targetAccessPct}% benchmark and flags Reserve-agent spikes.
+              {scorecard?.metric_basis || 'Isolate AST exposure proxy'}: tracks facility Access-group share against the UNGA 2024 &ge; {targetAccessPct}% target and flags Reserve-agent spikes.
             </p>
           </div>
           {scorecard && (

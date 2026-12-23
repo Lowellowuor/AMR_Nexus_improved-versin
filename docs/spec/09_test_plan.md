@@ -1,4 +1,4 @@
-# 09 — Test Plan, Tabletop Verification & Acceptance Criteria
+# 09: Test Plan, Tabletop Verification & Acceptance Criteria
 
 > **Authority Trace:** `[CLSI/EUCAST]` golden-fixture verification · `[GLASS]` `[WHONET]` `[OHAMRS]` export & quarantine integrity · `[FAIR/AI]` leakage/calibration/fallback tests · `[CSDB]` RBAC, immutable audit, restore drills.
 
@@ -31,7 +31,7 @@ Run a facilitated 2-hour tabletop session with Solutions Architect, Clinical Mic
 |---|---|
 | **Offline Capture & Sync** | 0 lost records across simulated logout/reload/network drop; 0 duplicate rows across 5× replay of identical `idempotency_key`; 100% encrypted payload bytes in IndexedDB; partial batch allows 24 valid items when 1 fails `422`. |
 | **Lab AST Intake & Rules** | 100% golden fixtures pass & signed by microbiologist; 0 pre-filled S/I/R defaults on `LabQueuePage`; 0 unapproved breakpoint bundles selectable in prod; 0 human-breakpoint fallbacks for non-human scopes. |
-| **Treatment Guidance & Overrides** | Banner `"Decision support only — not a diagnosis"` always rendered; shows `breakpoint_version`, `antibiogram_snapshot_id`, `model_version`, `human_review_required: true`; explicit sector enforced; override impossible without `reason_code` + audit entry. |
+| **Treatment Guidance & Overrides** | Banner `"Decision support only. Not a diagnosis"` always rendered; shows `breakpoint_version`, `antibiogram_snapshot_id`, `model_version`, `human_review_required: true`; explicit sector enforced; override impossible without `reason_code` + audit entry. |
 | **Bulk Import** | 10,000-row WHONET/CSV import executes asynchronously (`202`) without timeout; `imported + duplicate + quarantined == total_rows`; downloadable error CSV lists row numbers & codes. |
 | **Antibiograms & AWaRe** | Both `CLSI_M39_FIRST_ISOLATE` & `WHO_GLASS_SPECIMEN_FIRST` snapshots match manual reference calculation; `n < 30` flagged; `n = 0` intrinsic cells suppress `%S`; unknown AWaRe = `Unclassified`; zero synthetic AWaRe % formulas remain. |
 | **Cluster Alerts** | Unbounded 14-day window scan processes `> 5,000` isolates without truncation; idempotent upsert creates 1 alert per active `cluster_fingerprint` with linked `cluster_alert_isolates`. |
@@ -44,4 +44,4 @@ Run a facilitated 2-hour tabletop session with Solutions Architect, Clinical Mic
 
 - **CI Pipeline:** `ruff`, `mypy`, `eslint`, `tsc --noEmit`, unit/clinical/integration/contract/offline/interop tests, OpenAPI drift check, SAST (`bandit`/`semgrep`), dependency & container scan (`pip-audit`/`npm audit`/`Trivy`), secret scan (`gitleaks`), SBOM emission, signed image build.
 - **Secrets:** Vault / KMS / Sealed Secrets. Separate keys for JWT RS256/EdDSA, `AMR_PSEUDONYM_HMAC_KEY`, DB/backup encryption, and offline bundle Ed25519 signing.
-- **Observability:** Structured JSON logs (`request_id`, `user_id`, `role`, route — **zero PII/clinical notes**); OpenTelemetry traces; Prometheus alerts on `fallback_used > 0`, `audit_chain_invalid`, backup/restore failure, export failures, high sync conflict/error rate, and auth anomalies.
+- **Observability:** Structured JSON logs (`request_id`, `user_id`, `role`, route: **zero PII/clinical notes**); OpenTelemetry traces; Prometheus alerts on `fallback_used > 0`, `audit_chain_invalid`, backup/restore failure, export failures, high sync conflict/error rate, and auth anomalies.

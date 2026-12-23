@@ -151,7 +151,7 @@ def check_and_record_cluster_alert(
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     title = (
         f"Nosocomial Cluster Alert: {matched['pathogen']} ({matched['mechanism']}) "
-        f"in {matched['facility_name']} — {matched['ward_type']}"
+        f"in {matched['facility_name']}, {matched['ward_type']}"
     )
     existing = conn.execute(
         "SELECT id FROM alerts WHERE status != 'resolved' AND title = ?",

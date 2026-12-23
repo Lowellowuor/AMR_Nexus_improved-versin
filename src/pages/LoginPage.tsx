@@ -56,7 +56,7 @@ export function LoginPage() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    document.title = 'Sign in — AMR Nexus';
+    document.title = 'Sign in | AMR Nexus';
   }, []);
 
   const fromPath = (location.state as { from?: string } | null)?.from || '/dashboard';

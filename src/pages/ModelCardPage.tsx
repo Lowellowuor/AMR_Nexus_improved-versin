@@ -113,7 +113,7 @@ interface ModelCardResponse {
 }
 
 function fmtNum(val: unknown, digits: number, suffix = ''): string {
-  return typeof val === 'number' && Number.isFinite(val) ? `${val.toFixed(digits)}${suffix}` : '—';
+  return typeof val === 'number' && Number.isFinite(val) ? `${val.toFixed(digits)}${suffix}` : 'N/A';
 }
 
 interface RegistryItem {
@@ -914,10 +914,10 @@ export function ModelCardPage() {
                       <tr key={row.key}>
                         <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">{row.label}</td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums text-[var(--text-secondary)]">
-                          {typeof champVal === 'number' && Number.isFinite(champVal) ? row.fmt(champVal) : '—'}
+                          {typeof champVal === 'number' && Number.isFinite(champVal) ? row.fmt(champVal) : 'N/A'}
                         </td>
                         <td className="py-2 pl-3 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                          {typeof chalVal === 'number' && Number.isFinite(chalVal) ? row.fmt(chalVal) : '—'}
+                          {typeof chalVal === 'number' && Number.isFinite(chalVal) ? row.fmt(chalVal) : 'N/A'}
                         </td>
                       </tr>
                     );

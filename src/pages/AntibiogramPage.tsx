@@ -305,7 +305,7 @@ export function AntibiogramPage() {
           value={
             aware
               ? `${aware.facilities_meeting_target}/${aware.facilities_total} labs`
-              : '—'
+              : 'N/A'
           }
         />
       </div>
@@ -383,7 +383,7 @@ export function AntibiogramPage() {
                         </span>
                         {row.low_n_caution && (
                           <span
-                            title="Fewer than 30 isolates — interpret with statistical caution per CLSI M39"
+                            title="Fewer than 30 isolates. Interpret with caution per CLSI M39."
                             className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] text-[10px]"
                           >
                             &lt;30
@@ -396,7 +396,7 @@ export function AntibiogramPage() {
                       if (!cell) {
                         return (
                           <td key={abx} className="py-2 px-2.5 text-center text-[var(--text-muted)]">
-                            —
+                            N/A
                           </td>
                         );
                       }

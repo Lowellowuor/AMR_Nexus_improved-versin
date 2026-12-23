@@ -354,7 +354,7 @@ export function GuidancePage() {
                   {(guidanceQuery.data.cost_threshold ?? 0.5).toFixed(2)} · Conformal Set:{' '}
                   {guidanceQuery.data.conformal_set && guidanceQuery.data.conformal_set.length > 0
                     ? `{${guidanceQuery.data.conformal_set.join(', ')}}`
-                    : '—'}
+                    : 'N/A'}
                 </p>
               )}
             </div>
@@ -392,7 +392,7 @@ export function GuidancePage() {
             <Card padding="lg" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-base font-semibold">
-                  County Antibiogram-Grounded Options — <span className="italic">{guidanceQuery.data.pathogen}</span>
+                  County Antibiogram-Grounded Options: <span className="italic">{guidanceQuery.data.pathogen}</span>
                 </h2>
                 <span className="text-[11px] text-[var(--text-muted)]">
                   {guidanceQuery.data.antibiogram_standard || 'CLSI M39 Deduplicated'}
@@ -418,10 +418,10 @@ export function GuidancePage() {
                           <Badge preset="aware" label={opt.aware_class} />
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
-                          {opt.local_pct_s !== null ? `${opt.local_pct_s.toFixed(1)}%` : '—'}
+                          {opt.local_pct_s !== null ? `${opt.local_pct_s.toFixed(1)}%` : 'N/A'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-[var(--accent-teal-text)]">
-                          {opt.wisca_predicted_pct_s != null ? `${opt.wisca_predicted_pct_s.toFixed(1)}%` : '—'}
+                          {opt.wisca_predicted_pct_s != null ? `${opt.wisca_predicted_pct_s.toFixed(1)}%` : 'N/A'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums">
                           {opt.local_n}

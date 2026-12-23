@@ -755,7 +755,7 @@ export function SamplingSitesPage() {
                               + Add {gap.missing_pillars[0]} Site
                             </button>
                           ) : (
-                            <span className="text-[var(--text-muted)]">—</span>
+                            <span className="text-[var(--text-muted)]">N/A</span>
                           )}
                         </td>
                       </tr>

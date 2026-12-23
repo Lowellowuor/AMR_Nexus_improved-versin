@@ -51,7 +51,7 @@ def classify_resistance_phenotype(record: dict[str, Any]) -> dict[str, Any]:
             "who_bppl_2024_tier": "Pending",
             "tested_classes_count": 0,
             "non_susceptible_classes_count": 0,
-            "classification_basis": "Pre-culture empiric mode — awaiting phenotypic AST confirmation",
+            "classification_basis": "Pre-culture empiric mode: awaiting phenotypic AST confirmation",
         }
 
     pathogen = str(record.get("pathogen") or "").lower()

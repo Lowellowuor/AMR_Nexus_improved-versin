@@ -1037,7 +1037,7 @@ def seed_reference_data(conn: sqlite3.Connection) -> None:
             ("lr_nrb", "Nairobi", "Kenyatta National Hospital Micro Lab", month, "operational", 1, json.dumps([]), "Full VITEK 2 & disk panel operational.", "system", now),
             ("lr_mba", "Mombasa", "Coast General Teaching & Referral", month, "operational", 1, json.dumps([]), "Routine blood & urine AST operational.", "system", now),
             ("lr_ksm", "Kisumu", "Jaramogi Oginga Odinga TRH", month, "low_stock" if demo else "operational", 1, json.dumps(["Meropenem"] if demo else []), "Low Meropenem 10ug disk reserve; replenishment requested." if demo else "Operational.", "system", now),
-            ("lr_grs", "Garissa", "Garissa County Referral Lab", month, "stockout" if demo else "operational", 0 if demo else 1, json.dumps(["Meropenem", "Ceftriaxone"] if demo else []), "Cephalosporin & carbapenem disk stockout — 0% resistance reflects untested blind spot." if demo else "Operational.", "system", now),
+            ("lr_grs", "Garissa", "Garissa County Referral Lab", month, "stockout" if demo else "operational", 0 if demo else 1, json.dumps(["Meropenem", "Ceftriaxone"] if demo else []), "Cephalosporin & carbapenem disk stockout. 0% resistance reflects an untested blind spot." if demo else "Operational.", "system", now),
             ("lr_nyr", "Nyeri", "Nyeri County Referral Lab", month, "operational", 1, json.dumps([]), "Routine AST panel active.", "system", now),
         ]
         conn.execute("BEGIN IMMEDIATE")

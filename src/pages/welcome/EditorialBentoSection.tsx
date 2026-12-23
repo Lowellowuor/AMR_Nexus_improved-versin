@@ -13,7 +13,7 @@ import {
 import collabIllustration from '@/src/assets/images/bento_clinical_collab_1797950710322.jpg';
 import astIllustration from '@/src/assets/images/bento_ast_stewardship_1797950709932.jpg';
 import oneHealthMapIllustration from '@/src/assets/images/bento_onehealth_map_1797950711973.jpg';
-import awareClinicianIllustration from '@/src/assets/images/bento_aware_clinician_1797950711392.jpg';
+import kenyaNetworkIllustration from '@/src/assets/images/kenya_counties_network_1798043140021.jpg';
 import { useAuth } from '@/src/hooks/useAuth';
 
 export function EditorialBentoSection() {
@@ -183,17 +183,18 @@ export function EditorialBentoSection() {
                 47 Counties connected
               </h3>
               <p className="font-editorial-body text-sm text-[#EDF2E9] leading-relaxed">
-                TRIPOD+AI calibrated pre-AST scoring, CLSI M39 antibiograms, and offline PWA sync.
+                Early resistance risk scoring, deduplicated CLSI M39 antibiograms, and offline sync
+                when clinic internet drops.
               </p>
             </div>
 
             <div className="space-y-4">
               <div className="aspect-[16/9] w-full overflow-hidden rounded-[18px] bg-[#E5F0EA]">
                 <img
-                  src={awareClinicianIllustration}
-                  alt="Kenyan clinician reviewing antibiotic stewardship recommendations on a tablet."
+                  src={kenyaNetworkIllustration}
+                  alt="Stylized map of Kenya showing connected county surveillance sites linked across the national network."
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-top mix-blend-multiply"
+                  className="w-full h-full object-cover object-center"
                 />
               </div>
 

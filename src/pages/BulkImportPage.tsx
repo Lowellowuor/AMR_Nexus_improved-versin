@@ -254,12 +254,12 @@ function DryRunPreviewBox({ preview, label }: { preview: InteropDryRunResult; la
             <tbody className="divide-y divide-[var(--border-primary)]">
               {preview.preview_items.map((item, idx) => (
                 <tr key={`${item.patient_id_hash || idx}-${idx}`}>
-                  <td className="py-1.5 pr-2 font-mono">{item.patient_id_hash || '—'}</td>
-                  <td className="py-1.5 pr-2">{item.county || '—'}</td>
-                  <td className="py-1.5 pr-2 italic">{item.pathogen || '—'}</td>
-                  <td className="py-1.5 pr-2">{item.specimen_type || '—'}</td>
+                  <td className="py-1.5 pr-2 font-mono">{item.patient_id_hash || 'N/A'}</td>
+                  <td className="py-1.5 pr-2">{item.county || 'N/A'}</td>
+                  <td className="py-1.5 pr-2 italic">{item.pathogen || 'N/A'}</td>
+                  <td className="py-1.5 pr-2">{item.specimen_type || 'N/A'}</td>
                   <td className="py-1.5 font-mono">
-                    {item.antibiotic_tested || '—'}: <strong>{item.sir_result || '—'}</strong>
+                    {item.antibiotic_tested || 'N/A'}: <strong>{item.sir_result || 'N/A'}</strong>
                   </td>
                 </tr>
               ))}
@@ -588,7 +588,7 @@ export function BulkImportPage() {
                 {rows.map((r) => (
                   <tr key={r.rowNumber}>
                     <td className="py-2 pr-3 font-mono tabular-nums">{r.rowNumber}</td>
-                    <td className="py-2 pr-3 font-mono">{r.patient_id_hash || '—'}</td>
+                    <td className="py-2 pr-3 font-mono">{r.patient_id_hash || 'N/A'}</td>
                     <td className="py-2 pr-3">
                       {r.county} · {r.sector} · {r.specimen_type}
                     </td>

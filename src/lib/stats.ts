@@ -30,6 +30,6 @@ export function wilsonInterval(positives: number, total: number, z = 1.959964): 
 }
 
 export function formatPercent(value: number, decimals = 1): string {
-  if (!Number.isFinite(value)) return '—';
+  if (!Number.isFinite(value)) return 'N/A';
   return `${value.toFixed(decimals)}%`;
 }

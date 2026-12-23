@@ -278,7 +278,7 @@ export function LabQueuePage() {
     if (!completeItem) return;
     if (hasCriticalClsiFlag && !overrideClsiHold) {
       pushToast({
-        title: 'Critical CLSI/EUCAST alert detected — verify repeat testing or tick the override checkbox.',
+        title: 'Critical CLSI/EUCAST alert detected. Verify repeat testing or check the override box.',
         tone: 'warning',
       });
       return;

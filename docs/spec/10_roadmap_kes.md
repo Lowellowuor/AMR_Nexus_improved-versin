@@ -1,11 +1,11 @@
-# 10 — Phased Delivery Roadmap & KES Cost Estimates
+# 10: Phased Delivery Roadmap & KES Cost Estimates
 
 > **Authority Trace:** Prioritizes patient safety, data integrity, auditability, offline reliability, and data protection ahead of feature expansion.
 
 ## 1. Estimation Basis & Assumptions
 
 - **Currency:** Kenyan Shillings (**KES**), rounded planning bands.
-- **Rate Assumptions:** Typical Kenya senior/mid-level engineering & clinical advisory contracting bands (2025–2026) — blended ~**KES 28,000 – 34,000 / person-day** (reflecting ~1 Principal/Tech Lead, 2 Backend FastAPI/Postgres/Interop engineers, 1–2 Frontend PWA engineers, 1 QA/DevOps engineer, 0.25–0.5 ML engineer, plus part-time Clinical Microbiologist, AMS, and DPO advisors).
+- **Rate Assumptions:** Typical Kenya senior/mid-level engineering & clinical advisory contracting bands (2025–2026), blended around ~**KES 28,000 – 34,000 / person-day** (reflecting ~1 Principal/Tech Lead, 2 Backend FastAPI/Postgres/Interop engineers, 1–2 Frontend PWA engineers, 1 QA/DevOps engineer, 0.25–0.5 ML engineer, plus part-time Clinical Microbiologist, AMS, and DPO advisors).
 - **Exclusions:** Field tablet hardware, SMS gateway airtime/credits, formal external legal/regulatory certification fees, licensed CLSI/EUCAST subscription fees (**OQ-3**), and county staff training travel/per diems.
 
 ## 2. Phased Delivery Plan

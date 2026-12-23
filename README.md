@@ -27,7 +27,7 @@ AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, 
 
 ## Architecture Overview
 
-AMR Nexus cleanly separates the **React/PWA Frontend Tier** from the **Python 3.11 Surveillance & ML REST API** across an explicit HTTP/JSON contract (`Authorization: Bearer <jwt>` + strict CORS allowlisting). Both tiers can run on completely independent processes, VMs, CDN/Nginx hosts, or containers—or behind the included Node.js gateway (`server.ts`) for single-port deployments.
+AMR Nexus cleanly separates the **React/PWA Frontend Tier** from the **Python 3.11 Surveillance & ML REST API** across an explicit HTTP/JSON contract (`Authorization: Bearer <jwt>` + strict CORS allowlisting). Both tiers can run on completely independent processes, VMs, CDN/Nginx hosts, or containers, or behind the included Node.js gateway (`server.ts`) for single-port deployments.
 
 ```text
 +-------------------------------------------------------------------+
@@ -87,7 +87,7 @@ Verify the following tools are installed on macOS, Linux, or Windows (WSL2 recom
 | **Node.js & npm** | Node `>= 20.x` (tested on `22.x`), npm `>= 10` | Compiles React 19 + TypeScript + Vite SPA, runs frontend tests (`tsx`), and optional gateway | `node -v && npm -v` |
 | **Python** | Python `>= 3.11` (with built-in `sqlite3`) | Runs the standalone backend REST API, ML engine, and backend `unittest` suite (**zero external `pip` packages required**) | `python3 --version` |
 | **Free Ports** | `8001` (Backend API), `3000` (Frontend) | Default ports for decoupled backend (`8001`) and frontend (`3000`) or `5173` in split CORS mode | `lsof -i :3000 -i :8001` |
-| **Disk & Memory** | `>= 512 MB` RAM, `>= 300 MB` free disk | Stores `node_modules`, Vite build artifacts, and WAL SQLite data/backups | — |
+| **Disk & Memory** | `>= 512 MB` RAM, `>= 300 MB` free disk | Stores `node_modules`, Vite build artifacts, and WAL SQLite data/backups | - |
 | **Docker** *(optional)* | Docker Engine `24+` + Compose v2 | Only required if running isolated production containers (`docker compose up`) | `docker compose version` |
 
 ### 2. Configure Environment & Dependencies

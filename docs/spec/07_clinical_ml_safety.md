@@ -1,4 +1,4 @@
-# 07 — Clinical Safety, Breakpoint Governance & ML Governance Checklist
+# 07: Clinical Safety, Breakpoint Governance & ML Governance Checklist
 
 > **Authority Trace:** `[CLSI/EUCAST]` breakpoint & expert-rule standards · `[AWaRe]` classification & cascade reporting · `[FAIR/AI]` reproducibility, interpretability, external validation, model cards, error-cost analysis · `[OHAMRS]` strict One Health sector separation.  
 > **Hard Boundary:** Zero breakpoint thresholds, clinical dosing rules, intrinsic-resistance tables, or legal claims are invented here. Every clinical value and threshold requires sign-off from authorized microbiology / AMS reviewers (**OQ-3, OQ-7**).
@@ -12,7 +12,7 @@
   - Separate scopes enforced via DB constraint: `human_clinical` · `vet_clinical` · `ecoff`.
   - **PROHIBITED:** Falling back from `Animal` or `Environment` isolates to human clinical breakpoints (fixes current defect in `backend/services/clsi_rules.py:101–125`).
   - When no approved `vet_clinical` or `ecoff` entry exists, return `interpreted_sir: null`, `status: 'unmapped_quarantined'`, and code `NO_APPROVED_VET_OR_ECOFF_BREAKPOINT`.
-- [ ] **Explicit category semantics:** Model `S/I/R`, `S/SIE/R` (EUCAST Susceptible, Increased Exposure), `SDD`, `WT/NWT` (ECOFF), and `no_susceptible_category` explicitly in schema — remove numeric hacks (`64.1`, `4.1`, `2.1`, `0.001`, `zone_s_ge: 50.0`).
+- [ ] **Explicit category semantics:** Model `S/I/R`, `S/SIE/R` (EUCAST Susceptible, Increased Exposure), `SDD`, `WT/NWT` (ECOFF), and `no_susceptible_category` explicitly in schema. Remove numeric hacks (`64.1`, `4.1`, `2.1`, `0.001`, `zone_s_ge: 50.0`).
 - [ ] **Zero silent defaulting:** Unparseable, missing, or unmapped AST values must **never** default to `R`, `I`, or `S`. Quarantine and route to `lab_queue` for manual microbiology review.
 - [ ] **Dual-approval release workflow:**
   1. `draft`: authored from licensed source (by `ADM` or reference lab curator).
@@ -20,7 +20,7 @@
   3. `under_review`: immutable diff summary presented to reviewers.
   4. `approved`: requires **both** `micro_approver` (Clinical Microbiologist) **and** `ams_approver` (AMS Lead) with step-up MFA. `system_admin` alone cannot approve.
   5. Signed bundle generated (SHA-256 checksum + Ed25519 signature) and published to `/api/v1/breakpoints/bundle`.
-- [ ] **Single source of truth:** Delete authoritative rule tables from `src/lib/clsiRules.ts` and `src/lib/standards.ts`. Frontend offline preview uses only the signed read-only bundle clearly tagged **`"Offline Provisional — Server Re-Verification Required"`**.
+- [ ] **Single source of truth:** Delete authoritative rule tables from `src/lib/clsiRules.ts` and `src/lib/standards.ts`. Frontend offline preview uses only the signed read-only bundle clearly tagged **`"Offline Provisional: Server Re-Verification Required"`**.
 - [ ] **No blank-override pre-fill on bench intake:** Remove `default_sir` pre-population in `src/pages/LabQueuePage.tsx:56` so technicians record actual observed values without anchoring bias.
 
 ## 2. Clinical Decision Support & One Health Safety Controls
@@ -32,7 +32,7 @@
   - Label tested AST panel distribution clearly as *diagnostic panel mix*, never as *antibiotic consumption* (`[AWaRe]`).
 - [ ] **Intrinsic resistance display:** For `n = 0` intrinsic-resistance cells in antibiograms, suppress `%S` / display `"Intrinsic R (n=0)"` rather than implying measured `0.0%` susceptibility.
 - [ ] **Mandatory framing & provenance:** Every guidance screen, pre-AST prediction card, and exported PDF displays:
-  - Persistent banner: **`"Decision support only — not a diagnosis or autonomous prescription. Final clinical management requires review by a licensed clinician."`**
+  - Persistent banner: **`"Decision support only. Not a diagnosis or autonomous prescription. Final clinical management requires review by a licensed clinician."`**
   - Visible `breakpoint_version`, `antibiogram_snapshot_id` (`dedup_profile`, date window, `n`), `model_version` (or `Deterministic fallback`), and `human_review_required: true`.
 - [ ] **Human-in-the-loop gate & overrides:**
   - Critical AST flags (`INTRINSIC_RESISTANCE_CONFLICT`, `RARE_PHENOTYPE_VRSA`, `BREAKPOINT_INTERPRETATION_MISMATCH`, `RULE_VERSION_DRIFT_REVIEW`) hold release pending lab verification.
@@ -56,8 +56,8 @@
   - Model scope, `model_id`, `training_lineage_hash`, `feature_schema_version`, `synthetic_weight`, `training_cutoff_date`.
   - Discrimination & calibration: **AUROC, AUPRC, Brier score, calibration slope/intercept, ECE**, plus IPW verification-bias-adjusted metrics.
   - **Subgroup fairness** across county, sector, facility tier, age band (`<5`, `5–64`, `65+`), and sex.
-  - **Error-cost analysis:** Syndrome-specific false-negative vs false-positive cost ratios and chosen thresholds (clinical sign-off required — **OQ-7**).
+  - **Error-cost analysis:** Syndrome-specific false-negative vs false-positive cost ratios and chosen thresholds (clinical sign-off required, **OQ-7**).
   - Known failure modes, non-causal SHAP notice, and intended/prohibited use statements.
 - [ ] **Model registry, pinning & rollback:** Replace `backend/ml/registry.json` with `model_versions` DB table + immutable object storage URI + `artifact_sha256`. Active model pinned at service boot; promotion requires **dual approval** (`system_admin` + `ml_clinical_approver`) + MFA + passing gates. Rollback to prior `archived` artifact completes in `< 1 min` with audit log.
-- [ ] **Hard ban on auto-training in serving path:** Remove `train_and_save_model()` call from `backend/ml/predictor.py:36–50`. On missing/corrupt/bad-checksum artifact: return `source: "fallback"`, `fallback_reason`, display `"ML unavailable — conservative guideline fallback only"`, and fire critical ops alert.
+- [ ] **Hard ban on auto-training in serving path:** Remove `train_and_save_model()` call from `backend/ml/predictor.py:36–50`. On missing/corrupt/bad-checksum artifact: return `source: "fallback"`, `fallback_reason`, display `"ML unavailable. Using conservative guideline fallback only"`, and fire critical ops alert.
 - [ ] **Drift & post-deployment monitoring:** Weekly async `ml_worker` job computes PSI on pathogen mix, specimen mix, county volume, and missingness, plus rolling calibration against newly confirmed lab outcomes; triggers `ML_DRIFT_ALERT_TRIGGERED` when thresholds (**OQ-7**) are crossed.

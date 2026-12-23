@@ -195,7 +195,7 @@ def hydrate_pathogen(row: sqlite3.Row) -> dict[str, Any]:
         bppl_phenotype = "3GC-R & CRE Enterobacterales"
         bppl_tier = "Critical"
     elif "pseudomonas" in name_l:
-        bppl_phenotype = "CRPA (Carbapenem-resistant P. aeruginosa — moved to High in 2024)"
+        bppl_phenotype = "CRPA (Carbapenem-resistant P. aeruginosa, moved to High in 2024)"
         bppl_tier = "High"
     elif "staphylococcus" in name_l:
         bppl_phenotype = "MRSA (Methicillin-resistant S. aureus)"
@@ -1362,7 +1362,7 @@ def build_clinical_guidance(
             aware_first = "Access / Watch"
             avoid_agent = "Routine Carbapenem empiric use without prior ESBL/CRE risk"
         options_seed = [
-            ("Amikacin", "Access", "Systemic bacteraemia — verify CrCl / TDM"),
+            ("Amikacin", "Access", "Systemic bacteraemia: verify CrCl / TDM"),
             ("Piperacillin-Tazobactam", "Watch", "Broad Gram-negative empiric cover pending culture"),
             ("Meropenem", "Watch", "Reserve for ESBL / septic shock"),
             ("Ceftriaxone", "Watch", "High 3GC resistance in ICU/hospital onset"),
@@ -1471,7 +1471,7 @@ def build_clinical_guidance(
         "stockout_agents": antibiogram_data.get("stockout_agents", []),
         "escalation_note": (
             f"{county} County shows elevated MDR burden ({mdr_rate}% across n={isolates_n} isolates)"
-            + ("; Carbapenemase positive — escalate to IPC & ID immediately." if carb_pos else "; ESBL risk active — obtain paired cultures before empirical therapy and review at 48h." if esbl_pos else ". Obtain paired cultures before starting empirical therapy and review at 48 hours.")
+            + ("; Carbapenemase positive. Escalate to IPC and ID immediately." if carb_pos else "; ESBL risk active. Obtain paired cultures before empirical therapy and review at 48 hours." if esbl_pos else ". Obtain paired cultures before starting empirical therapy and review at 48 hours.")
             if high_burden
             else f"{county} County MDR rate ({mdr_rate}%, n={isolates_n}) supports Access-first empirical stewardship pending culture."
         ),

@@ -47,7 +47,7 @@ export function buildWelcomeSearchIndex(): WelcomeSearchItem[] {
   for (const term of WELCOME_CONTENT.aboutAmr.glossary) {
     items.push({
       id: `gls-${term.id}`,
-      title: `${term.term} — ${term.fullForm}`,
+      title: `${term.term}: ${term.fullForm}`,
       summary: term.definition,
       category: 'Glossary',
       route: `/welcome/one-health?term=${encodeURIComponent(term.id)}#about-amr`,

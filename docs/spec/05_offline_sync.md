@@ -1,4 +1,4 @@
-# 05 — Offline-First & Field-Capture Sync Specification
+# 05: Offline-First & Field-Capture Sync Specification
 
 > **Authority Trace:** `[CSDB]` reliable site-to-central capture & feedback · `[OHAMRS]` remote Kenyan county/field facility realities · `[CLSI/EUCAST]` backend single source of truth with signed provisional offline cache · `[GLASS]` duplicate-safe longitudinal linkage.
 
@@ -6,8 +6,8 @@
 
 - **Browser Database:** IndexedDB `amr_nexus_offline_v2` (no clinical or sampling-site data ever stored in `localStorage` or `sessionStorage`).
 - **Object Stores:**
-  1. `outbox` — `keyPath: 'local_id'`; indexes: `by_owner_status(owner_user_id, sync_status)`, `by_next_retry(next_retry_at)`, `by_idempotency(idempotency_key)` *(unique)*.
-  2. `ref_cache` — `keyPath: 'cache_key'`; stores signed read-only breakpoint/organism/antimicrobial bundle, site catalog, and `server_time_offset_ms`.
+  1. `outbox`: `keyPath: 'local_id'`; indexes: `by_owner_status(owner_user_id, sync_status)`, `by_next_retry(next_retry_at)`, `by_idempotency(idempotency_key)` *(unique)*.
+  2. `ref_cache`: `keyPath: 'cache_key'`; stores signed read-only breakpoint/organism/antimicrobial bundle, site catalog, and `server_time_offset_ms`.
 
 ## 2. Outbox Item Schema
 
@@ -44,7 +44,7 @@
 
 - **CRITICAL FIX (replaces `AuthContext.tsx:153,167`):** Normal `logout()`, `logoutAll()`, or JWT expiry **MUST NEVER delete unsynced records**. It wipes in-memory keys (locking the queue) and displays: `"N encrypted unsynced record(s) safely retained for <user>."`
 - Only an explicit, typed-confirmation **Owner/Admin Secure Wipe** (audited once online) may purge unsynced local records.
-- **Offline grace window:** Offline capture permitted up to **72 hours** (default proposal — confirm **OQ-4**) after the last successful online authentication, with a **15-minute idle PIN lock**. Once the grace window expires, the queue becomes locked read-only until online re-authentication succeeds.
+- **Offline grace window:** Offline capture permitted up to **72 hours** (default proposal, pending **OQ-4**) after the last successful online authentication, with a **15-minute idle PIN lock**. Once the grace window expires, the queue becomes locked read-only until online re-authentication succeeds.
 
 ## 5. Sync Transport, Retry, Backoff & Partial Batch Safety
 
@@ -58,7 +58,7 @@
 ## 6. Duplicate Prevention & Conflict Resolution
 
 - **Transport-level dedupe:** Server checks `UNIQUE(offline_queue_items.idempotency_key)`. Replay returns `outcome: "duplicate"` + existing `server_entity_id`; client marks `synced`.
-- **Clinical natural-key warning:** If a *different* `idempotency_key` matches `(subject_token, specimen_type_code, collection_date, site_id)`, server **accepts** the record and flags `POSSIBLE_DUPLICATE_REVIEW` in `lab_queue` — never silently drops a clinical specimen.
+- **Clinical natural-key warning:** If a *different* `idempotency_key` matches `(subject_token, specimen_type_code, collection_date, site_id)`, server **accepts** the record and flags `POSSIBLE_DUPLICATE_REVIEW` in `lab_queue`: never silently drops a clinical specimen.
 - **Mutable record conflicts (`site_readiness`, `lab_event`):** Optimistic concurrency via `base_server_version`. Mismatch returns `outcome: "conflict"` with `{ server_version, server_snapshot, diff_fields }`. **No silent last-write-wins:** user resolves explicitly in Sync Drawer (*Keep Server*, *Re-apply Mine*, or *Merge Fields*), writing `SYNC_CONFLICT_RESOLVED` to `audit_logs`.
 
 ## 7. Clock-Skew Handling
@@ -69,7 +69,7 @@
 
 ## 8. Breakpoint & Model Version Drift While Offline
 
-- Offline client previews AST using the signed read-only `ref_cache` bundle, prominently badged **`"Offline Provisional — Server Re-Verification Required"`**.
+- Offline client previews AST using the signed read-only `ref_cache` bundle, prominently badged **`"Offline Provisional: Server Re-Verification Required"`**.
 - On sync, the server **always re-interprets raw MIC/zone values** under the **currently approved active breakpoint bundle**:
   - Persists both `device_rule_version` and `active_rule_version`.
   - If `interpreted_sir` differs from the offline provisional call: sets `rule_drift_flagged = true`, routes isolate to `lab_queue` (`RULE_VERSION_DRIFT_REVIEW`), and emits `RULE_VERSION_DRIFT_FLAGGED` audit event.
@@ -80,7 +80,7 @@
 
 | State | Banner Text & Visual Tone | Available User Actions |
 |---|---|---|
-| Online, queue empty | Subtle/hidden synced state | — |
+| Online, queue empty | Subtle/hidden synced state | - |
 | Offline, queue > 0 | Warning: `"Offline draft mode · N encrypted record(s) queued"` | Open Sync Drawer; view provisional badge notice |
 | Syncing | Neutral: `"Syncing X of Y records..."` | View live per-item progress |
 | Partial error / conflict | Critical/Warning: `"K record(s) need attention (C conflict, E error)"` | Edit failed `422` fields & retry; resolve conflict diff; owner-only audited CSV backup |

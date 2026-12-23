@@ -1,4 +1,4 @@
-# AMR Nexus — System, Database, Clinical Standards & ML Architecture
+# AMR Nexus: System, Database, Clinical Standards & ML Architecture
 
 This document covers the internal engineering architecture of AMR Nexus across the React/PWA frontend, Express reverse-proxy gateway (and Node fallback runtime), Python 3.11 API server, WAL-mode SQLite persistence layer, clinical/biostatistical engines, and explainable Machine Learning pipeline.
 

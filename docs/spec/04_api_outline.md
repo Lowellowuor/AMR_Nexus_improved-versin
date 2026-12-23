@@ -1,4 +1,4 @@
-# 04 — OpenAPI Endpoint Outline & Core Schemas (`/api/v1`)
+# 04: OpenAPI Endpoint Outline & Core Schemas (`/api/v1`)
 
 > **Authority Trace:** `[CSDB]` standardized REST API, pagination, auditing, access control · `[GLASS]` `[WHONET]` `[CLSI/EUCAST]` `[AWaRe]` `[FAIR/AI]` `[OHAMRS]`.
 
@@ -33,14 +33,14 @@
 ### 2.1 System & Auth
 | Method & Path | Mode | Request Schema | Response Schema / Status |
 |---|---|---|---|
-| `GET /health`, `GET /ready` | Sync | — | `200 { status, db, redis, active_model_id, model_checksum_ok, active_breakpoint_version }` |
-| `GET /standards/active` | Sync | — | `200 { standards[], active_breakpoint_versions[], active_model_id, aware_edition }` |
+| `GET /health`, `GET /ready` | Sync | - | `200 { status, db, redis, active_model_id, model_checksum_ok, active_breakpoint_version }` |
+| `GET /standards/active` | Sync | - | `200 { standards[], active_breakpoint_versions[], active_model_id, aware_edition }` |
 | `POST /auth/login` | Sync | `{ email, password } \| { oidc_code, code_verifier }` | `200 { access_token, expires_in: 900, mfa_required, user, permissions[] }` + `HttpOnly` refresh cookie |
 | `POST /auth/mfa/verify` | Sync | `{ challenge_id, code }` | `200 { access_token, expires_in: 900, user, permissions[] }` |
 | `POST /auth/refresh` | Sync | Refresh cookie | `200 { access_token, expires_in: 900 }` (rotates cookie; detects reuse) |
-| `POST /auth/logout` | Sync | — | `204` (revokes session token; **never** clears client offline outbox) |
-| `POST /auth/logout-all` | Sync | — | `204` (increments `token_version`) |
-| `GET /auth/me` | Sync | — | `200 { user, roles[], permissions[], county_code, facility_id, offline_policy }` |
+| `POST /auth/logout` | Sync | - | `204` (revokes session token; **never** clears client offline outbox) |
+| `POST /auth/logout-all` | Sync | - | `204` (increments `token_version`) |
+| `GET /auth/me` | Sync | - | `200 { user, roles[], permissions[], county_code, facility_id, offline_policy }` |
 
 ### 2.2 Sampling Sites & Offline Sync
 | Method & Path | Mode | Request Schema | Response Schema / Status |
@@ -50,7 +50,7 @@
 | `PATCH /sites/{id}` | Sync | `If-Match` + partial fields | `200` updated Site or `409 Conflict` |
 | `POST /sites/{id}/readiness` | Sync | `If-Match` + `{ reporting_month, status, culture_media_ok, missing_agent_ids[], notes }` | `200/201` Readiness report |
 | `POST /sync/batches` | Sync | `{ device_id, client_app_version, client_rule_version, client_model_version, items[<=25] }` | `200 { batch_id, server_time, active_rule_version, active_model_version, results[] }` |
-| `GET /sync/batches/{id}` | Sync | — | `200` batch receipt + item outcomes |
+| `GET /sync/batches/{id}` | Sync | - | `200` batch receipt + item outcomes |
 
 *Sync batch item outcome shape:*
 ```json
@@ -75,7 +75,7 @@
 | `POST /lab-queue/{id}/{acknowledge\|assign\|escalate\|complete\|reject}` | Sync | `complete`: verified `ast_panel[]` (no blank guesses); `reject`: `{ reason_code, note }` | `200` updated item + audit event |
 | `POST /lab-queue/bulk-confirm` | Async | `{ item_ids[], reason_code? }` | `202 { job_id, status_url }` |
 | `POST /imports/bulk` | Sync dry-run / Async | Multipart/JSON `{ format: 'csv'\|'whonet'\|'fhir', dry_run, content }` | `200` preview (`<=250` rows, `dry_run=true`) OR `202 { job_id, status_url }` |
-| `GET /jobs/{job_id}` | Sync | — | `200 { job_id, status, progress_pct, counts: { total, imported, duplicate, quarantined, failed }, error_report_url }` |
+| `GET /jobs/{job_id}` | Sync | - | `200 { job_id, status, progress_pct, counts: { total, imported, duplicate, quarantined, failed }, error_report_url }` |
 
 ### 2.4 Guidance, Predictions, Clinical Overrides & Model Registry
 | Method & Path | Mode | Request Schema | Response Schema / Status |
@@ -83,7 +83,7 @@
 | `POST /guidance` | Sync | `{ syndrome, sector, county_code, specimen_type_code, organism_code?, esbl_flag, carbapenemase_flag, renal_impairment, pregnancy_lactation, penicillin_allergy, fq_intolerance, age_years?, ward_type?, prior_abx_90d? }` | `200 { decision_support_disclaimer, human_review_required: true, breakpoint_version, antibiogram_snapshot_id, dedup_profile, model_version, source, conformal_abstain, options[], exclusions[], uncertainty_warning? }` |
 | `POST /predictions` | Sync | Pre-AST features **only** (rejects post-AST fields `422`) | `201 { id, mdr_probability, mdr_flag, conformal_set[], conformal_abstain, anomaly_score, shap_contributions[], agent_susceptibilities[], model_version, source, fallback_reason?, human_review_required: true }` |
 | `POST /clinical-overrides` | Sync | `Idempotency-Key` + `{ target_type, target_id, original_value, override_value, reason_code, rationale }` | `201` immutable override receipt |
-| `GET /models`, `GET /models/{id}` | Sync | — | `200` full Model Card JSON (metrics, `synthetic_weight`, lineage hash, subgroup fairness, error-cost curve) |
+| `GET /models`, `GET /models/{id}` | Sync | - | `200` full Model Card JSON (metrics, `synthetic_weight`, lineage hash, subgroup fairness, error-cost curve) |
 | `POST /models/retrain` | Async | `{ reason, dataset_cutoff_date }` | `202 { job_id, status_url }` |
 | `POST /models/{id}/promote` | Sync | Step-up MFA + dual-approval ticket `{ second_approver_id, justification }` | `200` activated model metadata |
 | `POST /models/{id}/rollback` | Sync | Step-up MFA + `{ reason }` | `200` restored archived model |

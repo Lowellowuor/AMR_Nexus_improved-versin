@@ -498,7 +498,7 @@ export function PredictPage() {
           lines: [
             `Pathogen: ${result.pathogen} | Specimen: ${result.specimen_type} | Sector: ${result.sector}`,
             `Facility: ${result.facility_name} (${result.sub_county}, ${result.county})`,
-            `Antibiotic Tested: ${result.antibiotic_tested} (${result.antibiotic_class}) — S/I/R Result: ${result.sir_result}`,
+            `Antibiotic Tested: ${result.antibiotic_tested} (${result.antibiotic_class}) | S/I/R Result: ${result.sir_result}`,
           ],
         },
         {
@@ -828,9 +828,9 @@ export function PredictPage() {
                         S / I / R Susceptibility Result *
                       </label>
                       <select id="sir_result" {...register('sir_result')} className={inputClass}>
-                        <option value="R">R — Resistant</option>
-                        <option value="I">I — Intermediate</option>
-                        <option value="S">S — Susceptible</option>
+                        <option value="R">R: Resistant</option>
+                        <option value="I">I: Intermediate</option>
+                        <option value="S">S: Susceptible</option>
                       </select>
                     </div>
                   </>
@@ -1532,7 +1532,7 @@ export function PredictPage() {
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       {result.conformal_abstain
-                        ? 'Split-Conformal Uncertainty Set {MDR, Non-MDR} (90% marginal coverage): covariate uncertainty or borderline probability warrants automated abstention — defer de-escalation until phenotypic AST completes.'
+                        ? 'Uncertainty set {MDR, Non-MDR} (90% marginal coverage): the estimate is too uncertain to call either way, so wait for phenotypic AST before de-escalating.'
                         : 'Borderline probability (0.35–0.65). Recommend culture-directed therapy and confirm with full phenotypic susceptibility testing before changing regimen.'}
                     </span>
                   </div>

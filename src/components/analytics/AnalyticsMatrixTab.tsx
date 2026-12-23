@@ -451,7 +451,7 @@ export function AnalyticsMatrixTab({
                         if (!cell || cell.total_n === 0) {
                           return (
                             <td key={abx} className="px-2 py-2 text-center font-mono tabular-nums text-[var(--text-muted)]">
-                              —
+                              N/A
                             </td>
                           );
                         }

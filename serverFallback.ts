@@ -2467,7 +2467,7 @@ export function createFallbackApiHandler() {
           artifact.verification_bias_note ||
           'Lab-confirmed outcomes disproportionately represent flagged/critical isolates; track inverse-probability weighted performance alongside 8% verification-bias random low-risk audit sampling.',
         intended_use:
-          'Strictly pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only — never replaces culture & AST.',
+          'Pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only. It never replaces culture and AST.',
       });
       return;
     }

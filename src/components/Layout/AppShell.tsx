@@ -281,7 +281,7 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Main Content Column — scrolls natively with the window */}
+      {/* Main Content Column: scrolls natively with the window */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header
           data-app-topbar="true"

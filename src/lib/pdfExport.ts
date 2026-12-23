@@ -20,7 +20,7 @@ export async function exportClinicalPdf(options: PdfExportOptions): Promise<void
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.text(`AMR Nexus — ${options.title}`, margin, y);
+  doc.text(`AMR Nexus: ${options.title}`, margin, y);
   y += 6;
 
   doc.setFont('helvetica', 'normal');

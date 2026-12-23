@@ -6,7 +6,7 @@ import { WelcomeHeader } from '@/src/pages/welcome/WelcomeHeader';
 export function PrivacyPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    document.title = 'Privacy & Data Protection Notice — AMR Nexus';
+    document.title = 'Privacy & Data Protection Notice | AMR Nexus';
   }, []);
 
   return (

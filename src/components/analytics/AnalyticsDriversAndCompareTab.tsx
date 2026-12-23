@@ -308,7 +308,7 @@ export function AnalyticsDriversSection({
                 <span>
                   Spearman rho:{' '}
                   <strong className="font-mono text-[var(--text-primary)]">
-                    {amu.spearman?.rho !== null && amu.spearman?.rho !== undefined ? amu.spearman.rho.toFixed(2) : '—'}
+                    {amu.spearman?.rho !== null && amu.spearman?.rho !== undefined ? amu.spearman.rho.toFixed(2) : 'N/A'}
                   </strong>
                 </span>
                 {amu.spearman?.ci_low !== null && amu.spearman?.ci_low !== undefined && (

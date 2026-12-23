@@ -144,7 +144,7 @@ export function ReportsPage() {
   const handleExportArchiveSnapshot = async (item: ReportArchiveItem) => {
     const metrics = Array.isArray(item.summary?.headline_metrics)
       ? (item.summary.headline_metrics as Array<{ label: string; value: string }>).map((m) => `${m.label}: ${m.value}`)
-      : [`MDR Rate: ${String(item.summary?.mdr_rate ?? '—')}%`, `Total Isolates: ${String(item.summary?.total_isolates ?? '—')}`];
+      : [`MDR Rate: ${String(item.summary?.mdr_rate ?? 'N/A')}%`, `Total Isolates: ${String(item.summary?.total_isolates ?? 'N/A')}`];
     const findings = Array.isArray(item.summary?.key_findings)
       ? (item.summary.key_findings as string[])
       : ['Archived surveillance snapshot retrieved from repository.'];

@@ -225,7 +225,7 @@ export function DashboardRoutePage() {
             {dashboardTitle}
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Pre-AST decision support — confirm definitive therapy with CLSI/EUCAST culture and susceptibility testing.
+            Pre-AST decision support only. Confirm definitive therapy with CLSI/EUCAST culture and susceptibility testing.
           </p>
         </div>
 
