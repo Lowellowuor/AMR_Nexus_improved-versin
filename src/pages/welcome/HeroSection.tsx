@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { Activity, ArrowRight, BookOpen, Bug, Building2, Clock, MapPin } from 'lucide-react';
 import { apiClient } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import heroIllustration from '@/src/assets/images/hero_scientist_window_1797950709666.jpg';
@@ -49,8 +49,9 @@ export function HeroSection() {
         <div className="flex justify-end mb-6 lg:mb-4">
           <div className="inline-flex items-center gap-2 text-xs text-[#6B6159]">
             <span>Supervised by</span>
-            <span className="font-editorial font-bold text-[#1E3A5F] tracking-tight border border-[#1E3A5F]/25 bg-white/80 px-2 py-0.5 rounded-sm">
-              MoH Kenya
+            <span className="inline-flex items-center gap-1.5 font-editorial font-bold text-[#1E3A5F] tracking-tight border border-[#1E3A5F]/25 bg-white/80 px-2.5 py-0.5 rounded-sm">
+              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>MoH Kenya</span>
             </span>
           </div>
         </div>
@@ -74,9 +75,10 @@ export function HeroSection() {
             <div className="pt-2 flex flex-wrap items-center gap-4">
               <a
                 href="#highlights"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#4E693F] hover:bg-[#3F5732] text-[#FAF6F2] px-7 py-3 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#4E693F] hover:bg-[#3F5732] text-[#FAF6F2] px-7 py-3 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
               >
-                Read more
+                <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Read more</span>
               </a>
 
               <Link
@@ -88,25 +90,35 @@ export function HeroSection() {
               </Link>
             </div>
 
-            <div className="pt-4 border-t border-[#E8DFD6] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#6B6159] font-mono tabular-nums">
-              <span>{snapshot.counties}</span>
-              <span aria-hidden="true">·</span>
+            <div className="pt-4 border-t border-[#E8DFD6] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#6B6159] font-mono tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-[#4E693F] shrink-0" aria-hidden="true" />
+                <span>{snapshot.counties}</span>
+              </span>
               {reportingCount !== null ? (
-                <span>
-                  {reportingCount} {snapshot.reportingSites.toLowerCase()}
+                <span className="inline-flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5 text-[#4E693F] shrink-0" aria-hidden="true" />
+                  <span>
+                    {reportingCount} {snapshot.reportingSites.toLowerCase()}
+                  </span>
                 </span>
               ) : (
-                <span>{snapshot.unavailable}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5 text-[#4E693F] shrink-0" aria-hidden="true" />
+                  <span>{snapshot.unavailable}</span>
+                </span>
               )}
-              <span aria-hidden="true">·</span>
-              <span>{snapshot.priorityPathogens}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Bug className="h-3.5 w-3.5 text-[#CF572E] shrink-0" aria-hidden="true" />
+                <span>{snapshot.priorityPathogens}</span>
+              </span>
               {updatedLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[#6B6159] shrink-0" aria-hidden="true" />
                   <span>
                     {snapshot.updated} {updatedLabel}
                   </span>
-                </>
+                </span>
               )}
             </div>
           </div>

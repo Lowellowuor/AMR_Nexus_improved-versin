@@ -1,6 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+  FlaskConical,
+  Globe2,
+  KeyRound,
+  MapPin,
+  Microscope,
+  ShieldCheck,
+  UserX,
+} from 'lucide-react';
 import collabIllustration from '@/src/assets/images/bento_clinical_collab_1797950710322.jpg';
 import astIllustration from '@/src/assets/images/bento_ast_stewardship_1797950709932.jpg';
 import oneHealthMapIllustration from '@/src/assets/images/bento_onehealth_map_1797950711973.jpg';
@@ -58,8 +67,9 @@ export function EditorialBentoSection() {
             </div>
 
             <div className="md:col-span-6 order-1 md:order-2 flex flex-col justify-center space-y-3">
-              <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4C456E]">
-                Capabilities &amp; Workflow
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4C456E]">
+                <Microscope className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Capabilities &amp; Workflow</span>
               </p>
               <h3 className="font-editorial text-2xl sm:text-[1.85rem] font-bold tracking-[-0.015em] leading-[1.15] text-[#241E1C] [text-wrap:balance]">
                 Clinicians &amp; Laboratories
@@ -80,20 +90,23 @@ export function EditorialBentoSection() {
             className="group lg:col-span-4 rounded-[28px] bg-[#F4ECE4] hover:bg-[#EDE3D8] transition-colors p-7 sm:p-8 flex flex-col justify-between gap-5"
           >
             <div className="space-y-4">
+              <div className="h-10 w-10 rounded-full bg-white text-[#4E693F] flex items-center justify-center">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
               <h3 className="font-editorial text-2xl font-bold tracking-[-0.015em] leading-[1.18] text-[#241E1C] [text-wrap:balance]">
                 Safety, roles &amp; privacy first
               </h3>
               <ul className="space-y-2.5 text-sm text-[#433B36] leading-relaxed">
                 <li className="flex items-start gap-2.5">
-                  <span aria-hidden="true" className="mt-2 h-2 w-2 rounded-full bg-[#D96B38] shrink-0" />
+                  <UserX className="mt-0.5 h-4 w-4 text-[#CF572E] shrink-0" aria-hidden="true" />
                   <span>Zero direct patient names stored</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span aria-hidden="true" className="mt-2 h-2 w-2 rounded-full bg-[#D96B38] shrink-0" />
+                  <KeyRound className="mt-0.5 h-4 w-4 text-[#CF572E] shrink-0" aria-hidden="true" />
                   <span>4-role RBAC &amp; immutable audit log</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span aria-hidden="true" className="mt-2 h-2 w-2 rounded-full bg-[#D96B38] shrink-0" />
+                  <ShieldCheck className="mt-0.5 h-4 w-4 text-[#CF572E] shrink-0" aria-hidden="true" />
                   <span>Kenya DPA 2019 &amp; 0.05&deg; geomasking</span>
                 </li>
               </ul>
@@ -113,8 +126,9 @@ export function EditorialBentoSection() {
             className="group rounded-[28px] bg-[#ECC9FA] hover:bg-[#E5BDF7] transition-colors p-7 flex flex-col justify-between gap-4 overflow-hidden"
           >
             <div className="space-y-2">
-              <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E375C]">
-                CLSI M100 · EUCAST v16.1
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E375C]">
+                <FlaskConical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>CLSI M100 · EUCAST v16.1</span>
               </p>
               <h3 className="font-editorial text-2xl font-bold tracking-[-0.015em] text-[#241E1C]">
                 Breakpoints
@@ -138,8 +152,9 @@ export function EditorialBentoSection() {
             className="group rounded-[28px] bg-[#E5F0EA] hover:bg-[#DBEAE2] transition-colors p-7 flex flex-col justify-between gap-4 overflow-hidden"
           >
             <div className="space-y-2">
-              <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#355244]">
-                WHO ESBL Tricycle
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#355244]">
+                <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>WHO ESBL Tricycle</span>
               </p>
               <h3 className="font-editorial text-2xl font-bold tracking-[-0.015em] text-[#241E1C]">
                 One Health
@@ -160,8 +175,9 @@ export function EditorialBentoSection() {
 
           <div className="rounded-[28px] bg-[#4E693F] text-[#FAF6F2] p-7 flex flex-col justify-between gap-6">
             <div className="space-y-3">
-              <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#DDE8D5]">
-                National Grid
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#DDE8D5]">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>National Grid</span>
               </p>
               <h3 className="font-editorial text-2xl sm:text-[1.95rem] font-bold tracking-[-0.02em] leading-[1.12] [text-wrap:balance]">
                 47 Counties connected
@@ -196,13 +212,18 @@ export function EditorialBentoSection() {
 
         {/* Row 3: Quick link strip to Access & FAQ */}
         <div className="rounded-[24px] bg-[#F7ECE2] px-6 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-0.5">
-            <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
-              Need an authorized MoH account or answers?
-            </h3>
-            <p className="font-editorial-body text-xs sm:text-sm text-[#544A43]">
-              Follow the 3-step onboarding guide, inspect role permissions, or browse common FAQs.
-            </p>
+          <div className="flex items-start gap-3.5">
+            <div className="h-10 w-10 rounded-full bg-white text-[#4E693F] flex items-center justify-center shrink-0">
+              <KeyRound className="h-4.5 w-4.5" aria-hidden="true" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
+                Need an authorized MoH account or answers?
+              </h3>
+              <p className="font-editorial-body text-xs sm:text-sm text-[#544A43]">
+                Follow the 3-step onboarding guide, inspect role permissions, or browse common FAQs.
+              </p>
+            </div>
           </div>
           <Link
             to="/welcome/access"

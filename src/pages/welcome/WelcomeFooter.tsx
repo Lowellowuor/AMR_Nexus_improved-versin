@@ -1,7 +1,31 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Building2,
+  Globe2,
+  HelpCircle,
+  LifeBuoy,
+  LogIn,
+  Microscope,
+  ShieldCheck,
+} from 'lucide-react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 import { WelcomeBrandMark } from '@/src/pages/welcome/WelcomeHeader';
+
+const FOOTER_LINK_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  '/welcome/capabilities': Microscope,
+  '/welcome/one-health': Globe2,
+  '/welcome/safety': ShieldCheck,
+  '/welcome/access': HelpCircle,
+  '/privacy': ShieldCheck,
+  '/login': LogIn,
+};
+
+const CONTACT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  'tech@amrnexus.org': LifeBuoy,
+  'dpo@amrnexus.org': ShieldCheck,
+  'amr@health.go.ke': Building2,
+};
 
 export function WelcomeFooter() {
   return (
@@ -25,30 +49,25 @@ export function WelcomeFooter() {
 
           <div className="md:col-span-3 space-y-2.5 text-xs sm:text-sm">
             <h2 className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6B6159]">
-              Governance links
+              Explore &amp; governance
             </h2>
             <ul className="space-y-2">
-              {WELCOME_CONTENT.footer.links.map((link) => (
-                <li key={link.to}>
-                  {link.external ? (
-                    <a
-                      href={link.to}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#3F3630] hover:text-[#CF572E] hover:underline whitespace-nowrap"
-                    >
-                      {link.label}
-                    </a>
-                  ) : (
+              {WELCOME_CONTENT.footer.links.map((link) => {
+                const LinkIcon = FOOTER_LINK_ICONS[link.to];
+                return (
+                  <li key={link.to}>
                     <Link
                       to={link.to}
-                      className="text-[#3F3630] hover:text-[#CF572E] hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-2 text-[#3F3630] hover:text-[#CF572E] hover:underline whitespace-nowrap"
                     >
-                      {link.label}
+                      {LinkIcon && (
+                        <LinkIcon className="h-3.5 w-3.5 text-[#6B6159] shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{link.label}</span>
                     </Link>
-                  )}
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -56,18 +75,24 @@ export function WelcomeFooter() {
             <h2 className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6B6159]">
               {WELCOME_CONTENT.footer.contactsHeading}
             </h2>
-            <ul className="space-y-2">
-              {WELCOME_CONTENT.footer.contacts.map((contact) => (
-                <li key={contact.email} className="flex flex-wrap items-baseline gap-1.5">
-                  <span className="text-[#6B6159]">{contact.label}:</span>
-                  <a
-                    href={`mailto:${contact.email}`}
-                    className="font-mono text-xs text-[#4E693F] hover:text-[#CF572E] hover:underline"
-                  >
-                    {contact.email}
-                  </a>
-                </li>
-              ))}
+            <ul className="space-y-2.5">
+              {WELCOME_CONTENT.footer.contacts.map((contact) => {
+                const ContactIcon = CONTACT_ICONS[contact.email] ?? Building2;
+                return (
+                  <li key={contact.email} className="flex items-start gap-2">
+                    <ContactIcon className="mt-0.5 h-3.5 w-3.5 text-[#4E693F] shrink-0" aria-hidden="true" />
+                    <div className="flex flex-wrap items-baseline gap-1.5">
+                      <span className="text-[#6B6159]">{contact.label}:</span>
+                      <a
+                        href={`mailto:${contact.email}`}
+                        className="font-mono text-xs text-[#4E693F] hover:text-[#CF572E] hover:underline"
+                      >
+                        {contact.email}
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>

@@ -559,8 +559,6 @@ export const WELCOME_CONTENT = {
       },
     ],
     roleInspectorLabel: 'Inspect role permissions',
-    catalogLabel: 'Download Feature Catalog (PDF)',
-    catalogHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
     items: [
       {
         id: 'credentials',
@@ -588,15 +586,6 @@ export const WELCOME_CONTENT = {
         answer:
           'Yes. The Bulk Import module parses native WHONET CSV/TSV exports, ingests HL7 FHIR R4 Bundle/DiagnosticReport/Observation payloads with dry-run CLSI pre-flight checks, and generates KE_MOH_AMR_GLASS_MONTHLY indicator payloads for KHIS / DHIS2.',
       },
-      {
-        id: 'catalog',
-        question: 'Where can I review every feature across all 35 pages before onboarding?',
-        answer:
-          'Download the full AMR Nexus Feature Catalog PDF containing the module directory, 4-role RBAC capability matrix, and detailed breakdown of every surveillance, clinical, operations, governance, and admin view.',
-        linkLabel: 'Open Feature Catalog (PDF)',
-        linkHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
-        external: true,
-      },
     ] satisfies FaqItem[],
   },
 
@@ -606,8 +595,6 @@ export const WELCOME_CONTENT = {
       'Sign in with your Ministry of Health, county surveillance, hospital clinician, or accredited microbiology laboratory credentials.',
     buttonLabel: 'Sign in',
     signedInButtonLabel: 'Go to dashboard',
-    secondaryLabel: 'Feature Catalog (PDF)',
-    secondaryHref: '/docs/AMR_Nexus_Feature_Catalog.pdf',
   },
 
   footer: {
@@ -618,9 +605,12 @@ export const WELCOME_CONTENT = {
       { label: 'Ministry of Health AMR Unit', email: 'amr@health.go.ke' },
     ] satisfies ContactEntry[],
     links: [
+      { label: 'Capabilities & Standards', to: '/welcome/capabilities', external: false },
+      { label: 'One Health Overview', to: '/welcome/one-health', external: false },
+      { label: 'Safety & Roles', to: '/welcome/safety', external: false },
+      { label: 'Access & FAQ', to: '/welcome/access', external: false },
       { label: 'Privacy & DPIA Notice', to: '/privacy', external: false },
       { label: 'Authorized Sign In', to: '/login', external: false },
-      { label: 'Feature Catalog (PDF)', to: '/docs/AMR_Nexus_Feature_Catalog.pdf', external: true },
     ],
   },
 } as const;

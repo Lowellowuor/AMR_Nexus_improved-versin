@@ -90,15 +90,6 @@ export function buildWelcomeSearchIndex(): WelcomeSearchItem[] {
 
   items.push(
     {
-      id: 'res-catalog',
-      title: 'Download Feature Catalog (PDF)',
-      summary: 'Complete 35-page directory, 4-role RBAC matrix, and capability reference.',
-      category: 'Resource',
-      route: '/docs/AMR_Nexus_Feature_Catalog.pdf',
-      keywords: 'pdf catalog documentation download features pages matrix'.toLowerCase(),
-      external: true,
-    },
-    {
       id: 'res-privacy',
       title: 'Privacy Notice & DPIA Summary',
       summary: 'Kenya Data Protection Act 2019 & Digital Health Act 2023 statutory notice.',

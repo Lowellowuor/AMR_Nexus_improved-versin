@@ -1,14 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, FileDown } from 'lucide-react';
+import { ArrowRight, LogIn } from 'lucide-react';
 import { useAuth } from '@/src/hooks/useAuth';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
-interface FinalCtaSectionProps {
-  showCatalogLink?: boolean;
-}
-
-export function FinalCtaSection({ showCatalogLink = false }: FinalCtaSectionProps) {
+export function FinalCtaSection() {
   const { isAuthenticated } = useAuth();
   const authHref = isAuthenticated ? '/dashboard' : '/login';
   const authLabel = isAuthenticated
@@ -34,23 +30,16 @@ export function FinalCtaSection({ showCatalogLink = false }: FinalCtaSectionProp
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {showCatalogLink && (
-              <a
-                href={WELCOME_CONTENT.finalCta.secondaryHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[46px] px-5 py-2.5 inline-flex items-center gap-2 rounded-full border border-white/35 text-sm font-semibold text-[#FAF6F2] hover:bg-white/10 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <FileDown className="h-4 w-4" aria-hidden="true" />
-                <span>{WELCOME_CONTENT.finalCta.secondaryLabel}</span>
-              </a>
-            )}
             <Link
               to={authHref}
               className="min-h-[46px] px-6 py-2.5 inline-flex items-center gap-2 rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
             >
+              {isAuthenticated ? (
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+              )}
               <span>{authLabel}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>

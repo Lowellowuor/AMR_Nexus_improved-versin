@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, FileDown } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  HelpCircle,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
 interface OnboardingFaqSectionProps {
   externalFaqId?: string;
 }
+
+const STEP_ICONS = [UserCheck, Mail, KeyRound];
 
 export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProps) {
   const faq = WELCOME_CONTENT.onboardingFaq;
@@ -25,8 +35,9 @@ export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProp
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-14 lg:py-18 space-y-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
-            Access &amp; answers
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
+            <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Access &amp; answers</span>
           </p>
           <h2
             id="onboarding-faq-heading"
@@ -52,19 +63,27 @@ export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProp
             </div>
 
             <ol className="space-y-4 border-t border-[#E0D6CA] pt-4">
-              {faq.accessSteps.map((s) => (
-                <li key={s.step} className="flex items-start gap-3">
-                  <span className="font-mono tabular-nums text-xs font-bold text-[#CF572E] mt-0.5 shrink-0">
-                    {s.step}.
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="font-editorial text-sm font-bold text-[#241E1C]">{s.title}</p>
-                    <p className="font-editorial-body text-xs sm:text-sm text-[#4B413A] leading-relaxed">
-                      {s.detail}
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {faq.accessSteps.map((s, idx) => {
+                const StepIcon = STEP_ICONS[idx % STEP_ICONS.length];
+                return (
+                  <li key={s.step} className="flex items-start gap-3">
+                    <div className="h-8 w-8 rounded-full bg-white text-[#CF572E] flex items-center justify-center shrink-0 mt-0.5">
+                      <StepIcon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="font-editorial text-sm font-bold text-[#241E1C]">
+                        <span className="font-mono tabular-nums text-xs text-[#CF572E] mr-1.5">
+                          {s.step}.
+                        </span>
+                        {s.title}
+                      </p>
+                      <p className="font-editorial-body text-xs sm:text-sm text-[#4B413A] leading-relaxed">
+                        {s.detail}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
 
             <div className="pt-4 border-t border-[#E0D6CA] flex flex-wrap items-center gap-4 text-xs sm:text-sm">
@@ -72,18 +91,10 @@ export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProp
                 to="/login"
                 className="inline-flex items-center gap-1.5 font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap transition-colors"
               >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 <span>{faq.roleInspectorLabel}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
-              <a
-                href={faq.catalogHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-[#241E1C] hover:text-[#CF572E] hover:underline whitespace-nowrap transition-colors"
-              >
-                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{faq.catalogLabel}</span>
-              </a>
             </div>
           </div>
 
@@ -121,25 +132,13 @@ export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProp
                     >
                       <p>{item.answer}</p>
                       {item.linkLabel && item.linkHref && (
-                        item.external ? (
-                          <a
-                            href={item.linkHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
-                          >
-                            <span>{item.linkLabel}</span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        ) : (
-                          <Link
-                            to={item.linkHref}
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
-                          >
-                            <span>{item.linkLabel}</span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Link>
-                        )
+                        <Link
+                          to={item.linkHref}
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
+                        >
+                          <span>{item.linkLabel}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
                       )}
                     </div>
                   )}

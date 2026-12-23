@@ -1,4 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import {
+  BrainCircuit,
+  CheckCircle2,
+  ClipboardCheck,
+  FileCheck2,
+  FlaskConical,
+  Globe2,
+  Pill,
+  Scale,
+  UploadCloud,
+} from 'lucide-react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 
 interface HowItWorksSectionProps {
@@ -12,6 +23,16 @@ const STEP_TONES = [
   'bg-[#F7ECE2]',
 ];
 
+const STEP_ICONS = [UploadCloud, BrainCircuit, ClipboardCheck, FileCheck2];
+
+const STANDARD_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  ast: FlaskConical,
+  'm39-aware': Pill,
+  'bppl-glass': Globe2,
+  'tripod-ai': BrainCircuit,
+  'kenya-law': Scale,
+};
+
 export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
   const specs = WELCOME_CONTENT.howItWorks.standardsSpecs;
   const [activeSpecId, setActiveSpecId] = useState<string>(specs[0].id);
@@ -23,6 +44,7 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
   }, [externalSpecId, specs]);
 
   const activeSpec = specs.find((s) => s.id === activeSpecId) ?? specs[0];
+  const ActiveSpecIcon = STANDARD_ICONS[activeSpec.id] ?? FlaskConical;
 
   return (
     <section
@@ -47,25 +69,33 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
         </div>
 
         <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {WELCOME_CONTENT.howItWorks.steps.map((step, idx) => (
-            <li
-              key={step.stepNumber}
-              className={`p-6 rounded-[24px] ${STEP_TONES[idx % STEP_TONES.length]} flex flex-col gap-2.5`}
-            >
-              <div className="flex items-baseline gap-2 text-xs">
-                <span className="font-mono tabular-nums font-bold text-[#CF572E]">
-                  {step.stepNumber}.
-                </span>
-                <span className="text-[#5F554E]">{step.meta}</span>
-              </div>
-              <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
-                {step.title}
-              </h3>
-              <p className="font-editorial-body text-sm text-[#433B36] leading-relaxed">
-                {step.description}
-              </p>
-            </li>
-          ))}
+          {WELCOME_CONTENT.howItWorks.steps.map((step, idx) => {
+            const StepIcon = STEP_ICONS[idx % STEP_ICONS.length];
+            return (
+              <li
+                key={step.stepNumber}
+                className={`p-6 rounded-[24px] ${STEP_TONES[idx % STEP_TONES.length]} flex flex-col gap-3`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-9 w-9 rounded-full bg-white text-[#4E693F] flex items-center justify-center shrink-0">
+                    <StepIcon className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div className="flex items-baseline gap-1.5 text-xs">
+                    <span className="font-mono tabular-nums font-bold text-[#CF572E]">
+                      {step.stepNumber}.
+                    </span>
+                    <span className="text-[#5F554E]">{step.meta}</span>
+                  </div>
+                </div>
+                <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
+                  {step.title}
+                </h3>
+                <p className="font-editorial-body text-sm text-[#433B36] leading-relaxed">
+                  {step.description}
+                </p>
+              </li>
+            );
+          })}
         </ol>
 
         <div className="p-7 sm:p-9 rounded-[28px] bg-white border border-[#E6DDD3] space-y-6">
@@ -86,6 +116,7 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
             >
               {specs.map((spec) => {
                 const isSelected = spec.id === activeSpec.id;
+                const SpecIcon = STANDARD_ICONS[spec.id] ?? FlaskConical;
                 return (
                   <button
                     key={spec.id}
@@ -95,13 +126,14 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
                     aria-selected={isSelected}
                     aria-controls={`std-panel-${spec.id}`}
                     onClick={() => setActiveSpecId(spec.id)}
-                    className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-full inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[#4E693F] text-white'
                         : 'bg-[#F4ECE4] text-[#3F3630] hover:bg-[#ECE8FC]'
                     }`}
                   >
-                    {spec.tabLabel}
+                    <SpecIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{spec.tabLabel}</span>
                   </button>
                 );
               })}
@@ -115,9 +147,14 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
             className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
           >
             <div className="lg:col-span-5 space-y-2.5">
-              <p className="font-mono text-xs font-semibold text-[#4E693F]">
-                {activeSpec.edition}
-              </p>
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-full bg-[#F4ECE4] text-[#4E693F] flex items-center justify-center shrink-0">
+                  <ActiveSpecIcon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <p className="font-mono text-xs font-semibold text-[#4E693F]">
+                  {activeSpec.edition}
+                </p>
+              </div>
               <h4 className="font-editorial text-xl font-bold text-[#241E1C]">
                 {activeSpec.title}
               </h4>
@@ -132,9 +169,9 @@ export function HowItWorksSection({ externalSpecId }: HowItWorksSectionProps) {
                   key={criterion}
                   className="flex items-start gap-2.5 font-editorial-body text-sm text-[#3F3630] leading-relaxed"
                 >
-                  <span
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 text-[#4E693F] shrink-0"
                     aria-hidden="true"
-                    className="mt-2 h-2 w-2 rounded-full bg-[#D96B38] shrink-0"
                   />
                   <span>{criterion}</span>
                 </li>

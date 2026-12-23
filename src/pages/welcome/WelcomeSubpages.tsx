@@ -130,7 +130,7 @@ export function AccessFaqPage() {
           imageAlt="Kenyan health coordinator welcoming a colleague at a sunlit clinic desk with laptop and ID card."
         />
         <OnboardingFaqSection externalFaqId={faqParam} />
-        <FinalCtaSection showCatalogLink />
+        <FinalCtaSection />
       </main>
       <WelcomeFooter />
     </div>

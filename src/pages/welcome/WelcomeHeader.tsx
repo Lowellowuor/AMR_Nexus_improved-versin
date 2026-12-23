@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FileDown, Menu, Search, X } from 'lucide-react';
+import {
+  Globe2,
+  HelpCircle,
+  Home,
+  LogIn,
+  Menu,
+  Microscope,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/src/hooks/useAuth';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
 import {
@@ -8,6 +18,13 @@ import {
   filterWelcomeSearch,
   type WelcomeSearchItem,
 } from '@/src/pages/welcome/searchIndex';
+
+const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  '/welcome/capabilities': Microscope,
+  '/welcome/one-health': Globe2,
+  '/welcome/safety': ShieldCheck,
+  '/welcome/access': HelpCircle,
+};
 
 export function WelcomeBrandMark() {
   return (
@@ -124,25 +141,34 @@ export function WelcomeHeader({ hideSignInButton = false }: WelcomeHeaderProps) 
             <WelcomeBrandMark />
           </Link>
 
-          {/* Zone 2: Clean single-line sub-page nav links */}
+          {/* Zone 2: Clean single-line sub-page nav links with content-matched icons */}
           <nav
             aria-label="Primary pages"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#4B413A]"
+            className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#4B413A]"
           >
             {WELCOME_CONTENT.header.navLinks.map((item) => {
               const isActive = location.pathname === item.href;
+              const NavIcon = NAV_ICONS[item.href];
               return (
                 <Link
                   key={item.href}
                   to={item.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#241E1C] ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:text-[#241E1C] ${
                     isActive
                       ? 'text-[#241E1C] underline decoration-[#CF572E] decoration-2 underline-offset-8'
                       : 'hover:underline underline-offset-8'
                   }`}
                 >
-                  {item.label}
+                  {NavIcon && (
+                    <NavIcon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? 'text-[#CF572E]' : 'text-[#6B6159]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
@@ -223,9 +249,10 @@ export function WelcomeHeader({ hideSignInButton = false }: WelcomeHeaderProps) 
             {!hideSignInButton && (
               <Link
                 to={authHref}
-                className="hidden md:inline-flex min-h-[40px] items-center justify-center rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-5 py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
+                className="hidden md:inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-5 py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
               >
-                {authLabel}
+                <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{authLabel}</span>
               </Link>
             )}
 
@@ -295,50 +322,49 @@ export function WelcomeHeader({ hideSignInButton = false }: WelcomeHeaderProps) 
                 <Link
                   to="/welcome"
                   onClick={() => setMenuOpen(false)}
-                  className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#F4ECE4] transition-colors"
+                  className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#F4ECE4] transition-colors"
                 >
-                  Overview
+                  <Home className="h-4 w-4 text-[#4E693F] shrink-0" aria-hidden="true" />
+                  <span>Overview</span>
                 </Link>
-                {WELCOME_CONTENT.header.navLinks.map((item) => (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#ECE8FC] transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+                {WELCOME_CONTENT.header.navLinks.map((item) => {
+                  const NavIcon = NAV_ICONS[item.href];
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      onClick={() => setMenuOpen(false)}
+                      className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#ECE8FC] transition-colors"
+                    >
+                      {NavIcon && (
+                        <NavIcon className="h-4 w-4 text-[#4E693F] shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
                 <Link
                   to="/privacy"
                   onClick={() => setMenuOpen(false)}
-                  className="px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#E5F0EA] transition-colors"
+                  className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full text-sm font-medium text-[#241E1C] hover:bg-[#E5F0EA] transition-colors"
                 >
-                  Privacy &amp; DPIA
+                  <ShieldCheck className="h-4 w-4 text-[#4E693F] shrink-0" aria-hidden="true" />
+                  <span>Privacy &amp; DPIA</span>
                 </Link>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[#E5DCD2]">
-                {!hideSignInButton && (
+              {!hideSignInButton && (
+                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[#E5DCD2]">
                   <Link
                     to={authHref}
                     onClick={() => setMenuOpen(false)}
-                    className="inline-flex min-h-[42px] items-center rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-6 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#CF572E] hover:bg-[#B84A24] text-white px-6 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
                   >
-                    {authLabel}
+                    <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{authLabel}</span>
                   </Link>
-                )}
-                <a
-                  href={WELCOME_CONTENT.onboardingFaq.catalogHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#CFC5BB] bg-white hover:bg-[#F4ECE4] text-[#241E1C] px-5 py-2 text-sm font-medium whitespace-nowrap transition-colors"
-                >
-                  <FileDown className="h-4 w-4 text-[#4E693F]" aria-hidden="true" />
-                  <span>Feature Catalog (PDF)</span>
-                </a>
-              </div>
+                </div>
+              )}
             </div>
           </nav>
         )}
