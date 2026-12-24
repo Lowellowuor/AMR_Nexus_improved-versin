@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 1080" width="920" height="1080" role="img" aria-label="AMR Nexus System Architecture Diagram">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4A423C"/>
+    </marker>
+    <style>
+      .bg { fill: #FAF6F2; }
+      .title { font: 700 22px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #241E1C; }
+      .subtitle { font: 500 18px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #241E1C; }
+      .bullet { font: 400 17px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #332C28; }
+      .mono { font: 600 16px ui-monospace, 'SFMono-Regular', Menlo, monospace; fill: #241E1C; }
+      .edge-label { font: 600 16px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #241E1C; }
+      .edge-sub { font: 400 15px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #4A423C; }
+      .arrow-line { stroke: #4A423C; stroke-width: 2.2; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="920" height="1080" class="bg"/>
+
+  <!-- Tier 1: Frontend SPA -->
+  <rect x="48" y="38" width="824" height="176" rx="16" fill="#ECE8FC" stroke="#4C456E" stroke-width="2.2"/>
+  <text x="78" y="80" class="title">Frontend SPA Tier <tspan font-weight="400">(React 19 + TypeScript + Vite 8 + Tailwind v4)</tspan></text>
+  <text x="78" y="118" class="bullet">• Hosted via: Vite dev (:3000/:5173), Nginx (:3000), or CDN</text>
+  <text x="78" y="148" class="bullet">• Strict API Boundary: <tspan class="mono">src/api/client.ts</tspan> (VITE_API_BASE_URL)</text>
+  <text x="78" y="178" class="bullet">• Auth &amp; Offline: In-memory JWT + IndexedDB Isolate Queue (PWA)</text>
+
+  <!-- Arrow 1 -->
+  <line x1="460" y1="214" x2="460" y2="296" class="arrow-line" marker-end="url(#arrow)"/>
+  <rect x="240" y="230" width="440" height="48" rx="8" fill="#FAF6F2"/>
+  <text x="460" y="251" text-anchor="middle" class="edge-label">HTTP / REST + Bearer JWT</text>
+  <text x="460" y="272" text-anchor="middle" class="edge-sub">(Direct CORS or Reverse Proxy)</text>
+
+  <!-- Tier 2: Optional Edge Proxy -->
+  <rect x="48" y="304" width="824" height="148" rx="16" fill="#F4ECE4" stroke="#7D6B5D" stroke-width="2.2"/>
+  <text x="78" y="348" class="title">Optional Edge Proxy <tspan font-weight="400">(Vite proxy / nginx.frontend.conf / server.ts)</tspan></text>
+  <text x="78" y="388" class="bullet">• Forwards /api/*, /health, /ready → Backend Origin</text>
+  <text x="78" y="420" class="bullet">• Supports AMR_EXTERNAL_BACKEND_URL or local Python/fallback</text>
+
+  <!-- Arrow 2 -->
+  <line x1="460" y1="452" x2="460" y2="528" class="arrow-line" marker-end="url(#arrow)"/>
+  <rect x="330" y="472" width="260" height="32" rx="8" fill="#FAF6F2"/>
+  <text x="460" y="494" text-anchor="middle" class="edge-label">Stateless JSON API (:8001)</text>
+
+  <!-- Tier 3: Backend REST API -->
+  <rect x="48" y="536" width="824" height="176" rx="16" fill="#E5F0EA" stroke="#4E693F" stroke-width="2.2"/>
+  <text x="78" y="578" class="title">Backend REST API Service <tspan font-weight="400">(backend/main.py · backend/Dockerfile)</tspan></text>
+  <text x="78" y="616" class="bullet">• ThreadingHTTPServer + CORS allowlist + X-Request-Id tracing</text>
+  <text x="78" y="646" class="bullet">• scrypt + HS256 JWT auth + sliding-window login rate limiter</text>
+  <text x="78" y="676" class="bullet">• Clinical, statistical &amp; interop engines (backend/services/*)</text>
+
+  <!-- Split Arrows to Tier 4 -->
+  <path d="M 460 712 L 460 742 L 246 742 L 246 778" class="arrow-line" marker-end="url(#arrow)"/>
+  <path d="M 460 712 L 460 742 L 674 742 L 674 778" class="arrow-line" marker-end="url(#arrow)"/>
+
+  <!-- Tier 4 Left: SQLite WAL Engine -->
+  <rect x="48" y="786" width="396" height="254" rx="16" fill="#FFFFFF" stroke="#4E693F" stroke-width="2.2"/>
+  <path d="M 64 786 L 428 786 Q 444 786 444 802 L 444 802 L 48 802 Q 48 786 64 786 Z" fill="#CF572E"/>
+  <text x="246" y="838" text-anchor="middle" class="title">SQLite WAL Engine</text>
+  <text x="246" y="864" text-anchor="middle" class="subtitle">(backend/db)</text>
+  <text x="78" y="902" class="bullet">• Thread-local connections</text>
+  <text x="78" y="930" class="bullet">• BEGIN IMMEDIATE transactions</text>
+  <text x="78" y="958" class="bullet">• 3 versioned migrations</text>
+  <text x="78" y="986" class="bullet">• 20 relational tables</text>
+  <text x="78" y="1014" class="bullet">• Online sqlite3 backups</text>
+
+  <!-- Tier 4 Right: ML Engine -->
+  <rect x="476" y="786" width="396" height="254" rx="16" fill="#FFFFFF" stroke="#4C456E" stroke-width="2.2"/>
+  <path d="M 492 786 L 856 786 Q 872 786 872 802 L 872 802 L 476 802 Q 476 786 492 786 Z" fill="#4E693F"/>
+  <text x="674" y="838" text-anchor="middle" class="title">ML Engine</text>
+  <text x="674" y="864" text-anchor="middle" class="subtitle">(backend/ml v4.1)</text>
+  <text x="506" y="902" class="bullet">• Leak-free XGBoost + WISCA</text>
+  <text x="506" y="930" class="bullet">• Split-Conformal &amp; Cost Thr</text>
+  <text x="506" y="958" class="bullet">• Isolation Forest &amp; Ridge</text>
+  <text x="506" y="986" class="bullet">• IPW, Slice Audit &amp; EB Cal</text>
+  <text x="506" y="1014" class="bullet">• Exact TreeSHAP &amp; Fallback</text>
+</svg>
