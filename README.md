@@ -29,37 +29,7 @@ AMR Nexus unifies isolate records, automated CLSI/EUCAST breakpoint validation, 
 
 AMR Nexus cleanly separates the **React/PWA Frontend Tier** from the **Python 3.11 Surveillance & ML REST API** across an explicit HTTP/JSON contract (`Authorization: Bearer <jwt>` + strict CORS allowlisting). Both tiers can run on completely independent processes, VMs, CDN/Nginx hosts, or containers, or behind the included Node.js gateway (`server.ts`) for single-port deployments.
 
-```text
-+-------------------------------------------------------------------+
-|  Frontend SPA Tier (React 19 + TypeScript + Vite 8 + Tailwind v4) |
-|  - Hosted via: Vite dev (:3000/:5173), Nginx (:3000), or CDN      |
-|  - Strict API Boundary: src/api/client.ts (VITE_API_BASE_URL)     |
-|  - Auth & Offline: In-memory JWT + IndexedDB Isolate Queue (PWA)  |
-+---------------------------------+---------------------------------+
-                                  | HTTP / REST + Bearer JWT
-                                  | (Direct CORS or Reverse Proxy)
-+---------------------------------v---------------------------------+
-|  Optional Edge Proxy (Vite proxy / nginx.frontend.conf / server.ts)
-|  - Forwards /api/*, /health, /ready -> Backend Origin             |
-|  - Supports AMR_EXTERNAL_BACKEND_URL or local Python/fallback     |
-+---------------------------------+---------------------------------+
-                                  | Stateless JSON API (:8001)
-+---------------------------------v---------------------------------+
-|  Backend REST API Service (backend/main.py · backend/Dockerfile)  |
-|  - ThreadingHTTPServer + CORS allowlist + X-Request-Id tracing    |
-|  - scrypt + HS256 JWT auth + sliding-window login rate limiter    |
-|  - Clinical, statistical & interop engines (backend/services/*)   |
-+----------------+--------------------------------+-----------------+
-                 |                                |
-+----------------v----------------+  +------------v-----------------+
-|  SQLite WAL Engine (backend/db) |  |  ML Engine (backend/ml v4.1) |
-|  - Thread-local connections     |  |  - Leak-free XGBoost + WISCA |
-|  - BEGIN IMMEDIATE transactions |  |  - Split-Conformal & Cost Thr|
-|  - 3 versioned migrations       |  |  - Isolation Forest & Ridge  |
-|  - 20 relational tables         |  |  - IPW, Slice Audit & EB Cal |
-|  - Online sqlite3 backups       |  |  - Exact TreeSHAP & Fallback |
-+---------------------------------+  +------------------------------+
-```
+![AMR Nexus System Architecture](docs/architecture-diagram.svg)
 
 ---
 
