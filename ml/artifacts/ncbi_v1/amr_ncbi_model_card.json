@@ -1,0 +1,97 @@
+{
+  "model_id": "amr-ncbi-xgb-portable-v1",
+  "model_scope": "surveillance_metadata_baseline",
+  "deployment_mode": "shadow_only_requires_local_clinical_recalibration",
+  "clinical_ready": false,
+  "trained_at": "2026-12-27T19:25:51.278647+00:00",
+  "data_source": "Google BigQuery ncbi-pathogen-detect.pdbrowser.isolates (AST_phenotypes)",
+  "cohort_size": 13345,
+  "mdr_prevalence_pct": 30.7,
+  "africa_subset": {
+    "n": 369,
+    "mdr_pct": 90.0
+  },
+  "features_used": [
+    "taxgroup",
+    "sector",
+    "epi_type",
+    "spec_grp",
+    "host_grp",
+    "collection_year"
+  ],
+  "forbidden_post_ast_fields_used": false,
+  "artifact_file": "amr_ncbi_mdr_portable.ubj",
+  "artifact_sha256": "76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0",
+  "cv_metrics_portable": {
+    "auroc_mean": 0.842,
+    "auroc_std": 0.007,
+    "brier_mean": 0.1339,
+    "ece_mean": 0.0243
+  },
+  "conformal_90": {
+    "q_90": 0.759,
+    "oof_abstention_rate_pct": 22.8
+  },
+  "wisca_models": [
+    {
+      "antibiotic": "Ceftriaxone",
+      "n": 9579,
+      "pct_susceptible": 74.4,
+      "cv_auroc": 0.877,
+      "cv_brier": 0.1036,
+      "cv_ece": 0.0128,
+      "artifact": "wisca_ceftriaxone.ubj"
+    },
+    {
+      "antibiotic": "Ciprofloxacin",
+      "n": 11232,
+      "pct_susceptible": 75.7,
+      "cv_auroc": 0.903,
+      "cv_brier": 0.1015,
+      "cv_ece": 0.0221,
+      "artifact": "wisca_ciprofloxacin.ubj"
+    },
+    {
+      "antibiotic": "Gentamicin",
+      "n": 11640,
+      "pct_susceptible": 78.1,
+      "cv_auroc": 0.779,
+      "cv_brier": 0.1299,
+      "cv_ece": 0.0109,
+      "artifact": "wisca_gentamicin.ubj"
+    },
+    {
+      "antibiotic": "Amikacin",
+      "n": 5033,
+      "pct_susceptible": 87.4,
+      "cv_auroc": 0.916,
+      "cv_brier": 0.0736,
+      "cv_ece": 0.009,
+      "artifact": "wisca_amikacin.ubj"
+    },
+    {
+      "antibiotic": "Meropenem",
+      "n": 7192,
+      "pct_susceptible": 87.7,
+      "cv_auroc": 0.967,
+      "cv_brier": 0.0472,
+      "cv_ece": 0.0125,
+      "artifact": "wisca_meropenem.ubj"
+    },
+    {
+      "antibiotic": "Piperacillin-Tazobactam",
+      "n": 2541,
+      "pct_susceptible": 65.7,
+      "cv_auroc": 0.912,
+      "cv_brier": 0.1077,
+      "cv_ece": 0.0198,
+      "artifact": "wisca_piperacillin_tazobactam.ubj"
+    }
+  ],
+  "known_limitations": [
+    "Missing bedside patient covariates (age, prior antibiotic exposure/days, ICU ward, hospital origin >48h).",
+    "African NCBI submissions show severe MDR selection bias (90.0% MDR vs 29.0% non-Africa).",
+    "Provisional MDR definition (>=3 non-susceptible classes); verify against formal Magiorakos tables.",
+    "Decision support / surveillance baseline only. Not for standalone clinical dosing."
+  ]
+}
