@@ -1,0 +1,40 @@
+name: ML Baseline Sync & Verify
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "ml/**"
+      - "docs/reports/**"
+      - ".github/workflows/ml-baseline-sync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate notebook, checksums, and regenerate metrics summary
+        run: python3 ml/scripts/update_metrics_summary.py
+
+      - name: Commit updated LATEST_METRICS.md if changed
+        run: |
+          if [ -n "$(git status --porcelain ml/artifacts/ncbi_v1/LATEST_METRICS.md)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add ml/artifacts/ncbi_v1/LATEST_METRICS.md
+            git commit -m "Update LATEST_METRICS.md from verified model card [skip ci]"
+            git push
+          else
+            echo "LATEST_METRICS.md is already up to date."
+          fi
