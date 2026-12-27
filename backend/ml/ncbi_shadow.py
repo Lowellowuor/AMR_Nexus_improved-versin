@@ -238,21 +238,47 @@ def get_ncbi_shadow_status(
             "sha256_verified": False,
         }
 
-    mdr_path = target_dir / str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
-    expected_sha = str(card.get("artifact_sha256") or "")
-    actual_sha = _sha256_file(mdr_path)
-    if expected_sha and actual_sha != expected_sha:
+    checksum_map: dict[str, str] = {}
+    if isinstance(card.get("checksums_sha256"), dict) and card["checksums_sha256"]:
+        checksum_map = {str(k): str(v) for k, v in card["checksums_sha256"].items()}
+    else:
+        mdr_name = str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
+        expected_sha = str(card.get("artifact_sha256") or "")
+        if expected_sha:
+            checksum_map = {mdr_name: expected_sha}
+
+    if not checksum_map:
         return {
             **base,
-            "status": "checksum_mismatch",
+            "status": "checksum_missing",
             "missing_files": [],
             "sha256_verified": False,
-            "expected_sha256": expected_sha,
-            "actual_sha256": actual_sha,
         }
+
+    for fname, expected_sha in checksum_map.items():
+        fpath = target_dir / fname
+        if not fpath.exists():
+            return {
+                **base,
+                "status": "artifacts_missing" if is_enabled else "disabled",
+                "missing_files": [fname],
+                "sha256_verified": False,
+            }
+        actual_sha = _sha256_file(fpath)
+        if actual_sha != expected_sha:
+            return {
+                **base,
+                "status": "checksum_mismatch",
+                "missing_files": [],
+                "sha256_verified": False,
+                "mismatch_file": fname,
+                "expected_sha256": expected_sha,
+                "actual_sha256": actual_sha,
+            }
 
     base["missing_files"] = []
     base["sha256_verified"] = True
+    base["verified_files_count"] = len(checksum_map)
     if not is_enabled:
         return {**base, "status": "disabled"}
     if not base["dependencies_available"]:
@@ -271,8 +297,9 @@ def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
     import xgboost as xgb  # type: ignore[import-not-found]
 
     pre_bundle = joblib.load(artifacts_dir / PREPROCESSOR_FILENAME)
+    mdr_file = str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
     mdr_model = xgb.XGBClassifier()
-    mdr_model.load_model(str(artifacts_dir / str(card["artifact_file"])))
+    mdr_model.load_model(str(artifacts_dir / mdr_file))
 
     wisca_models: dict[str, Any] = {}
     for item in card.get("wisca_models", []):

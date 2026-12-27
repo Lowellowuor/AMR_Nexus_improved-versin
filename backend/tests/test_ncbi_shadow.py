@@ -126,6 +126,16 @@ class NcbiShadowModeTests(unittest.TestCase):
 
         self.assertEqual(len(_encode_features({"mdr_preprocessor": _FakePre()}, {}, stool_feats)[0]), 27)
 
+    def test_real_artifacts_checksums_verified(self) -> None:
+        real_dir = Path("ml/artifacts/ncbi_v1")
+        if not (real_dir / "amr_ncbi_model_card.json").exists():
+            self.skipTest("ml/artifacts/ncbi_v1 not present")
+        status = get_ncbi_shadow_status(enabled=True, artifacts_dir=real_dir)
+        self.assertTrue(status["sha256_verified"])
+        self.assertEqual(status.get("verified_files_count"), 8)
+        self.assertFalse(status["clinical_ready"])
+        self.assertIn(status["status"], {"ready", "dependencies_missing"})
+
 
 if __name__ == "__main__":
     unittest.main()

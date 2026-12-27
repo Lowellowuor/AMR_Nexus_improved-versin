@@ -10,25 +10,33 @@ This directory tracks the verified metadata and integrity record for the `amr-nc
 
 ## Tracked Files
 
-- `amr_ncbi_model_card.json`: Exact exported model card containing feature list, CV metrics, conformal threshold (`q_90 = 0.759`), WISCA model records, SHA-256 digest of the primary MDR binary, and known limitations.
+- `amr_ncbi_model_card.json`: Exported model card containing feature list, CV metrics, temporal holdout, per-pathogen metrics, conformal threshold (`q_90 = 0.759`), WISCA model records (global + within-species AUROC), pinned training environment, SHA-256 checksums (`checksums_sha256`) for all 8 binary files, and known limitations.
+- `LATEST_METRICS.md`: Auto-generated summary refreshed by `ml/scripts/update_metrics_summary.py` and GitHub Actions (`ml-baseline-sync.yml`).
 
-## Binary Artifacts (Place Locally)
+## Verified Binary Artifacts (All 8 Present)
 
-The trained binary model files generated during the Colab export are not bundled in this workspace. Copy the files downloaded from your Colab run into this folder before running offline inference:
+1. `amr_ncbi_mdr_portable.ubj` (SHA-256: `76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0`)
+2. `amr_ncbi_preprocessors.joblib` (SHA-256: `0a9b2e08e15141e977ecbcdc2eaf2681d35608a6817881d476d0b7f6c03de448`)
+3. `wisca_ceftriaxone.ubj` (SHA-256: `772368304c6179d1a8ab9289437de4c30d59ac5aac705dde0570d5d6017e6f77`)
+4. `wisca_ciprofloxacin.ubj` (SHA-256: `6b24b743415f8c1da8057066a23a7d930da6f79135dc6a05488350d9ddee3943`)
+5. `wisca_gentamicin.ubj` (SHA-256: `5d0f8fc11cf31d1f66ad6358fe601e596baf2d084b5b787f33dff17866553619`)
+6. `wisca_amikacin.ubj` (SHA-256: `d63dc356c0e24bc174ecdb3af107c9cb5b8a7424840e8e3df40bf0167ae0f9b5`)
+7. `wisca_meropenem.ubj` (SHA-256: `d09f5debd5189e6f1a764a59dc3b103d86b95ad22a7835c26276b235686f6f95`)
+8. `wisca_piperacillin_tazobactam.ubj` (SHA-256: `cdede60a60458d1d2819b8dd3478c4120bf78b19ff0227e735624e64ae0da3a0`)
 
-1. `amr_ncbi_mdr_portable.ubj` (expected SHA-256: `76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0`)
-2. `amr_ncbi_preprocessors.joblib`
-3. `wisca_ceftriaxone.ubj`
-4. `wisca_ciprofloxacin.ubj`
-5. `wisca_gentamicin.ubj`
-6. `wisca_amikacin.ubj`
-7. `wisca_meropenem.ubj`
-8. `wisca_piperacillin_tazobactam.ubj`
+## Shadow-Mode Runtime Environment
 
-Verify the primary MDR binary after copying it here:
+Pin matching versions when enabling `AMR_NCBI_SHADOW_MODE=true`:
 
 ```bash
-sha256sum ml/artifacts/ncbi_v1/amr_ncbi_mdr_portable.ubj
+pip install xgboost==3.4.1 scikit-learn==1.6.1 pandas==2.2.3 joblib numpy
 ```
 
-You can also regenerate all binary files from scratch using `ml/notebooks/amr_ncbi_portable_v1.ipynb` with your own Google Cloud project ID.
+Verify all 8 checksums and metadata:
+
+```bash
+python3 ml/scripts/update_metrics_summary.py
+python3 -m unittest backend/tests/test_ncbi_shadow.py
+```
+
+The trained artifacts were produced with `python 3.13.18` and can also be regenerated using `ml/notebooks/amr_ncbi_portable_v1.ipynb` with your own Google Cloud project ID.

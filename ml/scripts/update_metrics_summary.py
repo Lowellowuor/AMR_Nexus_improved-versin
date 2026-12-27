@@ -119,21 +119,38 @@ def main() -> None:
     if OPTIONAL_METRICS_PATH.exists():
         extra = json.loads(OPTIONAL_METRICS_PATH.read_text(encoding="utf-8"))
 
-    artifact_name = card.get("artifact_file", "amr_ncbi_mdr_portable.ubj")
-    expected_sha = card.get("artifact_sha256")
-    artifact_path = CARD_PATH.parent / artifact_name
-    if artifact_path.exists():
-        actual_sha = sha256_file(artifact_path)
-        if expected_sha and actual_sha != expected_sha:
-            raise ValueError(
-                f"SHA-256 mismatch for {artifact_name}: expected {expected_sha}, got {actual_sha}"
-            )
-        binary_status = f"`{artifact_name}` verified (`{actual_sha[:12]}...`)"
+    checksum_map = {}
+    if isinstance(card.get("checksums_sha256"), dict) and card["checksums_sha256"]:
+        checksum_map = {str(k): str(v) for k, v in card["checksums_sha256"].items()}
     else:
-        binary_status = f"`{artifact_name}` not present in repo (expected SHA-256: `{expected_sha}`)"
+        artifact_name = card.get("artifact_file", "amr_ncbi_mdr_portable.ubj")
+        expected_sha = card.get("artifact_sha256")
+        if expected_sha:
+            checksum_map = {artifact_name: str(expected_sha)}
+
+    verified_count = 0
+    missing_names = []
+    for fname, expected_sha in checksum_map.items():
+        fpath = CARD_PATH.parent / fname
+        if not fpath.exists():
+            missing_names.append(fname)
+            continue
+        actual_sha = sha256_file(fpath)
+        if actual_sha != expected_sha:
+            raise ValueError(
+                f"SHA-256 mismatch for {fname}: expected {expected_sha}, got {actual_sha}"
+            )
+        verified_count += 1
+
+    if checksum_map and not missing_names:
+        binary_status = f"all `{verified_count}/{len(checksum_map)}` binary artifacts SHA-256 verified"
+    elif missing_names:
+        binary_status = f"`{verified_count}/{len(checksum_map)}` verified (missing: {', '.join(missing_names)})"
+    else:
+        binary_status = "no checksums recorded in model card"
 
     SUMMARY_MD_PATH.write_text(render_summary(card, extra, binary_status), encoding="utf-8")
-    print(f"Validated notebook and model card. Wrote {SUMMARY_MD_PATH.relative_to(ROOT)}")
+    print(f"Validated notebook, model card, and {verified_count} binaries. Wrote {SUMMARY_MD_PATH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

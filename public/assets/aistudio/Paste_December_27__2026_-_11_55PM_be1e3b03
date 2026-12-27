@@ -1,2479 +1,0 @@
-{L        learner{L       
-attributes{L       scikit_learnSL       !{"_estimator_type": "classifier"}}L       
-feature_names[#L        L       
-feature_types[#L        L       gradient_booster{L       model{L       cats{L       enc[#L        L       feature_segments[$l#L        L       
-sorted_idx[$l#L        }L       gbtree_model_param{L       num_parallel_treeSL       1L       	num_treesSL       160}L       iteration_indptr[#L       ¡i iiiiiii ii	i
-i
-ii
-iiiiiiiiiiiiiiiiiii i!i"i#i$i%i&i'i(i)i*i+i,i-i.i/i0i1i2i3i4i5i6i7i8i9i:i;i<i=i>i?i@iAiBiCiDiEiFiGiHiIiJiKiLiMiNiOiPiQiRiSiTiUiViWiXiYiZi[i\i]i^i_i`iaibicidieifigihiiijikiliminioipiqirisitiuiviwixiyizi{i|i}i~I I €I I ‚I ƒI „I …I †I ‡I ˆI ‰I ŠI ‹I ŒI I ŽI I I ‘I ’I “I ”I •I –I —I ˜I ™I šI ›I œI I žI ŸI  L       	tree_info[#L        i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i L       trees[#L        {L       base_weights[$d#L       	;×£ê¾øñQ=d6Àá{?vÜb¾2C½¢æ=Vt+<µjÞL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	C‚±ûD>·    B.àð@Ä·`                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =d6?€  ?€  ¾2C½¢æ=Vt+<µjÞL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CìmáC¤7OCm$CâmC+Œ0BªªfBuCk(AÑFL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<ßYü>Ño À/¼ –«=_‡¿ÆÕF¾>ý
-½'a‚=&N$»»3}½ºö;L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idiL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-CüûçBö
-ßBJä˜C/9     A;R¸                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dúà ?€  =_‡Dú€ ¾>ý
-½'a‚=&N$»»3}½ºö;L       
-split_indices[$l#L       
-       
-                                 L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-Cì-"CÐ¯mB[í©CòC<öAã­ÜAÔ-vCÈBBü³B@¦¤JAºÊL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼Ç ü¿ËO?v¿æ¿ä0ý=aæ{=N¼6T½Ø›Š½„YóL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiL       
-left_children[$l#L       	             ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	CƒXäDá¦AMÐA¨7                     L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	            ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  E}  ?€  =aæ{=N¼6T½Ø›Š½„YóL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	Cë¤DC—áC)ÄC0FuBûÚœC#¹ñ@«ZpBÆ5BšWÒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-ºSow>¸ À ÅÈ?;3Ø¿Œ ½ò$Š¿4òT=IJü½])¨½1{Â½¸ºŠ½T×¿»ÕÇL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-C¶03C^•~A–„ðCè$Aj    @r                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ½ò$Š?€  =IJü½])¨½1{Â½¸ºŠ½T×¿»ÕÇL       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cëf…CÊEÕB„‚ÀC¡¬ÈB¢d6B[C>A7	CŽŽdBóB…AjY™@·AT@¶Ð¼L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-:rª.>³øø¿õäD?;èŠ¿…aë¿†äÔ¾Nú=)èR½f¸½Ÿš¼Œ¨w½‚•»Ð	ýL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-CŸËáCXBVPBl[€Að(0@Ùµ                             L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dúà E}  DüÀ ?€  ¾Nú=)èR½f¸½Ÿš¼Œ¨w½‚•»Ð	ýL       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cê&ðCÇïBŒXCœÀ.B©C B	‘B›pC•à¸A[î®B:!ÜBd1AØ7¦@çÅñL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <%/>³‚ÿ¿á	‡?7H ¿x\è¿9&XÀùC=IYo½Xòe½‚#ºák ; Úu½>Tï½—ÛÆ¾?ƒL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idiL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       CŽ»CAÞÖB=ÌC¡áAÃ<\@•¾@(À                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  DúÀ ?€  Düà Dú€ Dû` =IYo½Xòe½‚#ºák ; Úu½>Tï½—ÛÆ¾?ƒL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       Cê_CÅ;UB“ 'C›ôB¨É…AÐ™8B=ó³C‡U‰B›[B|_oAªg5@Â÷A »AŸdAÜÉL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»w2>§÷¿ÉË.?2Õè¿e2¨½°‚¿&%ç=G¢¯½E~›½–´½‡(}½/£“¼?IL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-CuxŒC3œ@ïÂ@C
-ˆ¶?òº     ?CÅ                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ½°‚?€  =G¢¯½E~›½–´½‡(}½/£“¼?IL       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cé¶XCÂDBÉC•B³
-áB„NIAKÖ?C€½ÅB&±B—!æA_OÙ@Ë„(@Ì(VL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»ÁÕ¢¾¯„Á=Y§Ó¿}*?cvƒ<^i ½oü=@	f»Û^ÀL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	C'Œ9Cªÿ0    Aƒ @ë                 L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =Y§ÓDú€ E}  <^i ½oü=@	f»Û^ÀL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	Cåª?C¯dBÙÇCWC ­@ã‘COÿC±@¿ŽêL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=õ*>±çÞ¿²Ô"?4Î\¿1ùø¿N€É½½Ì)=CX ½TÜ½D|œ;²Íc;	HÔ½C'3L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-CPlC`}AG`BÀï¾Aª)Î@©›˜                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dúà ?€  Düà Dú€ ½½Ì)=CX ½TÜ½D|œ;²Íc;	HÔ½C'3L       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CäoƒC¼&wB¡$0CŒW^B¿<bBüB'LMCmÜ¬B+HCBrAÀ›Â@ÀWÔBñL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»†¹>Ÿ%¿«"?'<}¿$€Ù¿`ïL½È ˆ=@)Ÿ½%½6µà;…Êè:ø\K½K)uL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi	L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-C@tVBôi–AžàBègnA‘þ@»Ë8                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dû` ?€  Düà Dú€ ½È ˆ=@)Ÿ½%½6µà;…Êè:ø\K½K)uL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CáÊ“C·¬ÅB¨w7C‡vôBÀ×CBQ›¦Aþ¥‘Cc¡B- BŽckAÉÏd@¿–ŸB9¨ÒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       »†•‚>›Îè¿ ì?"y¿ÄA¿®k¿üæ=<C½‘‚¼¦ï™½zŽz½‘¢¼¶«?¼üŽø¼;¼ßL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idi
-L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       C0ÝBÚU@© BËÛA1€@ "€=ŠY@                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  ?€  ?€  ?€  =<C½‘‚¼¦ï™½zŽz½‘¢¼¶«?¼üŽø¼;¼ßL       
-split_indices[$l#L                                                              L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       CâÙC¶{B¯ÉzC…lBÄ;B” ?AYIÒC[*"B<*ÛB¡hA‹ÏLBˆÕþ@¼¤@ê*@È{zL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<÷§¾Ç/?X*Ï¿4rç?'³
->XÀ=Vë*½I
-<Ä ¼¨ÿ=Gej¼Ìz6= ªOL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idi
-L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BåøiCä*AzPAé„BJDAs35                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Düà Dü  Dû€ =Vë*½I
-<Ä ¼¨ÿ=Gej¼Ìz6= ªOL       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cà'1C¢ê¤Bôò4C`½ÂBÊ/Aûw‚B¶SCV\­A&RA¸ZBœ‹Ac{ŠA‰¹½L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-:¹Ã‹¾Ÿ?\)n¿I·–?}%?làv¼TKj<k5£½(Éà=RÎ <6Õ=Fæ<ãÉL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BðÜZCNäDA›A"—À@Ç >y
-                             L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  E}  Dú€ Dû` ?€  ¼TKj<k5£½(Éà=RÎ <6Õ=Fæ<ãÉL       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÝÍ”C£cóBé¦„CoÖ•B­â¡BÝÀ @¾^8@ä^UCh³£B£*r@«‚äB½LáAÎüL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»rö	>Œ
-ª¿ƒ©›? ë¿òï¿èÛ½‹)k=9Ü8¼Î¶°½üG<úÂ½-é¹»L—ÝL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idi
-L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-C ûB×»òA:(B¡ÀðAR¼ô@Ç¬                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dúà ?€  Düà ?€  ½‹)k=9Ü8¼Î¶°½üG<úÂ½-é¹»L—ÝL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÞhDC¯ì B¹ð÷Cx‚2BÎ«¶B-“BFÏ\CGç9BBkæBÁÃª@Î€ÄAÜ9!A{Ø	L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼jK¢>zQ5¿kÌ
-?¾|¿
-µ.½Lh’¼ª
-…=57Â¼Æ­ƒ¼¡ý+½R³WL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BÓ-áBÃî&@)„@BšHÀ@Ó£X                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ½Lh’¼ª
-…=57Â¼Æ­ƒ¼¡ý+½R³WL       
-split_indices[$l#L       
-                                         L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-CÞ»C­Ÿ÷BÁËCpRŸBÕÚžB£ ^AuUžC>2BH‚3B¬ÌOA¤9=L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼ÄÈ¹>d¿sJŸ<S>Ã=P3…¿%¢½½ˆ);¼|·K= ÄÁ¹‚%
-½YQL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idiL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BßiÚBw%µAºxBRíX    @6ü                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dû` ?€  =P3…Dú€ ½ˆ);¼|·K= ÄÁ¹‚%
-½YQL       
-split_indices[$l#L       
-                                        L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-CÙœ¼C¨ÝWBÂý—C‚=_BšÝBj¼þB>0C,$×B°«Ñ@ÈÙýBQ¡¿L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<fÊw>ŠIÖ¿Y¬?Ÿ¾É”æ<nÝ¿o2l=8™ß¼Ò«¼Ãlã= Cb¼ù4½f°úL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BÄŽŸBOAAò`B¦vYA%àN    @vÄ                         L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dú€ ?€  Düà <nÝDúà =8™ß¼Ò«¼Ãlã= Cb¼ù4½f°úL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÛ+C©ÁìBÄüùCg.2BØ«M@âB¶ÜÐC3k¾BO	ÒBË>¡@ÖÊÅB#ŸBS–L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	º¶†¾\÷=Pè-¿ãw?LE¡¼Ò‘u½^Gˆ¼˜Æ=5]JL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B¼ŽlC
-©t    A– A2=                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =Pè-?€  DûÀ ¼Ò‘u½^Gˆ¼˜Æ=5]JL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÔÜÜC°ú(BŠÐC€ëÆBÀ9‡Ca”™B
-Ñ@ÀÍ¹B´,¬L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<™;g¾Xå?J˜¦¿
-ÈÜ?J?v=Gô½ílâ<É&Ã¼ï,íº®é=7Bí<ˆ¼½“L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-Bš¨BçëÜAˆžØAà@îê     @_a:                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dú€ Dûà =GôDú  <É&Ã¼ï,íº®é=7Bí<ˆ¼½“L       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÖ(óC¥ÉðBÁ|Cx/ÏB¦È!B WÌA„‘@µ
-Cr‡wAÎ¯B“NL@è„AàL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»ÚÃ¾N.=O*¿ Ûõ?Aßx¼æúø<‚
-ê=-í/¼ÖPçL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B«uùBç¶­    A9AFŽ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =O*Düà Dý  ¼æúø<‚
-ê=-í/¼ÖPçL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÕL6C´žB„òaC†„cB¶,ìCîtA½ÓB«Û­@¥îL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»ã"¾GMø=K;/¾ù9Q?8ó:¼‹®½j‡=4ƒ:»&Õ[L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B :-BÂ¿    AGA/Z¤                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =K;/?€  ?€  ¼‹®½j‡=4ƒ:»&Õ[L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÒ‡‘C²A´BsC‡¹çBª4C(Ó¾BÍ@ BŒlZAm–ÍL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<&è¾!3@=Jó¾æ¤ù?C><š´a¼Äƒµ;¤UÚ=4#L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	BÛ§BÁ0    @ã” @Ïîx                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =JóDú€ Dü  <š´a¼Äƒµ;¤UÚ=4#L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÎFcC¯ÇBsú¤C…ÝåB§¤¦@ý°¹Cç"AX BŒ¢²L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼*¾}¾;2F=I5Ž¾è~?4Ï‡¼q½ª½f»à›ß=0GFL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	BxzB®×=    A&ÔðA6ß<                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =I5Ž?€  Dü  ¼q½ª½f»à›ß=0GFL       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÏðäC²8¸BmÁbC‰4åB¤JC,|äBËÙÎAKúºBŠóL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;pñ¾"Ù(=K{»¾Ñgº?/¢Û¼ˆŠû½7ºê}P=2s}L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B‡I„BšG    A=tA4˜                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =K{»?€  Dü` ¼ˆŠû½7ºê}P=2s}L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÏBC²ãÖBa#^CŠ§WB ñúCtG
-BA‡o±B~,L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼wë¾&Qv=<¨m¾ÍÉ¢?,ÎÄ¼_ª{¼ö%O<}ý=<N²L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	BeßáB’j÷    @Ø/h@ÍÙ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =<¨m?€  ?€  ¼_ª{¼ö%O<}ý=<N²L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÍÇ+C²÷’BV|ÆC‹ÅÅBœÇ6C-úBÓ"ÔBeûB1(pL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<Êó¾(Ú?7’ü¾»çj>ýÈ=<Ð3½­xß½[¼/@W¼GIc=6è<ŠÙ¼¨aîL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-BI-B2CÎAW@Af¬A»Ò    @Cë¹                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  Dü  =<Ð3Dú  ½[¼/@W¼GIc=6è<ŠÙ¼¨aîL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÊ5C£]äBšÙCC{5B—
-kBu=ÁA€éˆB‰âC6¨¢AÕGBC3@ÞÄUApåL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<;û½õ§$=D«:¾«í{?0`¼À¸Œ»ê=¼1èò=3>L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	BQìÖB|¢ˆ    @æWÀAXÅ¼                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =D«:?€  Dü  ¼À¸Œ»ê=¼1èò=3>L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÉØûC±¡ÕBA¹*CŒÝòB“ŽC#YÀBìÄHAH´Bsÿ.L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;ê ü½å÷m?\8¾ˆü³>òÑÏ<?rÇ==€‹¼Ï—<Þ<Ð¼“3=2¹ÊL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-        L       idiL       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-B%éñB½Ù?´@A-FA¤©X                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dú€ Düà Dü  <?rÇ==€‹¼Ï—<Þ<Ð¼“3=2¹ÊL       
-split_indices[$l#L       
-                                       L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-CÈÂ¿C±<5B<4TCŒÈ³B‘Î@¸^}B%(„C†KAO´AßdBB3éðL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       »+j?¾¼…?+ž¯¾¬ï?#' ?fxG½®Àv½1Ë¼9²T»S ª=-n=Gð€<›™<<*šƒ¼ž-L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idiL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       B$4|BFÖARAøªAû¨?“@@7þ                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  Dü@ ?€  DúÀ ½1Ë¼9²T»S ª=-n=Gð€<›™<<*šƒ¼ž-L       
-split_indices[$l#L          
-                                                   L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       CÊ]@C¦¼åBŽlC‡À™BwâdBXÆXAˆy BtaàCRhºAiÛ\B=kB3úÔA.Aä0@þ¡L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»Œw7¾^é=B¾šR?b1¼@ò·½Ûb= @¯»õÒrL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B>èLB8¾¡    A~ÂA!)v                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =B?€  ?€  ¼@ò·½Ûb= @¯»õÒrL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÈÈcC²ò{B.¯AC‘²B‡‹"C€†?BKžBY]<AVä"L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼†÷¾
-ú‰=@ÒÚ¾¢ìi?&¼“JÓ<
-	+=">»Y]ÓL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B7œþBEWr    @Á{´A
- ”                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =@ÒÚ?€  ?€  ¼“JÓ<
-	+=">»Y]ÓL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÅC°Ñ”B%÷ÌCŽß¦B‡ÇµC„.A¬ BTÿ©Aj?L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	= WÔ½šy~=?‹;¾KÀ>áPº¼C=<ÞD¨¼'žõ=.Y7L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idiL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B•úA¹ f    AdQA™\                 L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =?‹;Düà Dü  ¼C=<ÞD¨¼'žõ=.Y7L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÅ¢#C±ü¡B,CQ³B†«¸CŠ{AIÆûAÖ~
-B"kL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=\`½?4*=>¥F¾OÁ³?%C¼I<r>³;]Z=(dL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B¸B>J    @Ð
-@ÐÉ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =>¥F?€  Dü` ¼I<r>³;]Z=(dL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÅwC²t¼B¸C’w/BìiC‡¤±A­'ßA³òB?pL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<«CB½Ÿë==‚	¾AÕ?>ÅÂk¼9›~<Í
-À¼Ý9=5wƒL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi!L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	BÏA–x¬    @û›‚A¢øV                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ==‚	Düà Dü` ¼9›~<Í
-À¼Ý9=5wƒL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÄ¬„C²ŸBW*C»‘B‡:CŠD¯ANÜ:B‰OB
-§%L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<Ü‰Ã½ŠÓu=<Iz¾Vÿ?ß‚»˜ö“¼¤ü£;ØÁ=p¶L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi"L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	B‘5BÎ|    @ÏE*@•Þè                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =<Iz?€  ?€  »˜ö“¼¤ü£;ØÁ=p¶L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÁsC°$«B
-ssC‘¤Bu7C9$BÔGA“Î›B+0êL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=dˆ½k¥=;A¾1•@>åÓ¼0aÇ=9v»ô{=)€L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi#L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AøêbA¨Ž“    A'™šAX­                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =;ADüà Dü  ¼0aÇ=9v»ô{=)€L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CÀÜIC°4XB?‰C)ÿB€)dCŠ>bA=sžAÝÙBfL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       º´í½û!Q?';˜¾‚¼\?Ýò?^Á=ûC¼ò÷°»óO;ðõb=,4û=Ašñ<¦HÒ¹v<7¹L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idi$L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       AöÝ$Aó=è@ÕeAù’@ºè,>¬o€>‹“                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  ?€  ?€  ?€  ¼ò÷°»óO;ðõb=,4û=Ašñ<¦HÒ¹v<7¹L       
-split_indices[$l#L          
-                                                   L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¿_¥C¢~ãBgC‰…BKÂèB…†A‘!Bz‚CSl„A°èAçhéAûmTA;oA<’A
-Å°L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<è½fCö=>Ç\¾KC?(ø†<ÌŸ¹¼8•ý<AÎ?=ö<L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi%L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AìX	BdŽ    @»þ¢?µÖÀ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =>Ç\Dú€ Dü` <ÌŸ¹¼8•ý<AÎ?=ö<L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¾æ/C¯Ø1AðßÜC“‘KBb7/A
-ðçC!ÄA)j:B7Ü¡L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=)îS½ŒD!?+—Þ¾Kúh>ø`Š>›d=>‚Œ¼9d<¥x‹:¾­Ì=)å§;$f“=['L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idi&L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-AÖÔAÂ=ì@•4Ô@“ÉàA 2@-¿F                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Düà Dü  Dü` =>‚Œ¼9d<¥x‹:¾­Ì=)å§;$f“=['L       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¿ª"C¤E=B['.C…«¡BtÌÜAË]ÃAêðšC€êA2+AÝâÀBÛ|A‹ìŠ@ýÄäL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<Ûâk½MÞ=6qZ¾'ÿ?AÉ¼šùŽ»…ñá=òÃ»¸fL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi'L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AÉmA¿¦L    @£XÛA Gæ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =6qZ?€  ?€  ¼šùŽ»…ñá=òÃ»¸fL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CºyGC¬~KAß¯ÅC‘ÖBUB:B›âÇCUº£B ¸ªAR&BL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<ƒÝ¢½´-j?&ÈÅ<ÈsÖ¾º+ß=2Ù>Í|;ÂŽ‹¼ÃFÄ¼E/Ø¼ìå
-::TP<WË¨L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi(L       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-AÊ¢
-A#Ø@±!lA5Ìg@ß    >—z}                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  =2Ù?€  ;ÂŽ‹¼ÃFÄ¼E/Ø¼ìå
-::TP<WË¨L       
-split_indices[$l#L       
-   
-                                             L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¼¶cC£CtBK—sCiÛ¾B¹VUB A†öØCFÂÈBcØB{îAí}AìU@î¶L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼ˆâÁ½³É=3a·¾Dhb>òBJ¼}lÈºãÓ¼ =	¶L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi)L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AÁo(A¦©†    @¯ÓNAÉˆ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =3a·?€  Dü` ¼}lÈºãÓ¼ =	¶L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C»>:C®¯ƒAÈëkC”1YBSñLC'×
-C ‹¦A}xB°îL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»hAã½‘îð=2§N¾*Æµ>ñˆß¼—“‰»‹{÷»È ã=\'L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi*L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A¶dA•ã$    @Ÿ>A­Ó                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =2§N?€  Dü` ¼—“‰»‹{÷»È ã=\'L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C½"ÎC°×¯AÄ±ôC—E³BLÞB§MGCZäÃAxCB‹ML       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<öœï½sÂZ?%x¾,\\?ám>‡`æ=94=»32E¼žÆË¼â=þ,»Î‰?<×Ó½L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idi+L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-Až£jA½˜É@EØ@â2¨@ª „@B¯£                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  DûÀ ?€  =94=»32E¼žÆË¼â=þ,»Î‰?<×Ó½L       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¼BTC¤9[B@GÊC—‹B5‚AÅÝAº²‰C= éB¼\W@ÑÐÎBÔhA)®Ab›iL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=dËn»©Æõ=7ÐK½ÈÑ4?
-mµ»Œå¼µ>Ý=)f;ˆëL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi,L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AšDATb    @¦k@€€Œ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =7ÐK?€  ?€  »Œå¼µ>Ý=)f;ˆëL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	Cº	HC®ØËA³ ØC–z<BBôsC„ÌÆB
-k¯B AIÍÍL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<µæ½—>E?áe¾&ku? ­x>`“’=7«<Ö<w¼H‚;¨€='ô6»ÿˆ<À2¯L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi-L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-AŒ1JAˆ
-L@…j@£ïS@µj@1ÜŠ                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dú€ ?€  ?€  =7«<Ö<w¼H‚;¨€='ô6»ÿˆ<À2¯L       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¹6˜C¢o'B6;ŠC¶åB%ÂAÂR5Aª$Þ@ö¹C‰ÜAœ©A®ÛA"’OAbL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	= »C½Yù¬?MÂ½ýø™=4¿}=!‰ºo7Ý»ƒØ¼¤»ŸL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi.L       
-left_children[$l#L       	             ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A‰LÑA«É¥@Ò‰ @aÔÚ                    L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	            ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ?€  ?€  =4¿}=!‰ºo7Ý»ƒØ¼¤»ŸL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¶7CžhB@xC”/£AžŒYB	eAZ¥CÍ¼B6L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<ÜÒA½F|v?Ž¾ )¬>ëìŽ>B¶ß=4áhº\°¼…47¼õ=¾Ÿ;c8<­h˜L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi/L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-A]®ÍALÂ=@¬6@ºQ~@Ò¦$?=Ô€                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  Dü` =4áhº\°¼…47¼õ=¾Ÿ;c8<­h˜L       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C·(C ÐB8j7CŒ!]BË™AÓ}pAVýC;[BºF¾A)åŽAê¤kAŸÐ5@Î´îL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<éO¹¼Ñ¶"=3¶Þ½Ì\.>¸Ýz»Öü{<ä »1ÿ¹=,q—L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi0L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A‡Ð¾A!ø    @Éú¬A7ë’                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =3¶ÞDüà Dü@ »Öü{<ä »1ÿ¹=,q—L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¶£*C­€A™£C’$nBWhCŒœA1
-ŠAò–QA¼:ÏL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼^s¦½¬’>ü¼L¾„>Ô¶H<Ö„<”_¼«Þv»nEG¼ E=
-uÜL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-          L       idi1L       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-AW* A<y[>Ñ€@Æô.@ÖºC                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  Dü@ <Ö„<”_¼«Þv»nEG¼ E=
-uÜL       
-split_indices[$l#L       
-   
-                                    L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¸M»C¢ÛB+‘sCžÖBå¶BÁ@³õB‚ C^0)AGR¯AÐ"L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       »|Ì‘>*¾˜pe>fl¾Óµó;Ëð•¿å|=2i¼;ëÊ8¹øO½€Q»ø§Ò<d”§¼>ì”¼ôs‹L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idi2L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       AdË%A^(èAgA2i@•¢@#Bû>±À                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dúà Dû` Dü  ?€  ?€  =2i¼;ëÊ8¹øO½€Q»ø§Ò<d”§¼>ì”¼ôs‹L       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¶ÉfC~
-qBß
-´CX”nBäBTô"Bi!GA§)¦CC¯9A†ÛØA¤ìCB
-9éA•tq@ø£¯BJÑL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼H"¤½r?*=%éÍ¾ &™>ÛõÎ:•Gº¼=ã“»ê«C=ˆtL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi3L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	Ac-IAH“B    @— @ñMj                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =%éÍDûà Dü` :•Gº¼=ã“»ê«C=ˆtL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C´šâC¬,A†íDC–Ë(B+ /BîO@C6n±Af.AãGL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼Ò¸½d(Ç=%*­½ðH>À¸è<Ò›»ãØð»Ò–<þÖ÷L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi4L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A\$#A©¤    @ŒÙ@µ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =%*­Dú€ Dü` <Ò›»ãØð»Ò–<þÖ÷L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C³ Cª¸ÁA„| C–ežB"™@ùDGC’€A\jAÖý!L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;8!á½&Š=#Wª½ËÖ×>»/V»Ôú×<YÑ<òg¯¼^£L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi5L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	AHBÚAÜ#    @^·5@»¨þ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =#Wª?€  ?€  »Ôú×<YÑ<òg¯¼^£L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C²¹ŠCªÔmA|£ŸC–'_B%hsC‹}ûAª–<Aé\¼ABèTL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;°Í‰½ªo=!n½úX->GtV»¼‘’£;Q¾R=
-ëÎL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi6L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A:/Ã@Ý(    @—/t@»uf                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  Dü€ =!nDûà ?€  »¼‘’£;Q¾R=
-ëÎL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C±’ÇCª
-éAp›ÀCxh?B·g%C:ÆwBv‡!B•µžA†ÆL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»P"Ï½1?¡= "¾ã¼>^Ô»V­#¼•i<„i'¼Ã²L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi7L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A6úA=Œ    @‡Î3@ñãu                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  Dü€ = "Dûà ?€  »V­#¼•i<„i'¼Ã²L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C±¬ CªcAi Cw3ÓB»$tC9³ŽBvB¥>A//'L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»${½)¹Û=G½ãCÊ>äY'<ë¢Å»à‹À»ýPÍ=Ì¢L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi8L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A/w`A<üx    @µrR@ªÈ¤                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =GDú€ Dûà <ë¢Å»à‹À»ýPÍ=Ì¢L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C±ªCªEAcG–C–H²B"<˜A
-öC‘ð
-Aì7AôƒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<v_¼¬Hó=çw½º	>¼’»Æ« <âæ/;'û3=IL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi9L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A sAŽä    @¿{Õ@»Ì¸                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =çwDüà Dü  »Æ« <âæ/;'û3=IL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C±©8Cªê¡AWÒáC‘çÓBHmCŒ~ÖA-¦AâeA®uL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<ŒÍó¼Mƒ<ù­=–ˆ¾sÝÚ9çÐ
-<áR¥¼w²à<Ÿ«L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi:L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@Æyý@Ó†Ì    @òñŒ@„Hj                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  <ù­?€  DüÀ 9çÐ
-<áR¥¼w²à<Ÿ«L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C®[ÅC§gtA^Š)CsÕBµòÏCYewAÓ€NB§Ú$@áŠ·L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=`7<šË&='Ÿe½kû>Çn×;ÇFG»ÎÛ•»Æ«h=ÐL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi;L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	A‰¼@ÎÌâ    @ŽË@ÏE                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ='ŸeDûà Dü` ;ÇFG»ÎÛ•»Æ«h=ÐL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¯ÂC©XéAM&*C–)iB{ýBä&C:C¿AjÑ$A½hL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <k?P=ì·Ë¾V
-‘=w¯ ?1w'=ƒÎ¾á\;Öø•¼q}2=+T
-;øZÚ<¼¡¼º®ˆŒ¼u‚k½.‡L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idi<L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       Ar@õØ\@ãÓ@ºhæ? Â?ü¤?ÓÂ(                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dúà ?€  ?€  Dú€ Dû€ ;Öø•¼q}2=+T
-;øZÚ<¼¡¼º®ˆŒ¼u‚k½.‡L       
-split_indices[$l#L              
-                                               L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¯L	CrC¿BØ¨¦C`0A"BJxŽBfØ¾C<‰ÓB™AP	l@¢a¯@å¶IB-ÁÅB(F¹AzHL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼½hâI>Ì k¾ ¶-<®å>éà=%nõ½9JÆ»ë k»3:<öq_¹ëXë<·Æ‹L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi=L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@æ	ý@Ð¼t@}&@çVÊAhb?šF                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  DüÀ ?€  Dü` =%nõ½9JÆ»ë k»3:<öq_¹ëXë<·Æ‹L       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C²_;C uQBORB‘\ëCx<,AÀRA=¤AUù´Bm;hCa5A¸8çA–b@¨¿L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼ o½Tî="~à½×w˜>·vž<¾¿*»ÎÛ»‡ñ‘<æ‹rL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi>L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	Ar@ø]>    @võ@u0°                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ="~àDú€ Dü  <¾¿*»ÎÛ»‡ñ‘<æ‹rL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C³"ãC­œšA0ÉCšª,B“nAÿC–itAI
-LAÊ¡7L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¹8q==ÇIZ¾Y»Õ>&qI¼T/:=dµÏ¾ˆÑ<—Âï¹ÍEø»²ï<4k(»öjõ¼ÉíÂL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi?L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@í–Å@ºÓ€?ÙB,@íá0    ?(@Í<                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ¼T/:?€  ?€  <—Âï¹ÍEø»²ï<4k(»öjõ¼ÉíÂL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C°?(Cr½QBÛüCNŽKB¼A”HXB¶oæB¶ÚûBæA›A ßAˆÒB}¡AÞ}tL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<qàÞ¼ûÝb>Ð²´¾ŽIÒ=KTS=ä‡=I®Ê¼”à»*¥	¸!8<Ë-(» 6<ÐëL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi@L       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@Ë	À@Ì*@~Ó?¨@®ÿ    >í¯Ã                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  =ä‡?€  ¼”à»*¥	¸!8<Ë-(» 6<ÐëL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C®æmCû\B X„B—wàCp:ÉA„SÁAŠ]HBž	A.Î·CZ‘ŽA­IÒAXVAb9L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;Iq¯¼Å‰ô=Ã=eÜ¾Aî¾;ÏÝò¼vÅÿ¼Sæ{;úzSL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiAL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@Ú¢þ@“<½    @Á:ª@3‡Þ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =Ã?€  ?€  ;ÏÝò¼vÅÿ¼Sæ{;úzSL       
-split_indices[$l#L       	                                  L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¯ó^CªÊÔA%=CgI•BÜ˜%CB­‚BpNB¸­šAª,L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;Ä×a½Ä>Õ™B½Ÿ!¬>•¬>;"¸=ÜA:žNŸ¼')•<â°­¼F
-»€Àž<¾;™L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiBL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@ÑÎ‚@‡?@ ææ@p9j@–ös?ú>-                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dûà Dü  Dû  =ÜA:žNŸ¼')•<â°­¼F
-»€Àž<¾;™L       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¯†2CŸ‰”AÿÉëC¿šAüŸšA°As¯C …æBýòœA¢HWA4®‡AI"$AþL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=\<	ÿY=
-Gi½"¹2>Íß<¬~À»>Tš9¹æ=ç#L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idiCL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@µF@ÎwŒ    @)ËÒ@[GÖ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =
-GiDú€ Dü` <¬~À»>Tš9¹æ=ç#L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¬þ$C¨)RAš$C–÷B	‘ÕAµ„C’qlA_¤ðA£Q1L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-; |®½+>™>ÆÞE¾ƒü <Áâ>-Õ$=Æ½¥P»Å[Â<À%/ºz%ï;	¸A<•£L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiDL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@¿+û@Ž¢¨@$äà@”bV@•S÷?z‘                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dü  Dú€ Dû  =Æ½¥P»Å[Â<À%/ºz%ï;	¸A<•£L       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C«ñßC›túBç-BŒZCp¢FA½A–˜AHi+BgjA“ŸþC^.FAƒùX@ä&ÙL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<En¼ðŒz>Á°Z=1ã	¾ˆ›À>(	4=€¹7f½<Ämb¼Š{<~,<—¹»‰ÔL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiEL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@«ë@°Õ@#@¡ @ftð?˜"                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  DüÀ Dúà =€¹7f½<Ämb¼Š{<~,<—¹»‰ÔL       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C­¿þCXÐB9rCr»zBìLA½ù¬AònC]Ö¥A§&©Bƒ¬6@ÄmA6uJAE~L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<éÁ…;ÕèÖ= ¨S½ í>„æ>»9W<º)h»\@}=ÒwL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idiFL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@›H,@l÷+    @Au@î¥ü                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  = ¨SDüà Dü  »9W<º)h»\@}=ÒwL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¬ç`C¨‘A
-È‡C‘UB9ßûCŒÎ_A×¸Aã·ZAL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<öå°=ø8H¾/ô=
-C=Ÿ—ä>Ë¾°©õ:ÞÃ
-<{»ó<Øñb9™¼¾Ã¼¸ð-L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiGL       
-left_children[$l#L       
-         ÿÿÿÿ       	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@É÷@±t„@¸±º    @
-@Êh?|c@                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-         ÿÿÿÿ      
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dû` DúÀ =
-C?€  Dú€ Dû` :ÞÃ
-<{»ó<Øñb9™¼¾Ã¼¸ð-L       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¨ª*Ci5%BÐ>]AYÂÛC[˜÷B¯¦BƒæŠC;/¨B¥?@á˜PAøù8Aæ?B­ŒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<Éñý¼-,Ã>µŽæ½7—?>™C=¯Ý=’qcº„n¼Q b;zéå<Ýâ-»”{v<0óÔL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiHL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@‚ƒY@[˜@-ÝR?ÿ0ª?Î}ˆ    ?
-[¸                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  =¯Ý?€  º„n¼Q b;zéå<Ýâ-»”{v<0óÔL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C­}¾CžßAö½áCyÉAé_AQÒAAÔÁC{-*B¢AŠVøA>TÏAA
-rL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;øÞ=ÍÊã¾G{e>Øå½<æ¾½Þ+½‡”=ý;
-f»ÍåÍ<?Ç§<†Ú9»ýÇ}L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idiIL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@Ðot@°P@„Qº@Ÿèë@Êª@æ‚                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  DûÀ Dû€ ?€  Dü€ Dú€ ½‡”=ý;
-f»ÍåÍ<?Ç§<†Ú9»ýÇ}L       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cª)·CjNBÔ
-®B ºCBwB¸çåAYHA‘DoA°0ŽBß’ÿB¤«ð@ãŽ Bª¯L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=¦ºuP>³8©½/l>Ãg >¼¤=r<ÁLÍ»B;o{#<åå»eˆ?<€CÚL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiJL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@f½@¤l?ÿ8Ì@#½±?ÎRp?sÎ                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dú€ Dü@ ?€  =r<ÁLÍ»B;o{#<åå»eˆ?<€CÚL       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¬1ÒC<AêWC=wAå,[A®í;@ì°r@ÌMÆCŒ?A@4îA…äAkRAAo$L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼?£â¼÷æ}<úM`½„3>‹¯ø»û§bºÁ+»à[§<â¬òL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiKL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@‚$@dïÙ    ?rNâ@ˆ5                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  <úM`?€  ?€  »û§bºÁ+»à[§<â¬òL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C«ß°C¨HØ@å¶C˜C&B -‘B¦30C]l´AZ_*A“+ŒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <ß-Ž»†¶@>­Ž°½¦!>¢6æ>ÿ©i>"¨ý»Xû<`Q5º¸îb<Û×=¨ ;ÐÁ`<\Y«»FA”L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idiLL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @W…@[þS?+q¨@&Ó^@R?L„(?;                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  Dü@ Dûà Dúà »Xû<`Q5º¸îb<Û×=¨ ;ÐÁ`<\Y«»FA”L       
-split_indices[$l#L          
-                                                   L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       Cª8CœAã`¹CŽg$AÙ®—AC”ÖA–NCƒõA­bîA8¼WAz ×@Î
-B@¹jA%OÉ@»¹¦L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       =!†5=çŒ½ú
-3>)«ú¾+‘Ö=A¼
-¾Ö§z=ÍÚ;Ìñ0;m(—¼Ž ¯<F"$¼­Â½	è;¼?.nL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idiML       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @‚ÖŽ@cóH@¯Þv@†nˆ?Þ”…@AÊ—?²•Ô                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dû` Dû` Dü  ?€  Dü  =ÍÚ;Ìñ0;m(—¼Ž ¯<F"$¼­Â½	è;¼?.nL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¨¶“ChlDBÒÄCDºÝBÅœBˆøoB©A!)OC:¨HA€4­AVŠBü„Bô[AA¤AÃSL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <³r= Öç¾R'>›•¾hüÑ<MÉ¼¾ãíž=ç!;˜;‹;¤Ì¼½
-W»ÉÇh<L=/¼Âw‡¼º§L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                   L       idiNL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @fm@ƒ Œ@¤öœ@’×@@Pž@#?S=†÷@                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dúà Dû` Dü  Dú  Dü€ =ç!;˜;‹;¤Ì¼½
-W»ÉÇh<L=/¼Âw‡¼º§L       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C«z‘Ck“çBÖÂxCI2íB	ƒæB“	B rïAXC?MlAp–;Aš¼¯B>”žAÎúÈAåˆ|@¥u‡L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼ãy=÷§4½®:l=ŠŽH<ñI«¼Ã."¾ÉÚ:„ZS=Á¯;r6¼«rM½ •¼HÁfL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiOL       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@[ô©@DBê@„ˆÝ@Q3¬    @¨µ…?hi°                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dûà ?€  ?€  ?€  <ñI«?€  Dü  :„ZS=Á¯;r6¼«rM½ •¼HÁfL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C«‡Bù„WCZKÜBæ0öA›
-C8¿¼B0BÚÎ]@¶)ŽCñAÍ–WAqjAÈ(JL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<‡ÌÕºêõ=
-çÑ½
-Ùç>K¾ø»' <’
-Ï»“Í5=UL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idiPL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@„Ý5@
-…‡    ?ÿšJ@èöœ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  =
-çÑDüà Dü@ »' <’
-Ï»“Í5=UL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C©%¾C¦ª@ÇE C7‹B.ˆòC‹m
-AP%AíôUA^;L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=÷s<ÆÃp<åò=–º
-½Ñ\¼zÐW;ºÒ‹»î"ê<¨>™L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiQL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@ &@ ±­    @v
-Ò@ÄO                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  <åòDú  ?€  ¼zÐW;ºÒ‹»î"ê<¨>™L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C©”ˆC¦“,@ÀWCp“B¹&—Aª ƒC[RûB®Â°@¦>uL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       »ÃDß=tG¾Ð«=éä¬¾[0à=““¾ôÓ<mKËºnô/;Ïaã¼ÀVA<«»éD ½kÉ¼vºL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idiRL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @Dw`@`yf@Îp"@i¸@f-¤@s~?l€                                 L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dû€ ?€  Dü  ?€  Dü  <mKËºnô/;Ïaã¼ÀVA<«»éD ½kÉ¼vºL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¦CCbÌ^BÓsTC>†uB£BßjB
-'ÔB ÖPBÜ6šA‘ A ¦B.·BAˆ`AÉ
-yL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»5jI¼Šûƒ<ß·å½r½>wO»e¯;ÿ¥¨;íàE<•hL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiSL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@-6A?å¢U    @‘ˆ>
-3È                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  <ß·å?€  ?€  »e¯;ÿ¥¨;íàE<•hL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CªX?C§wš@¸)CœyîA¯Ú½C†‹YB/tªA€A@¿1íL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <KËz=àÓe¾Bõ>< ¾Œ•!¼„}¹¾ùr>=ˆ¤;íÖ»žX¼è®¼";€×Ñ¼øˆÃ¼ŽËsL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idiTL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @Öè›@Õ}Š@µâY@z1?êiŽ?½¹=$Ž                                 L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  Dû` Dû` Dü€ Dú  Düà =ˆ¤;íÖ»žX¼è®¼";€×Ñ¼øˆÃ¼ŽËsL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¦þŽCbœnBÖÁ]C?cFBäŸB‹OðBâÚA
-Š—C6ºœAÃJìA,ü¥AÌB—B0~–Alï¨A·MàL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ¼œ/{=Oú£¾,\Ü=ÖÒã¾Xs¾DOC½-ñ¯;Š™¿<×¿?»yfï½Ã»älà¼`ö{¼¿<Ué°L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idiUL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @cü@X3d>—ƒ?Å&æ@ Òì>ˆ?Œ%«                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  ?€  ?€  ?€  ;Š™¿<×¿?»yfï½Ã»älà¼`ö{¼¿<Ué°L       
-split_indices[$l#L                                                              L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¨!ÄCflBÓ®êC@|HB¿.B¯Ý¤AEC;‘@¬ÖÙB]è@³
-/BklôAèœ¨AL*þ@¤¾[L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	ºÇâ8¼Æ€=9…½Ÿyg>¿±:P:¼’1Ÿ<@üv¼|rÐL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idiVL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@fÄÅ@[·    @Ñuò@o	$                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  Dü€ =9…Dûà ?€  :P:¼’1Ÿ<@üv¼|rÐL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C©b“C¦¯Z@¬ÎGCv‹<B­¦ðC:¨ÛBo‰„B”ÓRAFœôL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=4(o<ò|>Ç a¼>žÚ<½ò¯>‰,Ö=>M»0+A<Kc;3«<Ÿk9L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-          L       idiWL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@„h@4#ê>ÚáÐ@
-~e    ?r¾                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Düà ?€  ?€  <½ò¯?€  =>M»0+A<Kc;3«<Ÿk9L       
-split_indices[$l#L       
-   
-                                    L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¦SMC˜0Aâ3CC“/úA ËA¸¿Ñ@¥ÍÇCm¿ÜBb€cA2ØARLÊL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;»—•¼‡1>v‰È½"¹×>S$‰<¿J=u’Á»5 ª<ä9*î<À4bº2´Z;ÇhL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiXL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?âpå?Ðoˆ?Ž=?ãb\?ÊÔ>    =Ák                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <¿J?€  »5 ª<ä9*î<À4bº2´Z;ÇhL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¦«´C™‹]AÒ{CŒ(×AÖ([A
-eA…~ÉCˆ
-"Av¨A†œ7AGA
-ãKA GL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼«Þ=BŽF¾ Y‚<É—§<¸Rk½7Þ¿¥å97ó[<Lb»ý#È;v'½Sà¼'
-L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idiYL       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@¸@¥H@~xÃ?Ö
-    ?©mï>ýñ€                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dû  ?€  <¸RkDú  Dü€ 97ó[<Lb»ý#È;v'½Sà¼'
-L       
-split_indices[$l#L       
-       
-                                        L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C§ïðCc@RBÙ?CZöAu¼B½ûÆAZ¨CPÎhA¨àBDÃÅB73Æ@ô/4@ÀL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=,ø>0þ;šöC=;Š<¥Ý©=yß‰¾g¼5ì<Î‹<‘[ºÂ,–¸bg2¼àaðL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idiZL       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Õ>î@¬K@ iÛ?Ñ?¡    @ †Æ@ŠKš                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dú€ ?€  ?€  ?€  <¥Ý©?€  Dû` ¼5ì<Î‹<‘[ºÂ,–¸bg2¼àaðL       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C©”iB‘„°C…3=B=Æ‡AÊ…³C;d±Bž’A™ŠRAâ¼B¢OËBÔy˜B}
-4A{ïÃL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<" 7¼È—>Þ¬<§~<¼Ñ7»»+ƒ#=rŽ»D `<ÞXL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi[L       
-left_children[$l#L       	         ÿÿÿÿ    ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@+±q@;N@>æ    @LQ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	         ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà Dú€ ?€  <§~<?€  »+ƒ#=rŽ»D `<ÞXL       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¤†CžàõA4¢îA<ãCš7@¡„@È4YC†`B!•mL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¸¦At=iÌ[½ïT7=)<¼m©= T¾Ð
-«;!Ò¼&–»·¨ö<ñG½~Ž¼$kL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi\L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@Ìe@
-t@¡Q–@QJ£    @iQ@ ÷v                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dû` ?€  <¼m©?€  Dü  ;!Ò¼&–»·¨ö<ñG½~Ž¼$kL       
-split_indices[$l#L       
-       
-                                        L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¥MšC^þB×9hCU™ AN	B?ÑBó.C*FŸB-LBF=A°…'A2šŽAÆ™L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼Øš-½9¯ñ<§I¸=ƒ‚½ï“<"Eº¼oy¼3À<XÜ÷L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idi]L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@0"Ì@ KŽ    ?Ìº2@TÈ¡                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà Dûà <§I¸?€  ?€  <"Eº¼oy¼3À<XÜ÷L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¢›×C 4A/tNBøHYC><BEò½B•NûC,@tAŽÞ<L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;û›Ê¼
-;œ>¸,°<}`ë¾R¹î»ÿŽ{=„Ù»ï<XÞ¢<½×U¼·ô×L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-         L       idi^L       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?÷žh?ÅîÑ@DŽ€@‹.à@Ì¨z                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Düà DüÀ ?€  ?€  ?€  »ÿŽ{=„Ù»ï<XÞ¢<½×U¼·ô×L       
-split_indices[$l#L       
-                                       L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¦D¨C O7A>®CBÀÔ@±¬ß@Ë¯9Cj¯rBUû@ýœDAÄ—L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;šÖÞ¼Ù’â>§Ù¾H`<ÒðÁ<»H’>Y¼ã¼¿„ý»½Å‡¹Xàº<“ò™»~c <™ÆL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi_L       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@[Ég@1S;>"uð?¸«\@¢7    ?T                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dú  Dü  ?€  <»H’Dû  ¼¿„ý»½Å‡¹Xàº<“ò™»~c <™ÆL       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C§ß½Cš>ÍAÚùBÝéCmŽ¦A IA–j2AL¼=BhŒÂC\Ø8A…³p@ê:hA7·/L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<_£4<ÆÈ°»•½tþ
->YA:}k¼iË7;fº<õI8L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi`L       
-left_children[$l#L       	   ÿÿÿÿ          ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@51æ    @1Qì@Š@;¼h                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	   ÿÿÿÿ         ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Dú€ <ÆÈ°Dü€ Dûà ?€  :}k¼iË7;fº<õI8L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¤´:AìC JCldìB§ƒRC0ÆŽBnyuB””¥AucL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»Eu™<Öñx¾5
-4=Ïñõ½ä~á½qõ-½	f=<Rñ¹¬¶›¼ó;çôM»¯Ãû;Ù³2L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiaL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Ûëy@BxÊ@-£4@L?³Û>ß¿Š                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ?€  ½	f=<Rñ¹¬¶›¼ó;çôM»¯Ãû;Ù³2L       
-split_indices[$l#L       
-                                                 L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¦(CGtB6½£C9ÑpBÉzñBmB@ÂƒB”ÃmBÞßsB©\Al§BÛ @Ü‘ÞL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;O}¼Z@^<’øç<ý ~¾W8ƒï<ªòP»Ý;¼ï×:L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	      L       idibL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?îó”@6     @DVƒ?ºÐ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà Dü  <’øçDü€ ?€  8ƒï<ªòP»Ý;¼ï×:L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¦s&C ëA1•C„kÇBcùØCxÃ»A€ž”BK˜$@Ã
-¤L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L        <˜
-á<ªºk;”«<vÓ‹¼¨®Ã<f‰·¹ÎOL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L               L       idicL       
-left_children[$l#L           ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L        ?ïp™    ?º,Ž?üî9            L        parents[$l#L        ÿÿÿ                    L       right_children[$l#L           ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L        Dú€ <ªºk?€  ?€  ¼¨®Ã<f‰·¹ÎOL       
-split_indices[$l#L                  
-               L       
-split_type[$U#L               L       
-sum_hessian[$d#L        C¦zÏAOOC¢HUCŸ°º@¥æ·AµoC”^ÃL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       7L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»‹×,>Uç½/¦¼%ò2<ßH3½XùÐ<ƒˆ÷<K¼ã»“ïS<¡6L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-          L       ididL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@ú<@Qµ·?é]Ý@w
-    @ó                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-DúÀ Dú  Düà Dú€ <ßH3?€  <ƒˆ÷<K¼ã»“ïS<¡6L       
-split_indices[$l#L       
-                                       L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¦ËB%gC’(àAÖ `AhFÚCŒÑˆA*ë @õM2A˜´CsÿÖBŒåL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼ÚÁö>DÇ½”Nf<¥4‰>ìò¾OðM¼HR/»Š*€<l;ú¼¦½ã»ÏŒÂ»'xo<•‰ÀL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idieL       
-left_children[$l#L       
-         ÿÿÿÿ       	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@V
-
-?˜˜@
-sÊ    ?áo&?™},@8                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-         ÿÿÿÿ      
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dúà Dú€ ?€  <¥4‰Dú  Dü€ ?€  »Š*€<l;ú¼¦½ã»ÏŒÂ»'xo<•‰ÀL       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¤"ŸB\à]Cˆ†“ASÍB;‹jB§¾DC=.A¢D'AÔÒ­Ašz€B¤C-Û‹Au'–L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<"ô$=~½‰ë"=¶¶]¼Ÿ*ˆ½îóJ<Ç"L;¼ã0¼;G¸¼jT<D›L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-          L       idifL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Êñ×?äÒ8@ˆ1?Ïá°    @F(<                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dûà ?€  ?€  ?€  ¼Ÿ*ˆ?€  <Ç"L;¼ã0¼;G¸¼jT<D›L       
-split_indices[$l#L       
-      
-                                 L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C§–ÂC<°"C}bC7qï@§ÆPC­AC+MÙABAaBìÌöA’4´L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ¼
-l½z€e=“ØÆ=kQ@¾·»R½“
-Ö>÷vò»Í<Ù0%»ˆŽ˜½^PÛ;Šª*¼ƒÚ;’‰Í=&XL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idigL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       ?¶à{@è±@þÎØ@éÚ‡A6Ò^@úÜ@‰aB                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  DüÀ Düà Dü€ ?€  ?€  ?€  »Í<Ù0%»ˆŽ˜½^PÛ;Šª*¼ƒÚ;’‰Í=&XL       
-split_indices[$l#L                                                            L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¥0BCH¡IC¿:C30B]¸eBÃÚ~AþÙBòÊúA¾m˜B*w³AMÅBuŽB—mAºAyª—L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<ó²<1Õ¯>dŽF=HHê½ëñ›<±ü=Œ˜Œ:©h <÷»Û+ºYæº/Ë<œ“L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idihL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?šŠÝ?½ññ?_
-X?¸—>	Ö¬    >K·Õ                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <±ü?€  :©h <÷»Û+ºYæº/Ë<œ“L       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¤¨C—stAÓR’Cj«B‰ž{A
-ËLAŒlìCZ›ðAw»°BføDA1ËABýï@«·ÒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼£×S½;!>½êð;Îƒc¾
-:Î
-—<äï ºn·Ÿ<¾X#»<¯½ ?uL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-         L       idiiL       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@9‰?¡ÓÈ?Wèº@”@`ã{                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Düà ?€  ?€  ?€  Dû  :Î
-—<äï ºn·Ÿ<¾X#»<¯½ ?uL       
-split_indices[$l#L       
-                                        L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¢))Cœ£äA0¨CV}âBÅ“Ï@¥Ú/@»vïCNV|AvTB²’øA²L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-½YÚ½oxS>y9¼¸sì¾+X1<©g=êy<€[_»2¿,¼ÕÆJ»€>ö<'S»d.rL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idijL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@º?šY>ÿ;@&«Ø@=    ?Q[8                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Dú€ Dü  <©gDú  <€[_»2¿,¼ÕÆJ»€>ö<'S»d.rL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C§"ÅCšãAÒCjFkB“z¶A%AŽAÓ2CX,A> PBwuY@ò¿A#
-¸L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-=‹½=ä‡½ux>d˜$»u~½æÜ‰= 8Þ<H‹}»œ
-¬¼Ùá< b¯¼‡ÿD;ßgL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idikL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@e@.Ú@±'¡?=TH@^‡@•í6                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dûà ?€  ?€  ?€  Dú  Dü€ = 8Þ<H‹}»œ
-¬¼Ùá< b¯¼‡ÿD;ßgL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¦`PC<¿1CoB¼ô•B¼‰ÍC
-ð@þÏÔB²E,@ªöŒB@	B9
-‘BYGlB£r*L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-ºñô@¼¼¯ð>j¡<­³½;< ;&=Ñþ:¼ÒÂ(¹°hÇ»kâM<Z«ßL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idilL       
-left_children[$l#L       
-         ÿÿÿÿ    ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Îñ§?ì=L>åü     @†+Ì    ?                L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-         ÿÿÿÿ   ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dú€ ?€  <­³Dú  < ;&?€  ¼ÒÂ(¹°hÇ»kâM<Z«ßL       
-split_indices[$l#L       
-   
-                                     L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¢!C•¯ÖAÆ¯@Áj…C’ª,A¿~A…4ðAdTôC‹‡„AP»@ø2KL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<´
-:<³Ø<mA=|kª½éÛå»ÄE;ëû#¸“èâ¼ƒù˜L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idimL       
-left_children[$l#L       	   ÿÿÿÿ          ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?õÂI    @
-=™?ø¨Å@Í—                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	   ÿÿÿÿ         ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Dú€ <³Ø?€  Dü€ ?€  »ÄE;ëû#¸“èâ¼ƒù˜L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¥Í@õìêC¡õQCbkBÂÿABËé0BøìÕB‚\dBE¹L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L        ¼Ž“!½gg<†B
-<|(Ý½3o·¼ƒWlº†¦
-L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L              L       idinL       
-left_children[$l#L              ÿÿÿÿÿÿÿÿ   ÿÿÿÿÿÿÿÿL       loss_changes[$d#L        ?ØÂ|?­C×        @ g¢        L        parents[$l#L        ÿÿÿ                    L       right_children[$l#L              ÿÿÿÿÿÿÿÿ   ÿÿÿÿÿÿÿÿL       split_conditions[$d#L        Düà Dú€ <†B
-<|(ÝDú  ¼ƒWlº†¦
-L       
-split_indices[$l#L                                 L       
-split_type[$U#L               L       
-sum_hessian[$d#L        C¥PÎCŸüæA*|öAéC›ÍžA©p·C‘6’L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       7L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       :Á¯>2´R½5¼ñzÞ>ÀUž<Ò¾ ¾Œ¥&<;¸£»õJ-<ðì;Å';mEo¼"@¼ŸXS»œ[L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idioL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @¨&@-Ä@€Ðb?‡©V?«FD@ØX?„•<                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       Dúà Dú  ?€  ?€  DúÀ ?€  Dü  <;¸£»õJ-<ðì;Å';mEo¼"@¼ŸXS»œ[L       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¢cßBU…tC‡³1AÞ/_AÌÛ‰CZ}!BS¥@þs'Až’•A=LjA\j¨C6t©B!ßAñmgAµÜ L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ;S¯g=—ðL½…:Ì¾ª†_>
->›RŒ½ÐdÂ<ˆ¯¼ìø²:ï8À<sVò:A"g<Àñä¼gÆz»bÆL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idipL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       ?Ð`@•n@J@‘èü@ Â?Dt„?Û}R                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  Dú  DúÀ Dú€ Dü  ?€  Dü€ <ˆ¯¼ìø²:ï8À<sVò:A"g<Àñä¼gÆz»bÆL       
-split_indices[$l#L                                                            L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¥%"C!ØUC(qîAªŒeC†ÉAT¬C(ä@®K˜A}òþB¬èBYýR@Â›á@æ…wBn/Bíš°L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-='è•>5%
-<Rœ2¼ˆ«Ô>¾¼šÏZ=eè¼9KÕ<ˆlA<®·é<¿6;,™ä»…~ L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idiqL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?ŸÒÊ@È@\¡@ó¾=T÷     ? ZL                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dúà Dú  Dû  ?€  ?€  ¼šÏZ?€  ¼9KÕ<ˆlA<®·é<¿6;,™ä»…~ L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¢¤ÝBTN8CˆAà0!AÈlNA$¼ãC‚õ/A‘HA]³AƒÊ'A	DMC_'BtÝL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»ßó;¿k'¼~£[¼ šŠ>/jI»¦ù;X_<²­Î:Ú¬L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idirL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?X`]?BYê    ?'”z?cË[                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ¼~£[?€  ?€  »¦ù;X_<²­Î:Ú¬L       
-split_indices[$l#L       	   
-                               L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¢é7C @´í’C”Ï¾A´\5C/
-ÝBõ'=@¯ï€Aˆ`VL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»Ë_ ½u4>e‚<ikè½™á
->g‚Ð¾ËL»Ö€
-:£öº<è À;˜€Ñ¼½rÑ¹{›—L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idisL       
-left_children[$l#L       
-         ÿÿÿÿ       	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@36?¯*î@:}ò    ?¬Wd@K#À?3‹f                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-         ÿÿÿÿ      
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dü€ Dú€ ?€  <ikè?€  ?€  DüÀ »Ö€
-:£öº<è À;˜€Ñ¼½rÑ¹{›—L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¢ÿ]Ct\RB£DÏA
-Cl:‘B;0A0LøC!vBª27AˆÄ BV`@©¶¦@¶ãJL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<„Î…¸‡Q>^˜s¼°°Å>vBC<YI;’¼»­Y×9î¯ß<šx‚;¼¢ÑL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       iditL       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Šw?ÍÄ{=¢ÿÀ?=mƒ>œñœ                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <YI;’¼»­Y×9î¯ß<šx‚;¼¢ÑL       
-split_indices[$l#L       
-      
-                                  L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C£5dC˜aA­DãC äA´AV”ÁAõB’Ä\CPßš@üB…AiäòL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	¼µ`”¼^ý»¼ŒLl;ôÕ¿¾Ósº£<+Îƒ¼7&»k{L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiuL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?dcÌ?` ·    ?…â<>_gè                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ¼ŒLl?€  ?€  º£<+Îƒ¼7&»k{L       
-split_indices[$l#L       	   
-                              L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¤F)C¡‰h@¯0C‹¹ºB.}rC“A£¢uA…w‘A×ƒRL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <dª>ðr½ZÑà>=Oâ»#»²¾R!&<Vè^<cM“9´°Ë¼%
-a;š]“»³ÿ¼ók[;=øÆ¼ª 4L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idivL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @#·?jÚ€@ º¤?´A ?Uå@
-§ƒ@:Ù°                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       Dûà ?€  Dü€ ?€  Dú  ?€  ?€  <cM“9´°Ë¼%
-a;š]“»³ÿ¼ók[;=øÆ¼ª 4L       
-split_indices[$l#L                                                            L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C£9Bð„UCN/øB¥™WBÕýBs¾ŽC@UBUr,AëA3MAÒ'ÓBP‹AàCÓ
-A6Ô¨L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ¼Š
-W=&Þ<¾
-˜“=³çW¾8`‹=…ˆM¾~Ã=	Í;3œM»R½^k»Òµƒ<¼2i»î2¼„ŠÅL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idiwL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @S¾@ts@Fü@[¼@!4ú@Rkü>È¸                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  DúÀ Dû` ?€  Dú  Dû` =	Í;3œM»R½^k»Òµƒ<¼2i»î2¼„ŠÅL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C 9ÒCXø{BÎöSC4OSB¤ BÕ)Bƒ‹¾@Ñ±ÖC-ÁÄAõpí@¿aPAÕ¹A1'4Aüz;BÚ_L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-º·œ
-¼tó>Pï¾
-l˜<¹@ç<šqÜ8&¼;`‹:¯¨¯8xÞ5<iÿÚL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idixL       
-left_children[$l#L       
-                	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?*R?±’á?qV$?e?©sa                        L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-               
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <šqÜ8&¼;`‹:¯¨¯8xÞ5<iÿÚL       
-split_indices[$l#L       
-   
-                                      L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C£ ‰C— AÈèBŒ$ÖCh¤@ú·àAŠ:$B.ŠAÓ2CY_ÚAkL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<ŠšÜ9ËÑÏ<#ž9½Ð`ò=
-+Å»æñ¼"|Ç:gÙ<@îGL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idiyL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?•á?‹–&    >Ã†¢?G¤_                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  <#ž9?€  ?€  »æñ¼"|Ç:gÙ<@îGL       
-split_indices[$l#L       	   
-                             L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¦
-ÃC™¦°AÆA0B–ÆÕCgéöBL¯dAÁ¼ŒCYnAm˜ŠL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ¼æ!>Ì/½‡	»ÕtV>¡i¾o";¿¤ò¼Qc¥<­¯<ã^;A"à¼æ@<xsû»Äé´<¦ëL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idizL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @ur?À]M?Ê@mÊ¹?Øjj@Q}M@×¤K                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       Dúà Dú  ?€  ?€  DúÀ ?€  Düà ¼Qc¥<­¯<ã^;A"à¼æ@<xsû»Äé´<¦ëL       
-split_indices[$l#L                                                            L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¤½B[L&C‰S—AåÌ'AÐÌ%C¼BÿÖ$A—‹úA€[A:ÓAfÅICŠDASsBÅ­Aè¤6L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=“h<‡ù <¦Bu=·»¯½¯"<'º›…Ý¹ÿà=¼­|¯L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idi{L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?íÕ¬@C—    @¤
-@_DÇ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà Dûà <¦Bu?€  ?€  <'º›…Ý¹ÿà=¼­|¯L       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¥`ÖC -A5C;BC¼=B·¬¹B¾×BßŽiA¯¨FL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;¥û¼‘¢ª>œ¨£=‡žµ½ÿv½DDÎ= ;ŽÃ/¼ŒŸï¼û<	ù<$;¼o¿HL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idi|L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@
-)q@/¦E@Wßé?Ç´@´Ï?‰ï/                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dûà Dûà ?€  ?€  Dû` = ;ŽÃ/¼ŒŸï¼û<	ù<$;¼o¿HL       
-split_indices[$l#L       
-            
-                                  L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CŸ¼ëC–qAš'¡C(«ÙC‰A=J]@î	ÍC"¹@¾XBâÏýA‘K@Ä•@¶$L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<²>BÝ¼ñBî=žQ=sœ¾þs=6b;½ˆ¼áµºÔð¼ŸŒ<¨³º(24L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idi}L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?ÿ	m@h”–?ßX?XF¶    @'2@4¨~                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dû  ?€  Dü€ ?€  =sœ?€  Dü  ;½ˆ¼áµºÔð¼ŸŒ<¨³º(24L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¡º|B²téCj:„B§;Â@³’mB±EŸC—´B’ÁaA#ÓBÃ¯A¾ ÀAnyÄC°L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»‰[ <·>¼Ø@Ò=”i¾»:yÕÈ<fŸ»(n¼½$L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idi~L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	@âï?Šs'    ?y‘?”mœ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ¼Ø@Ò?€  ?€  :yÕÈ<fŸ»(n¼½$L       
-split_indices[$l#L       	   
-                              L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CŸöŒCi@£?ßC‡ï¶B+Î´C| óAžóÍBËY@¸×L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;€r<b¦I¼‘í;=déÅ½›Ñˆ;¨)'¼V¼ “:>¹L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idI L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?–Xƒ?œ\    @:?BÜÌ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  ?€  ¼‘í;?€  ?€  ;¨)'¼V¼ “:>¹L       
-split_indices[$l#L       	   
-                              L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C æNCþP@¹ÿ_CXBÇÖ#C2“BùÁBN“tBAÒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼ qk½H‡=õ«[¾Nu;”¦±<’
-d¼…Ð¼!ïH;ÑÚr:¼†¾»†¯‹¼  <q¢hL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI €L       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?$?£’?n¹T?Ž Â>û}—    ?œÕ                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <’
-d?€  ¼!ïH;ÑÚr:¼†¾»†¯‹¼  <q¢hL       
-split_indices[$l#L       
-   
-                                            L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¡Í©C•RAËlBÊ5CcS‰@ð'A
-Br>A%Ô®C3BB@FAI •@ª	L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼‹¾=7ß½ÿüú<•'ó<ƒîÁ½­²{¾´'‘»?
-Á;y¼‹:Ôµ+¼ËdÖ»šžéL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI L       
-left_children[$l#L       
-         ÿÿÿÿ       	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?ì·À?¯:(?b¡    ?x
-ö?™œô>ØÈ8                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-         ÿÿÿÿ      
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dû` Dû  <•'óDü€ Dú  Dü€ »?
-Á;y¼‹:Ôµ+¼ËdÖ»šžéL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¢!ÒC\T–BÏÞAi©CS]üB·˜AB0B¼¡BêàB<¨+B2ˆ@¿”N@ÄËÔL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       »´‰˜<³o¾1Hy¼ÚÌ9>-Åº¯8¾¯þ;:ß¼ YÈ<ô3;?à¼Xªÿ<**¼Ç(™:ðP+L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                    L       idI ‚L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       ?ÃwÈ@Ê¹?­@	;ê@Q¢Á? ßË?«™                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  Dü€ Dü  Dû` Dü  Dû` DüÀ ;:ß¼ YÈ<ô3;?à¼Xªÿ<**¼Ç(™:ðP+L       
-split_indices[$l#L                                                            L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C£nÜC• B.ÎàCV¨ÍB‰gA¹5©A¤hC	O¾Bš²A6 ÖBd|™AÚ@Ao‘Ad ]@É_¦L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<àhL=¡°5½©Bs>†/½-ÊH<iÂ½ðÖv;t'<òÐ:£¼@¼‘×åº«î:¼kHL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ƒL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?íÇä?©ˆ‚?¹x¤@r·?µ2ï    ?¾Üž                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dü  Dú€ Dü€ ?€  <iÂ?€  ;t'<òÐ:£¼@¼‘×åº«î:¼kHL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C ^C[)BBËªõCxBzÄŽ@ÞýíB½»CýAN¢!BW~AA
-5BuyAøgL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<aÀ»YÆ6>Süo<˜ŠB¼l‡D<ªÕ½=ˆFw¼½˜ÿ: ÀÝºzç<³ L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI „L       
-left_children[$l#L       
-         ÿÿÿÿ    ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?ˆ¹±?¢
-B?1.Ö    @b•    >V*                L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-         ÿÿÿÿ   ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dú€ ?€  <˜ŠBDú  <ªÕ½?€  ¼½˜ÿ: ÀÝºzç<³ L       
-split_indices[$l#L       
-   
-                                     L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-CŸÌ±C”)PAº6
-@¶À×C‘NM@Þ¾hA‚†sAY;DCŠ„rA/¿¸@ªš[L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»üÍS=£¼½·Êÿ<Hù<ži‘;¤òÍ¾…{¹ë¥<qÒõ;šØ» èK»Âc#¼™ ~L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idI …L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?‡Ã1?ÃÊ?ÛÔî?eì¦    ?/rÌ>ô¨ˆ                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  Düà <ži‘Dû€ DúÀ ¹ë¥<qÒõ;šØ» èK»Âc#¼™ ~L       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C fÎCY“$BÎtðCQ‡A ©ÏBˆY•B6¸CIpþ@ôñB¢Aü!2A’Ù|A…“ôL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<ý¨8;äÁé>œ.Y<©‡{»½žÕ<¯£>W¼ V':Wd×¹‘¢³<D|3L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI †L       
-left_children[$l#L       
-         ÿÿÿÿ    ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-@ ?Çð>±ø`    @!ÿF    >jî                L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-         ÿÿÿÿ   ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dú€ Dúà <©‡{Dú  <¯£Dû  ¼ V':Wd×¹‘¢³<D|3L       
-split_indices[$l#L       
-   
-                                    L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-CŸ‡C”"æA¶Ê@Ä­‡C‘0A'5ñAF^1AQnzCŠ„¼@È¾„@ÃýÞL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;
-Š¼gIG>'}ä¼ü“à>2ƒ¢<Bö~<²éºƒ‹¼Œù‡;¥U[<\÷ý¼HÇ§<þlL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI ‡L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?XQü?p³C?™"6?ei†=¶°?ûš                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ?€  <²éºƒ‹¼Œù‡;¥U[<\÷ý¼HÇ§<þlL       
-split_indices[$l#L       
-      
-                                         L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CžhôC‘/	AÓž¬C†ÛAªÒïA—Îƒ@ï@¥Cƒ–@ºõ`Axã—@¹„@æBA<{öL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼;Ó¸¼ï#c>CE{½@vJ>'è[<“^=Œºc;„àð»
-+¼R&M<¤·Õ¼7«c<nTØL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ˆL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?–×W?‡=t>ðÝš?º;@:¥/    ?¸C                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  Dú  Dú€ Dûà <“^Dû  ;„àð»
-+¼R&M<¤·Õ¼7«c<nTØL       
-split_indices[$l#L       
-   
-                                           L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C •QC”ÑA¼CâC‰M^A¸;U@î):A€¹“B‚–CQ–qAåLAl‘^@Ý¾_A“÷L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       <ÄgO¼P¶U>‹ä=£ô½ÉÌÏ>R>.¾B¡¹†X7<Ž;'ºEÌ¼¨,<çˆ;ky2¼·8¯¸›sŽL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                   L       idI ‰L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       ?¦©W@ =@&«h@1)}@aO×@XÚ???                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       Dü€ Dúà ?€  Dú  ?€  ?€  DüÀ ¹†X7<Ž;'ºEÌ¼¨,<çˆ;ky2¼·8¯¸›sŽL       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¤tcCv…4B¤Ç%Bí«ºBÿ^®BŒ%(AEâB¸þAÒ¶ÐBÌ¹AÊ–JA‚žBVû@³—u@ÖˆOL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;éj<\cÎ¼F‚8½È¹g<ÓÖ,¼iÝX<B]«<Ãr,8’i L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idI ŠL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?ºg>åÎ-    @Š@Lf¸                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  Dú  ¼F‚8?€  DúÀ ¼iÝX<B]«<Ãr,8’i L       
-split_indices[$l#L       	   
-                             L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C Ÿ„Cžá@¦(†Aì­:C<AšA%/YA=ÿ¸C‰LL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-½G}	=3½&½«=±?·¼:o
-½Ê,<F;=ï´ºTo"¼1f)º¤åL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ‹L       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?‡“?Ž8†?Ÿuï@›o¿    ?ûØN                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dû  ?€  ?€  ?€  ¼:o
-Dü€ <F;=ï´ºTo"¼1f)º¤åL       
-split_indices[$l#L       
-                                        L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C¡œB¯©@CjX—B›U“A"gCaãªA NÞAÊmBˆüEB©%}C
-PëL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ;oKQ=´-Í½ÔÖ=ì
-Ì¾s¬t¾‰Ý&<Õ\j<(ØA:—1:ÿð`¼¸¿»»¬Î[¼ÔÌŠºÞü½<ÂÌ
-L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idI ŒL       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       @> ?ÛôÐ@G×¢?¶YÊ?s6@ÐŽ@}                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       Dûà ?€  Dü€ ?€  Dû` ?€  ?€  <(ØA:—1:ÿð`¼¸¿»»¬Î[¼ÔÌŠºÞü½<ÂÌ
-L       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¡(~C4ýC
-SëC(ÌgAC
-ŽBs#qB¡B¦MFB«Kˆ@Ë°(@ºdõBDiA«¾B’ýƒ@á‰ºL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	º3jù¼Clb<`ö<,ãr¾™›º§æ;ðQ ;¯¼¦d,L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idI L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?ƒ ?X2    ?¯v@3šE                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà ?€  <`ö?€  Dü  º§æ;ðQ ;¯¼¦d,L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¢EÖCHÁA¢™Cˆ–•B%‘bCYÀ
-B]´tA³n‹A—´9L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼Ý÷Ö<—.¾n½œ”D=ÛB:¾.Î×<Ž~´¼õþ<·yç<[|8»EH’¼,ê@<J2+L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ŽL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?²eo?÷´p@/^@¥8Ÿ@IHm?Òë                             L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dü  ?€  ?€  Dü  DüÀ <Ž~´¼õþ<·yç<[|8»EH’¼,ê@<J2+L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cu:C_ïiBµöBß³3Bà+žBªüÊ@¯”ÑBÅòAUŠ
-B`ÜzB_zÃBžžs@ÅåfL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼4n^¼¨Œ =¬0];µšÊ½Ügê<J>ö½
-Ó×º[¸3<d¤½»$¼y ¼(è=<gíóL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI L       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
->˜©ð?,A'?$"?µ`?f­þ    ?¡ö!                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  <J>ö?€  º[¸3<d¤½»$¼y ¼(è=<gíóL       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CŸœþC’ñAØ@ÑCbëvB‚ŒÙA „uA‡þ—CTj‘AhOB^¼ƒAt¼A;‘P@¨×»L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-;Xt8¼Yß$>a'=~7W½àÙC½û5¡=»ÏÊË;›‡5¼I&¹à³o;˜?6¼kÆƒL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-          L       idI L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?•<j@
-¿Î@”Á@?ŒÄÙ?é×õ?-ø                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  Dûà Dü  Dú  Dü€ Dû` =»ÏÊË;›‡5¼I&¹à³o;˜?6¼kÆƒL       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CŸlìC•bA ®FC(Y³Cj^A]Uþ@È
-A½jôC¬TBW‚kB™†@Ò:l@èq‘L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<D¡¸=¥ø½;s–=€•’½ÄØ¨½²©u<¢@l;¨0<
-lš<²y¼D7:%˜»Â{L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI ‘L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
->ëÕP?W³?ò‹%>õE¸@3ÿ°>–                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ?€  <¢@l;¨0<
-lš<²y¼D7:%˜»Â{L       
-split_indices[$l#L       
-                                                L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C¢†*CfNüB½z±C@ÝJBÆÇB±ŸÂ@½®óC"•GAò@A$“Aê{EA­¨B†5¿L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»Oª½]-ƒ=™‰
-=>”M¾™˜ª½U—&<Äxc»CS<»F;¼Îg‚8yý¼ÄPöº&ÄL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI ’L       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?¤§ð@œƒ6@Ô¥`@£²Ë@aO?Ôù¬                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  DüÀ Düà Dü€ ?€  Dû€ <Äxc»CS<»F;¼Îg‚8yý¼ÄPöº&ÄL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cžç›CAjBùo™C
-ÍPBY(eBÁÊíAÞ’³Bé—rA°¸AùVüA¸ùÎ@«}
-B·L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	=kr^<¢J©=;Ôœ¾]F=‡"Â¼¥ö9<äJ;0±<o‘L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	        L       idI “L       
-left_children[$l#L       	   ÿÿÿÿ          ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?›{O    ?Ú?í{)?sÙ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	   ÿÿÿÿ         ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Dú€ <¢J©Dú  ?€  Düà ¼¥ö9<äJ;0±<o‘L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	CŸ§½@é¦ïCœ!A¡oC‘ê1ATþÀ@Û¾C€VA
-;`L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»ÍÆ|¼¦ƒk>& P½ ò0;ëcO<€=b­æ»$ùo;I]’»]H5;îEL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ”L       
-left_children[$l#L       
-             ÿÿÿÿÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?Gƒ\?&¶d>µ]€>ïƒã        >nt                L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ;ëcO<€?€  »$ùo;I]’»]H5;îEL       
-split_indices[$l#L       
-   
-                                     L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C ‹C•uAA±¤šC‹²bAœ-ð@ÛÇÝAueFCmµB&¾Ñ@ÙÉA€¹L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»V¦˜½ñƒý=9ÁM¾3åc<¸¨´< 6>½er¼8CZ< ÑÇ;3àG¼X\½‰i=6°L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-            L       idI •L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?å^C@XbR@&6@0rÄ    @&2¶Ai
-Ú                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  DüÀ Düà ?€  <¸¨´DüÀ ?€  ¼8CZ< ÑÇ;3àG¼X\½‰i=6°L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CÅB¹eªC^ØdB¬J@Õ6CK¨A™ÕãB¡¯H@¦0,C0àAÕí@¹‰AVçFL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ½i=ëèÇ½bÁó½U‡•>äz¼XèT¾C7!<ZÝ…¼vn;Â7<ñ:«º¹ú<^†ƒ»ÑÀ«¼’²^L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                     L       idI –L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       ?Xº@$ -?ÎTe?És?3Ø?v¤?cL                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       DúÀ Dú  ?€  Dú€ ?€  ?€  Dû` <ZÝ…¼vn;Â7<ñ:«º¹ú<^†ƒ»ÑÀ«¼’²^L       
-split_indices[$l#L                                                             L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C¡ ^B(%NCŒ›´AìÑ©AFñäCXôÝB€…A qA¬Ïñ@­úÇ@ßéCPªtA¦šBJ‚_AZ7L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       ¼2¦œ½#µ<l™½Ôá¹=(Î¬¼’Ïx=[?z»·»€Ø<!ÌºïÉËºî½À;Çð';“}Zº;VXL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L                      L       idI —L       
-left_children[$l#L                       	   
-   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       >ôH>É…â>”Ä!<ö >ŸäY>®÷ó>…]                                L        parents[$l#L       ÿÿÿ                                            L       right_children[$l#L                      
-      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       ?€  ?€  ?€  ?€  ?€  ?€  ?€  »·»€Ø<!ÌºïÉËºî½À;Çð';“}Zº;VXL       
-split_indices[$l#L             
-                                                L       
-split_type[$U#L                      L       
-sum_hessian[$d#L       C ÂB¿cŒC`w¾B‘u#A·¹£B÷‘ BÉ^vBuŸPA5+Ù@Ò›|AƒÄBÞ’EAGöB¥BrãL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       15L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-¼&a|=ŽI¼½DŽ»=mž<Zâ­¼tq¾*ó
-ºî@ß<3©ËºèY¿<b°ˆ»q	¼WøL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ˜L       
-left_children[$l#L       
-             ÿÿÿÿ   	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?z¨•?"5Ù?Ut`?¤Œ    ?…†n?7²T                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-            ÿÿÿÿ   
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-DúÀ Dú  ?€  ?€  <Zâ­?€  Dû€ ºî@ß<3©ËºèY¿<b°ˆ»q	¼WøL       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-CŸWºBËªžCXÚ%BµlaA1ñãC-Y=B. B„uèAÃÙåC$è$A œAü¸ûA>œŠL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L        =ØÌ<çæƒ<bo<Z9p<¥B½¼¦$:ç	úL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L              L       idI ™L       
-left_children[$l#L              ÿÿÿÿÿÿÿÿ   ÿÿÿÿÿÿÿÿL       loss_changes[$d#L        ?A¯Ã?9X        ?W[è        L        parents[$l#L        ÿÿÿ                    L       right_children[$l#L              ÿÿÿÿÿÿÿÿ   ÿÿÿÿÿÿÿÿL       split_conditions[$d#L        Düà Dú€ <bo<Z9pDú  ¼¦$:ç	úL       
-split_indices[$l#L                                 L       
-split_type[$U#L               L       
-sum_hessian[$d#L        CŸCš(ÓA×5@áG`C–£¶A¨Ù–CŒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       7L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	»ŽQ;ë,+¼·
-ô½2x’=–ND;šÀ½»ªQ.<Gß
-;"L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	         L       idI šL       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?×“—?ŒI¾    ?Éì?
-xI                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	?€  Dü€ ¼·
-ôDúà Dü  ;šÀ½»ªQ.<Gß
-;"L       
-split_indices[$l#L       	   
-                             L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¢×ËC '@¬1IC5èÙC
-e2B[a»Bþ ÕAZÄBùˆŒL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	<y
-á;aáj<†š=Žä¼ñDå:
-ÐÕ<±×:‹-Ì¼'}ÝL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	      L       idI ›L       
-left_children[$l#L       	      ÿÿÿÿ       ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?˜ÏN?2?]    @€?ôÑ                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	      ÿÿÿÿ      ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Düà DúÀ <†šDú  ?€  :
-ÐÕ<±×:‹-Ì¼'}ÝL       
-split_indices[$l#L       	                                 L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C ÿ…Cœ£íA
-rôBÍƒCR†B¶6ùA:d·C%I=B4óXL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»‡1½9¨v=öp;e:1¾>;Å<½ÿ]=˜kºê×å<Rµë¼ã÷-»˜í;¤Åg¼nn L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI œL       
-left_children[$l#L       
-                	ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?ÓñI?Ôþ•@þ?í	’@ -á    ?È~                        L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-ÿÿÿÿ   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dü€ Dûà Dü  ?€  ?€  <½ÿ]?€  ºê×å<Rµë¼ã÷-»˜í;¤Åg¼nn L       
-split_indices[$l#L       
-                                              L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-Cž[ÕCoa0Bš¬õC3ÌèBnQ!AQÒB€r¡CæA¯6…A)¾BJ†²B[(AôL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       	;ð±<¶:%»ÆÃÅ=r.o½‡¥¹’\Z<¥ï¼ÌÅº%¬L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       	       L       idI L       
-left_children[$l#L       	   ÿÿÿÿ          ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       	?ö¬     ?!÷ê@¾˜?'ž|                L        parents[$l#L       	ÿÿÿ                          L       right_children[$l#L       	   ÿÿÿÿ         ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       	Dú€ <¶:%DúÀ Dú  Dû@ ¹’\Z<¥ï¼ÌÅº%¬L       
-split_indices[$l#L       	                                L       
-split_type[$U#L       	         L       
-sum_hessian[$d#L       	C¢A<@Ø€›Cžß9BÆ7ŒCZ¢­B«õŽARòAù…}C;qýL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       9L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-<¿Dç=¾½juñ>#[#<¶·N<?ƒÈ¼Ÿûè<(E;ºµã:ß;ÚÆ 9L‹:õ$7L       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-             L       idI žL       
-left_children[$l#L       
-                	   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
->±è˜>ôK?Š-Ž>…’Þ>™~¤< ‚                            L        parents[$l#L       
-ÿÿÿ                                      L       right_children[$l#L       
-               
-   ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-?€  ?€  ?€  ?€  ?€  ?€  ¼Ÿûè<(E;ºµã:ß;ÚÆ 9L‹:õ$7L       
-split_indices[$l#L       
-                                               L       
-split_type[$U#L       
-             L       
-sum_hessian[$d#L       
-C ÅBC‹øB-ŠQAË“C|ÅýBf#@¡!tA¡9@§YþCi›þA™O÷B YÇ@ÈbßL       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       13L       size_leaf_vectorSL       1}}{L       base_weights[$d#L       
-»Ò"¾A-<OQ¾¿ö˜<
-N><¼>¼†ý’<&g—¼úÀ{:-À<EèÐL       
-categories[$l#L        L       categories_nodes[$l#L        L       categories_segments[$L#L        L       categories_sizes[$L#L        L       default_left[$U#L       
-           L       idI ŸL       
-left_children[$l#L       
-             ÿÿÿÿ   	ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       loss_changes[$d#L       
-?‘ #@u$?ˆçƒ@R›Î    ?Œ†                    L        parents[$l#L       
-ÿÿÿ                                L       right_children[$l#L       
-            ÿÿÿÿ   
-ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿL       split_conditions[$d#L       
-Dú  ?€  ?€  Dú€ <
-N>?€  ¼†ý’<&g—¼úÀ{:-À<EèÐL       
-split_indices[$l#L       
-         
-                              L       
-split_type[$U#L       
-           L       
-sum_hessian[$d#L       
-C •IAßE¬C’ îA’0ÌA)ÁC±D@»êŽ@®/tAMIÝC‹ÎA¶L       
-tree_param{L       
-num_deletedSL       0L       
-num_featureSL       27L       	num_nodesSL       11L       size_leaf_vectorSL       1}}}L       nameSL       gbtree}L       learner_model_param{L       
-base_scoreSL       
-[8.738327E-1]L       boost_from_averageSL       1L       	num_classSL       0L       
-num_featureSL       27L       
-num_targetSL       1}L       	objective{L       nameSL       binary:logisticL       reg_loss_param{L       scale_pos_weightSL       1}}}L        version[#L       iii}

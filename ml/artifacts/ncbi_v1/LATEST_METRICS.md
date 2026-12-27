@@ -9,7 +9,7 @@ This file is regenerated automatically by `ml/scripts/update_metrics_summary.py`
 - **Trained At:** `2026-12-27T19:55:41.644035+00:00`
 - **Cohort Size:** `13345` (MDR: `30.7%`)
 - **Africa Subset:** `n=369` (MDR: `90.0%`)
-- **Primary Binary Check:** `amr_ncbi_mdr_portable.ubj` verified (`76cf71fe15fd...`)
+- **Primary Binary Check:** all `8/8` binary artifacts SHA-256 verified
 
 ## Portable MDR 5-Fold CV
 
