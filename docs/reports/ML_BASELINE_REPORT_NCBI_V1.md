@@ -121,7 +121,7 @@ Performance varies substantially by organism. *K. pneumoniae* (`0.840`) and *E. 
 
 ### Diagnostic Plots and SHAP Feature Attribution
 
-The figures below are captured directly from the verified 5-fold out-of-fold (OOF) Colab run for the portable XGBoost MDR model (`amr-ncbi-xgb-portable-v1`).
+The high-resolution figures below are exported directly from the verified 5-fold out-of-fold (OOF) Colab run for the portable XGBoost MDR model (`amr-ncbi-xgb-portable-v1`). Machine-readable run metrics are tracked in `docs/reports/metrics_summary.json`.
 
 ![5-Fold OOF ROC Curve for Portable XGBoost MDR Model](figures/roc_curve_portable_xgb.png)
 
@@ -129,11 +129,11 @@ The figures below are captured directly from the verified 5-fold out-of-fold (OO
 
 ![5-Fold OOF Calibration Reliability Diagram](figures/calibration_portable_xgb.png)
 
-*Figure 2: 5-fold out-of-fold calibration reliability curve (`ECE = 0.0243`). Predictions track the diagonal closely in-distribution, with a mild upward offset between `0.40` and `0.75` (slightly underpredicting observed MDR rates in the middle-high risk band). Together with `Split-Conformal (90% target) -> q = 0.7590`, this yields a `22.8%` abstention rate where uncertain predictions return `{Non-MDR, MDR}` rather than forcing a single label.*
+*Figure 2: 5-fold out-of-fold calibration reliability curve (`ECE = 0.0243`, uniform 10-bin curve). Predictions track the diagonal closely in-distribution, with a mild upward offset between `0.30` and `0.85` (slightly underpredicting observed MDR rates in the middle-high risk band). Together with `Split-Conformal (90% target) -> q = 0.7590`, this yields a `22.8%` abstention rate where uncertain predictions return `{Non-MDR, MDR}` rather than forcing a single label.*
 
 ![SHAP Feature Importance Summary for Portable XGBoost MDR Model](figures/shap_summary_portable_xgb.png)
 
-*Figure 3: SHAP beeswarm summary of top drivers for MDR log-odds (red = feature present, blue = absent; cropped slightly at the far-left edge from the original screenshot). Presence of `Klebsiella pneumoniae` and `Acinetobacter baumannii` (plus `sector_Human` and `spec_grp_other`) strongly increases predicted MDR risk, while `Staphylococcus aureus`, `Salmonella enterica`, `sector_Environment`, `epi_type_environmental/other`, and `spec_grp_urine` shift predictions lower. The positive shift on `spec_grp_other` likely reflects incomplete metadata and referral bias in public NCBI submissions rather than intrinsic biology.*
+*Figure 3: Full top-15 SHAP beeswarm summary of MDR log-odds drivers (red = high/present, blue = low/absent). `num__collection_year` ranks first overall with strong bidirectional variance, which helps explain the sensitivity seen on the temporal holdout (`AUROC = 0.705`, `ECE = 0.1881`). Presence of `Klebsiella pneumoniae`, `Acinetobacter baumannii`, `sector_Human`, and `spec_grp_blood` pushes predicted MDR risk up, while `Staphylococcus aureus`, `Salmonella enterica`, `sector_Environment`, `epi_type_environmental/other`, and `spec_grp_urine` shift predictions lower. The positive tail on `spec_grp_other` likely reflects incomplete metadata and referral bias in public NCBI submissions rather than intrinsic biology.*
 
 ---
 

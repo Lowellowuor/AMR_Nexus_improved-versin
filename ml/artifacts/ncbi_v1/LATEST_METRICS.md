@@ -21,6 +21,17 @@ This file is regenerated automatically by `ml/scripts/update_metrics_summary.py`
 | Conformal `q_90` | 0.759 |
 | OOF Abstention | 22.8% |
 
+## Temporal Holdout (Portable)
+
+| Metric | Value |
+| --- | ---: |
+| Test `n` | 2671 |
+| Train MDR % | 28.7% |
+| Test MDR % | 38.6% |
+| AUROC | 0.705 |
+| Brier | 0.2442 |
+| ECE | 0.1881 |
+
 ## WISCA Per-Drug Models (Model Card)
 
 | Antibiotic | `n` | % Susceptible | Pooled AUROC | Brier | ECE |
