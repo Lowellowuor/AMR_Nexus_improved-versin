@@ -6,10 +6,10 @@ This file is regenerated automatically by `ml/scripts/update_metrics_summary.py`
 - **Scope:** `surveillance_metadata_baseline`
 - **Deployment Mode:** `shadow_only_requires_local_clinical_recalibration`
 - **Clinical Ready:** `false`
-- **Trained At:** `2026-12-27T19:25:51.278647+00:00`
+- **Trained At:** `2026-12-27T19:55:41.644035+00:00`
 - **Cohort Size:** `13345` (MDR: `30.7%`)
 - **Africa Subset:** `n=369` (MDR: `90.0%`)
-- **Primary Binary Check:** `amr_ncbi_mdr_portable.ubj` not present in repo (expected SHA-256: `76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0`)
+- **Primary Binary Check:** `amr_ncbi_mdr_portable.ubj` verified (`76cf71fe15fd...`)
 
 ## Portable MDR 5-Fold CV
 
@@ -36,9 +36,9 @@ This file is regenerated automatically by `ml/scripts/update_metrics_summary.py`
 
 | Antibiotic | `n` | % Susceptible | Pooled AUROC | Brier | ECE |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ceftriaxone | 9579 | 74.4% | 0.877 | 0.1036 | 0.0128 |
-| Ciprofloxacin | 11232 | 75.7% | 0.903 | 0.1015 | 0.0221 |
-| Gentamicin | 11640 | 78.1% | 0.779 | 0.1299 | 0.0109 |
-| Amikacin | 5033 | 87.4% | 0.916 | 0.0736 | 0.009 |
-| Meropenem | 7192 | 87.7% | 0.967 | 0.0472 | 0.0125 |
-| Piperacillin-Tazobactam | 2541 | 65.7% | 0.912 | 0.1077 | 0.0198 |
+| Ceftriaxone | 9579 | 74.4% | 0.875 | 0.1041 | 0.0169 |
+| Ciprofloxacin | 11232 | 75.7% | 0.903 | 0.1014 | 0.0192 |
+| Gentamicin | 11640 | 78.1% | 0.781 | 0.1298 | 0.0111 |
+| Amikacin | 5033 | 87.4% | 0.916 | 0.0734 | 0.0079 |
+| Meropenem | 7192 | 87.7% | 0.968 | 0.0467 | 0.0114 |
+| Piperacillin-Tazobactam | 2541 | 65.7% | 0.91 | 0.1075 | 0.0161 |
