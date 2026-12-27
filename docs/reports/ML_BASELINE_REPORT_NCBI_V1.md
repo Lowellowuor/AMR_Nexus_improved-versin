@@ -119,6 +119,22 @@ Roughly one in five isolates lacks sufficient certainty for a single-label predi
 
 Performance varies substantially by organism. *K. pneumoniae* (`0.840`) and *E. coli/Shigella* (`0.838`) carry usable metadata separation, whereas *S. enterica* (`0.620`), *A. baumannii* (`0.669`), and *S. aureus* (`0.688`) remain weak without clinical or exposure history. *A. baumannii* benefited most from `country_grp` (`+0.118` AUROC), reflecting strong country-level submission clustering rather than portable biological signal. *P. aeruginosa* showed notable miscalibration (`ECE = 0.1283`).
 
+### Diagnostic Plots and SHAP Feature Attribution
+
+The figures below are captured directly from the verified 5-fold out-of-fold (OOF) Colab run for the portable XGBoost MDR model (`amr-ncbi-xgb-portable-v1`).
+
+![5-Fold OOF ROC Curve for Portable XGBoost MDR Model](figures/roc_curve_portable_xgb.png)
+
+*Figure 1: 5-fold out-of-fold ROC curve for the portable XGBoost model (`AUROC = 0.842`). Note that strong cross-sectional discrimination reflects pooled species separation and drops to `0.705` on the within-pathogen temporal holdout.*
+
+![5-Fold OOF Calibration Reliability Diagram](figures/calibration_portable_xgb.png)
+
+*Figure 2: 5-fold out-of-fold calibration reliability curve (`ECE = 0.0243`). Predictions track the diagonal closely in-distribution, with a mild upward offset between `0.40` and `0.75` (slightly underpredicting observed MDR rates in the middle-high risk band). Together with `Split-Conformal (90% target) -> q = 0.7590`, this yields a `22.8%` abstention rate where uncertain predictions return `{Non-MDR, MDR}` rather than forcing a single label.*
+
+![SHAP Feature Importance Summary for Portable XGBoost MDR Model](figures/shap_summary_portable_xgb.png)
+
+*Figure 3: SHAP beeswarm summary of top drivers for MDR log-odds (red = feature present, blue = absent; cropped slightly at the far-left edge from the original screenshot). Presence of `Klebsiella pneumoniae` and `Acinetobacter baumannii` (plus `sector_Human` and `spec_grp_other`) strongly increases predicted MDR risk, while `Staphylococcus aureus`, `Salmonella enterica`, `sector_Environment`, `epi_type_environmental/other`, and `spec_grp_urine` shift predictions lower. The positive shift on `spec_grp_other` likely reflects incomplete metadata and referral bias in public NCBI submissions rather than intrinsic biology.*
+
 ---
 
 ## 6. WISCA Per-Drug Susceptibility Results
