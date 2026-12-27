@@ -23,6 +23,7 @@ from backend.ml.xgboost_engine import (
     score_isolation_forest,
     sigmoid,
 )
+from backend.ml.ncbi_shadow import predict_ncbi_shadow
 from backend.services.standards import classify_resistance_phenotype
 
 _CACHED_ARTIFACT: dict[str, Any] | None = None
@@ -284,7 +285,7 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
 
     classification = classify_resistance_phenotype({**payload, "mdr_flag": 1 if prob >= cost_thr else 0})
 
-    return {
+    result = {
         "mdr_probability": prob,
         "empiric_mdr_probability": prob,
         "model_scope": "empiric_pre_ast",
@@ -310,6 +311,10 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
         "anomaly_drivers": anomaly_drivers,
         "data_quality_score": _compute_data_quality_score(payload),
     }
+    shadow = predict_ncbi_shadow(payload)
+    if shadow is not None:
+        result["shadow_ncbi_v1"] = shadow
+    return result
 
 
 def _psi(expected: dict[str, float], actual_items: list[str]) -> float:

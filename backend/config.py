@@ -20,6 +20,7 @@ ML_DIR = BASE_DIR / "ml"
 MODEL_ARTIFACT_PATH = ML_DIR / "model_artifact.json"
 CHALLENGER_ARTIFACT_PATH = ML_DIR / "challenger_artifact.json"
 MODEL_REGISTRY_PATH = ML_DIR / "registry.json"
+NCBI_ARTIFACTS_DIR = BASE_DIR.parent / "ml" / "artifacts" / "ncbi_v1"
 
 
 def _is_writable_dir(directory: Path) -> bool:
@@ -90,6 +91,8 @@ class Settings:
     smtp_password: str
     smtp_from: str
     smtp_use_tls: bool
+    ncbi_shadow_mode: bool
+    ncbi_artifacts_dir: Path
 
 
 def load_settings() -> Settings:
@@ -143,6 +146,10 @@ def load_settings() -> Settings:
         smtp_password=(os.environ.get("AMR_SMTP_PASSWORD") or "").strip(),
         smtp_from=(os.environ.get("AMR_SMTP_FROM") or "noreply@amrnexus.health.go.ke").strip(),
         smtp_use_tls=_parse_bool(os.environ.get("AMR_SMTP_TLS"), default=True),
+        ncbi_shadow_mode=_parse_bool(os.environ.get("AMR_NCBI_SHADOW_MODE"), default=False),
+        ncbi_artifacts_dir=Path(
+            (os.environ.get("AMR_NCBI_ARTIFACTS_DIR") or "").strip() or str(NCBI_ARTIFACTS_DIR)
+        ),
     )
 
 

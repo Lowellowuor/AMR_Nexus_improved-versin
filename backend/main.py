@@ -30,6 +30,7 @@ from backend.ml.predictor import (
     get_model_registry,
     predict_isolate,
 )
+from backend.ml.ncbi_shadow import get_ncbi_shadow_status
 from backend.ml.train_model import (
     promote_challenger_model,
     train_and_save_model,
@@ -3760,6 +3761,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "intended_use": (
                         "Pre-AST empiric MDR risk stratification, patient-personalized WISCA antibiotic ranking, and split-conformal uncertainty scoring across Kenyan human, animal, and environmental isolates. Decision support only. It never replaces culture and AST."
                     ),
+                    "shadow_ncbi_v1": get_ncbi_shadow_status(),
                 },
             )
             return True

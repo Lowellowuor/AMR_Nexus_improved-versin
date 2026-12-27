@@ -1,0 +1,374 @@
+"""
+Shadow-mode loader and inference wrapper for the portable NCBI surveillance
+baseline (`amr-ncbi-xgb-portable-v1`).
+
+Safety contract:
+- Off by default (`AMR_NCBI_SHADOW_MODE=false`).
+- Strictly read-only shadow evaluation (`clinical_ready: False`); never overrides
+  primary clinical outputs or dosing logic.
+- Lazily imports optional ML packages (`xgboost`, `joblib`, `pandas`) so the
+  backend runs cleanly even when those binaries are absent.
+- Verifies primary artifact SHA-256 against `amr_ncbi_model_card.json` before
+  loading model weights.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from backend.config import SETTINGS
+
+MODEL_CARD_FILENAME = "amr_ncbi_model_card.json"
+PREPROCESSOR_FILENAME = "amr_ncbi_preprocessors.joblib"
+
+# Per-species WISCA safety gates from the verified within-species audit.
+WISCA_SPECIES_GATES: dict[tuple[str, str], dict[str, Any]] = {
+    ("Acinetobacter baumannii", "Piperacillin-Tazobactam"): {
+        "status": "suppressed_low_auroc",
+        "within_species_auroc": 0.457,
+        "reason": "Within-species AUROC below random (0.457); do not surface clinically.",
+    },
+    ("Klebsiella pneumoniae", "Ceftriaxone"): {
+        "status": "caution_low_auroc",
+        "within_species_auroc": 0.559,
+        "reason": "Weak within-species AUROC (0.559); requires local recalibration.",
+    },
+}
+
+_SHADOW_CACHE: dict[str, Any] | None = None
+_SHADOW_CACHE_KEY: tuple[str, float] | None = None
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _deps_available() -> bool:
+    return all(
+        importlib.util.find_spec(pkg) is not None
+        for pkg in ("xgboost", "joblib", "pandas")
+    )
+
+
+def _load_card(artifacts_dir: Path) -> dict[str, Any] | None:
+    card_path = artifacts_dir / MODEL_CARD_FILENAME
+    if not card_path.exists():
+        return None
+    return json.loads(card_path.read_text(encoding="utf-8"))
+
+
+def _required_files(card: dict[str, Any]) -> list[str]:
+    files = [
+        MODEL_CARD_FILENAME,
+        PREPROCESSOR_FILENAME,
+        str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj"),
+    ]
+    for item in card.get("wisca_models", []):
+        art = item.get("artifact") or item.get("artifact_file")
+        if art:
+            files.append(str(art))
+    return files
+
+
+def _resolve_taxgroup(raw: str) -> str:
+    s = raw.strip().lower()
+    if any(tok in s for tok in ("e. coli", "e.coli", "escherichia", "shigella")):
+        return "E.coli and Shigella"
+    if "salmonella" in s:
+        return "Salmonella enterica"
+    if "klebsiella" in s:
+        return "Klebsiella pneumoniae"
+    if "staph" in s and "aureus" in s:
+        return "Staphylococcus aureus"
+    if "acinetobacter" in s:
+        return "Acinetobacter baumannii"
+    if "pseudomonas" in s:
+        return "Pseudomonas aeruginosa"
+    return raw.strip() or "unknown"
+
+
+def _resolve_specimen(raw: str) -> str:
+    s = raw.strip().lower()
+    if any(k in s for k in ("blood", "sepsis", "serum")):
+        return "blood"
+    if any(k in s for k in ("urine", "uro")):
+        return "urine"
+    if any(k in s for k in ("stool", "feces", "faec", "rectal", "cecal")):
+        return "stool_gi"
+    if any(k in s for k in ("sputum", "resp", "lung", "trach", "bronch", "nasal", "throat")):
+        return "respiratory"
+    if any(k in s for k in ("wound", "abscess", "pus", "skin", "swab", "tissue")):
+        return "wound_skin"
+    if any(k in s for k in ("csf", "cerebrospinal")):
+        return "csf"
+    if any(k in s for k in ("water", "sewage", "soil", "env", "wastewater")):
+        return "environmental"
+    if any(k in s for k in ("meat", "poultry", "milk", "food", "chicken", "beef", "pork")):
+        return "food"
+    return "other_unknown"
+
+
+def _resolve_sector(raw_sector: str, spec_grp: str) -> str:
+    s = raw_sector.strip().lower()
+    if "env" in s or spec_grp == "environmental":
+        return "Environment"
+    if "food" in s or spec_grp == "food":
+        return "Food"
+    if "animal" in s or "vet" in s:
+        return "Animal"
+    if "human" in s or "clinical" in s or not s:
+        return "Human"
+    return "other_unknown"
+
+
+def _resolve_year(raw_date: Any) -> float:
+    text = str(raw_date or "").strip()
+    if len(text) >= 4 and text[:4].isdigit():
+        return float(max(2000, min(2026, int(text[:4]))))
+    return float(min(2026, datetime.now(timezone.utc).year))
+
+
+def map_payload_to_ncbi_features(payload: dict[str, Any]) -> dict[str, Any]:
+    """Map an app pre-AST request payload to the 6 portable NCBI metadata features."""
+    taxgroup = _resolve_taxgroup(str(payload.get("pathogen") or payload.get("taxgroup") or ""))
+    spec_grp = _resolve_specimen(str(payload.get("specimen_type") or payload.get("spec_grp") or ""))
+    raw_sector = str(payload.get("sector") or "")
+    sector = _resolve_sector(raw_sector, spec_grp)
+
+    raw_epi = str(payload.get("epi_type") or payload.get("infection_origin") or "").strip().lower()
+    if sector == "Human" or raw_epi in {"clinical", "hospital", "community"}:
+        epi_type = "clinical"
+    elif sector in {"Environment", "Food"}:
+        epi_type = "environmental/other"
+    else:
+        epi_type = "unknown"
+
+    host_raw = str(payload.get("host_grp") or payload.get("host") or "").strip().lower()
+    if host_raw:
+        host_grp = host_raw
+    elif sector == "Human":
+        host_grp = "human"
+    else:
+        host_grp = "other_or_unknown"
+
+    return {
+        "taxgroup": taxgroup,
+        "sector": sector,
+        "epi_type": epi_type,
+        "spec_grp": spec_grp,
+        "host_grp": host_grp,
+        "collection_year": _resolve_year(payload.get("collection_date") or payload.get("collection_year")),
+    }
+
+
+def apply_wisca_safety_gates(
+    taxgroup: str,
+    raw_scores: dict[str, float],
+) -> tuple[dict[str, float | None], dict[str, dict[str, Any]]]:
+    """Apply verified per-species AUROC safety gates to shadow WISCA outputs."""
+    filtered: dict[str, float | None] = {}
+    flags: dict[str, dict[str, Any]] = {}
+    for drug, pct_s in raw_scores.items():
+        gate = WISCA_SPECIES_GATES.get((taxgroup, drug))
+        if gate and gate["status"] == "suppressed_low_auroc":
+            filtered[drug] = None
+            flags[drug] = gate
+        elif gate:
+            filtered[drug] = pct_s
+            flags[drug] = gate
+        else:
+            filtered[drug] = pct_s
+    return filtered, flags
+
+
+def get_ncbi_shadow_status(
+    *,
+    enabled: bool | None = None,
+    artifacts_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Return read-only status of the NCBI shadow-mode baseline."""
+    is_enabled = SETTINGS.ncbi_shadow_mode if enabled is None else enabled
+    target_dir = SETTINGS.ncbi_artifacts_dir if artifacts_dir is None else artifacts_dir
+    base: dict[str, Any] = {
+        "enabled": is_enabled,
+        "clinical_ready": False,
+        "deployment_mode": "shadow_only_requires_local_clinical_recalibration",
+        "artifacts_dir": str(target_dir),
+        "dependencies_available": _deps_available(),
+    }
+
+    card: dict[str, Any] | None = None
+    try:
+        card = _load_card(target_dir)
+    except Exception as exc:
+        return {**base, "status": "error", "error": f"Invalid model card JSON: {exc}"}
+
+    if card is None:
+        return {
+            **base,
+            "model_id": "amr-ncbi-xgb-portable-v1",
+            "status": "artifacts_missing" if is_enabled else "disabled",
+            "missing_files": [MODEL_CARD_FILENAME],
+            "sha256_verified": False,
+        }
+
+    base["model_id"] = card.get("model_id", "amr-ncbi-xgb-portable-v1")
+    req = _required_files(card)
+    missing = [name for name in req if not (target_dir / name).exists()]
+    if missing:
+        return {
+            **base,
+            "status": "artifacts_missing" if is_enabled else "disabled",
+            "missing_files": missing,
+            "sha256_verified": False,
+        }
+
+    mdr_path = target_dir / str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
+    expected_sha = str(card.get("artifact_sha256") or "")
+    actual_sha = _sha256_file(mdr_path)
+    if expected_sha and actual_sha != expected_sha:
+        return {
+            **base,
+            "status": "checksum_mismatch",
+            "missing_files": [],
+            "sha256_verified": False,
+            "expected_sha256": expected_sha,
+            "actual_sha256": actual_sha,
+        }
+
+    base["missing_files"] = []
+    base["sha256_verified"] = True
+    if not is_enabled:
+        return {**base, "status": "disabled"}
+    if not base["dependencies_available"]:
+        return {**base, "status": "dependencies_missing"}
+    return {**base, "status": "ready"}
+
+
+def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
+    global _SHADOW_CACHE, _SHADOW_CACHE_KEY
+    card_path = artifacts_dir / MODEL_CARD_FILENAME
+    key = (str(artifacts_dir.resolve()), card_path.stat().st_mtime)
+    if _SHADOW_CACHE is not None and _SHADOW_CACHE_KEY == key:
+        return _SHADOW_CACHE
+
+    import joblib  # type: ignore[import-not-found]
+    import xgboost as xgb  # type: ignore[import-not-found]
+
+    pre_bundle = joblib.load(artifacts_dir / PREPROCESSOR_FILENAME)
+    mdr_model = xgb.XGBClassifier()
+    mdr_model.load_model(str(artifacts_dir / str(card["artifact_file"])))
+
+    wisca_models: dict[str, Any] = {}
+    for item in card.get("wisca_models", []):
+        drug = str(item.get("antibiotic") or item.get("drug") or "")
+        art = str(item.get("artifact") or item.get("artifact_file") or "")
+        if drug and art:
+            wm = xgb.XGBClassifier()
+            wm.load_model(str(artifacts_dir / art))
+            wisca_models[drug] = wm
+
+    _SHADOW_CACHE = {
+        "card": card,
+        "pre_bundle": pre_bundle,
+        "mdr_model": mdr_model,
+        "wisca_models": wisca_models,
+    }
+    _SHADOW_CACHE_KEY = key
+    return _SHADOW_CACHE
+
+
+def predict_ncbi_shadow(
+    payload: dict[str, Any],
+    *,
+    enabled: bool | None = None,
+    artifacts_dir: Path | None = None,
+) -> dict[str, Any] | None:
+    """
+    Execute non-authoritative shadow prediction when `AMR_NCBI_SHADOW_MODE=true`.
+    Returns `None` when disabled so primary responses remain completely unchanged.
+    """
+    is_enabled = SETTINGS.ncbi_shadow_mode if enabled is None else enabled
+    if not is_enabled:
+        return None
+
+    target_dir = SETTINGS.ncbi_artifacts_dir if artifacts_dir is None else artifacts_dir
+    status = get_ncbi_shadow_status(enabled=True, artifacts_dir=target_dir)
+    if status["status"] != "ready":
+        return {
+            "status": status["status"],
+            "model_id": status.get("model_id", "amr-ncbi-xgb-portable-v1"),
+            "clinical_ready": False,
+            "deployment_mode": status["deployment_mode"],
+            "missing_files": status.get("missing_files", []),
+            "sha256_verified": status.get("sha256_verified", False),
+        }
+
+    try:
+        import pandas as pd  # type: ignore[import-not-found]
+
+        card = _load_card(target_dir)
+        assert card is not None
+        bundle = _load_bundle(target_dir, card)
+        features = map_payload_to_ncbi_features(payload)
+        frame = pd.DataFrame([features])
+
+        pre_bundle = bundle["pre_bundle"]
+        x_mdr = pre_bundle["mdr_preprocessor"].transform(frame)
+        p_mdr = float(bundle["mdr_model"].predict_proba(x_mdr)[0, 1])
+
+        q_90 = float(pre_bundle.get("conformal_q90", card.get("conformal_90", {}).get("q_90", 0.759)))
+        conformal_set: list[str] = []
+        if p_mdr <= q_90:
+            conformal_set.append("Non-MDR")
+        if (1.0 - p_mdr) <= q_90:
+            conformal_set.append("MDR")
+
+        ood_model = pre_bundle.get("ood_model")
+        ood_warn = bool(ood_model.predict(x_mdr)[0] == -1) if ood_model is not None else False
+
+        wisca_raw: dict[str, float] = {}
+        wisca_pres = pre_bundle.get("wisca_preprocessors", {})
+        for drug, model in bundle["wisca_models"].items():
+            pre_d = wisca_pres.get(drug)
+            if pre_d is None:
+                continue
+            xd = pre_d.transform(frame)
+            p_s = float(model.predict_proba(xd)[0, 1])
+            wisca_raw[drug] = round(p_s * 100.0, 1)
+
+        wisca_safe, safety_flags = apply_wisca_safety_gates(features["taxgroup"], wisca_raw)
+
+        return {
+            "status": "ok",
+            "model_id": card.get("model_id", "amr-ncbi-xgb-portable-v1"),
+            "clinical_ready": False,
+            "deployment_mode": card.get(
+                "deployment_mode", "shadow_only_requires_local_clinical_recalibration"
+            ),
+            "sha256_verified": True,
+            "features_used": features,
+            "mdr_probability": round(p_mdr, 3),
+            "conformal_set_90": conformal_set,
+            "conformal_abstain": len(conformal_set) != 1,
+            "ood_warning": ood_warn,
+            "wisca_pct_susceptible": wisca_safe,
+            "wisca_safety_flags": safety_flags,
+        }
+    except Exception as exc:
+        return {
+            "status": "error",
+            "model_id": status.get("model_id", "amr-ncbi-xgb-portable-v1"),
+            "clinical_ready": False,
+            "deployment_mode": status["deployment_mode"],
+            "error": str(exc),
+        }
