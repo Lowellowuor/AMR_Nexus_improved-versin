@@ -12,9 +12,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ml-baseline-sync-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify-and-update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,12 +27,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Validate notebook, checksums, and regenerate metrics summary
         run: python3 ml/scripts/update_metrics_summary.py
 
       - name: Commit updated LATEST_METRICS.md if changed
+        if: github.event_name == 'workflow_dispatch' || github.event.repository.full_name == 'Lowellowuor/AMR_Nexus_improved-versin'
         run: |
           if [ -n "$(git status --porcelain ml/artifacts/ncbi_v1/LATEST_METRICS.md)" ]; then
             git config user.name "github-actions[bot]"

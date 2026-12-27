@@ -6,6 +6,7 @@ and strict production guardrails (no hardcoded credentials or wildcard CORS).
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 import tempfile
@@ -66,6 +67,21 @@ def _parse_origins(raw: str | None, app_url: str | None) -> frozenset[str]:
     return frozenset(origins)
 
 
+def _parse_trusted_proxies(raw: str | None) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    if not raw:
+        return tuple(nets)
+    for item in raw.split(","):
+        cleaned = item.strip()
+        if not cleaned:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(cleaned, strict=False))
+        except ValueError:
+            continue
+    return tuple(nets)
+
+
 @dataclass(frozen=True)
 class Settings:
     app_env: str
@@ -77,6 +93,9 @@ class Settings:
     db_backup_keep: int
     jwt_secret: str
     jwt_secret_ephemeral: bool
+    pseudonym_key: str
+    pseudonym_key_ephemeral: bool
+    trusted_proxies: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]
     token_ttl_seconds: int
     allowed_origins: frozenset[str]
     seed_demo_data: bool
@@ -91,6 +110,7 @@ class Settings:
     smtp_password: str
     smtp_from: str
     smtp_use_tls: bool
+    alert_webhook_url: str
     ncbi_shadow_mode: bool
     ncbi_artifacts_dir: Path
 
@@ -115,7 +135,19 @@ def load_settings() -> Settings:
 
     env_secret = (os.environ.get("AMR_JWT_SECRET") or "").strip()
     jwt_ephemeral = len(env_secret) < 16
+    if is_production and jwt_ephemeral:
+        raise RuntimeError(
+            "AMR_JWT_SECRET must be set (>= 16 chars, 64 hex chars recommended) when AMR_ENV=production."
+        )
     jwt_secret = env_secret if not jwt_ephemeral else secrets.token_hex(32)
+
+    env_pseudo_key = (os.environ.get("AMR_PSEUDONYM_KEY") or "").strip()
+    if len(env_pseudo_key) >= 16:
+        pseudonym_key = env_pseudo_key
+        pseudo_ephemeral = False
+    else:
+        pseudonym_key = jwt_secret
+        pseudo_ephemeral = jwt_ephemeral
 
     bootstrap_pw = (os.environ.get("AMR_BOOTSTRAP_ADMIN_PASSWORD") or "").strip()
     bootstrap_email = (
@@ -132,6 +164,9 @@ def load_settings() -> Settings:
         db_backup_keep=max(1, int(os.environ.get("AMR_DB_BACKUP_KEEP") or "7")),
         jwt_secret=jwt_secret,
         jwt_secret_ephemeral=jwt_ephemeral,
+        pseudonym_key=pseudonym_key,
+        pseudonym_key_ephemeral=pseudo_ephemeral,
+        trusted_proxies=_parse_trusted_proxies(os.environ.get("AMR_TRUSTED_PROXIES")),
         token_ttl_seconds=max(300, int(os.environ.get("AMR_TOKEN_TTL_SECONDS") or str(8 * 3600))),
         allowed_origins=_parse_origins(os.environ.get("AMR_ALLOWED_ORIGINS"), os.environ.get("APP_URL")),
         seed_demo_data=_parse_bool(os.environ.get("AMR_SEED_DEMO_DATA"), default=not is_production),
@@ -146,6 +181,7 @@ def load_settings() -> Settings:
         smtp_password=(os.environ.get("AMR_SMTP_PASSWORD") or "").strip(),
         smtp_from=(os.environ.get("AMR_SMTP_FROM") or "noreply@amrnexus.health.go.ke").strip(),
         smtp_use_tls=_parse_bool(os.environ.get("AMR_SMTP_TLS"), default=True),
+        alert_webhook_url=(os.environ.get("AMR_ALERT_WEBHOOK_URL") or "").strip(),
         ncbi_shadow_mode=_parse_bool(os.environ.get("AMR_NCBI_SHADOW_MODE"), default=False),
         ncbi_artifacts_dir=Path(
             (os.environ.get("AMR_NCBI_ARTIFACTS_DIR") or "").strip() or str(NCBI_ARTIFACTS_DIR)

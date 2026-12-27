@@ -11,6 +11,91 @@ export interface QueuedIsolateRecord {
   payload: Record<string, unknown>;
 }
 
+interface StoredQueueRow {
+  local_id: string;
+  idempotency_key: string;
+  queued_at: string;
+  sync_status: 'queued' | 'syncing' | 'error';
+  last_error?: string;
+  encrypted?: boolean;
+  iv?: string;
+  ciphertext?: string;
+  payload?: Record<string, unknown>;
+}
+
+let sessionQueueKey: CryptoKey | null = null;
+
+function hasWebCrypto(): boolean {
+  return typeof crypto !== 'undefined' && typeof crypto.subtle !== 'undefined';
+}
+
+async function getSessionCryptoKey(): Promise<CryptoKey | null> {
+  if (!hasWebCrypto()) return null;
+  if (!sessionQueueKey) {
+    sessionQueueKey = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 },
+      false, // non-extractable
+      ['encrypt', 'decrypt']
+    );
+  }
+  return sessionQueueKey;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+async function sealPayload(
+  payload: Record<string, unknown>
+): Promise<Pick<StoredQueueRow, 'encrypted' | 'iv' | 'ciphertext' | 'payload'>> {
+  const key = await getSessionCryptoKey();
+  if (!key) {
+    return { encrypted: false, payload };
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode(JSON.stringify(payload));
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  return {
+    encrypted: true,
+    iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(cipherBuf)),
+  };
+}
+
+async function openPayload(row: StoredQueueRow): Promise<Record<string, unknown> | null> {
+  if (!row.encrypted) {
+    return row.payload ?? {};
+  }
+  if (!row.iv || !row.ciphertext || !sessionQueueKey) {
+    return null;
+  }
+  try {
+    const iv = base64ToBytes(row.iv);
+    const cipherBytes = base64ToBytes(row.ciphertext);
+    const plainBuf = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv as BufferSource },
+      sessionQueueKey,
+      cipherBytes as BufferSource
+    );
+    return JSON.parse(new TextDecoder().decode(plainBuf)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -44,35 +129,56 @@ export async function enqueueIsolate(payload: Record<string, unknown>): Promise<
     typeof payload.idempotency_key === 'string' && payload.idempotency_key.trim()
       ? payload.idempotency_key.trim()
       : generateIdempotencyKey();
-  const record: QueuedIsolateRecord = {
+  const normalizedPayload = { ...payload, idempotency_key: idempotencyKey };
+  const sealed = await sealPayload(normalizedPayload);
+  const stored: StoredQueueRow = {
     local_id: `offline_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
     idempotency_key: idempotencyKey,
     queued_at: new Date().toISOString(),
     sync_status: 'queued',
-    payload: { ...payload, idempotency_key: idempotencyKey },
+    ...sealed,
   };
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(record);
+    tx.objectStore(STORE_NAME).put(stored);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
   db.close();
   notifyQueueUpdated();
-  return record;
+  return {
+    local_id: stored.local_id,
+    idempotency_key: stored.idempotency_key,
+    queued_at: stored.queued_at,
+    sync_status: stored.sync_status,
+    payload: normalizedPayload,
+  };
 }
 
 export async function getQueuedIsolates(): Promise<QueuedIsolateRecord[]> {
   if (typeof indexedDB === 'undefined') return [];
   const db = await openDb();
-  const items = await new Promise<QueuedIsolateRecord[]>((resolve, reject) => {
+  const rows = await new Promise<StoredQueueRow[]>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const req = tx.objectStore(STORE_NAME).getAll();
-    req.onsuccess = () => resolve((req.result as QueuedIsolateRecord[]) || []);
+    req.onsuccess = () => resolve((req.result as StoredQueueRow[]) || []);
     req.onerror = () => reject(req.error);
   });
   db.close();
-  return items.sort((a, b) => a.queued_at.localeCompare(b.queued_at));
+  const decoded: QueuedIsolateRecord[] = [];
+  for (const row of rows) {
+    const payload = await openPayload(row);
+    if (!payload) continue;
+    decoded.push({
+      local_id: row.local_id,
+      idempotency_key: row.idempotency_key,
+      queued_at: row.queued_at,
+      sync_status: row.sync_status,
+      last_error: row.last_error,
+      payload,
+    });
+  }
+  return decoded.sort((a, b) => a.queued_at.localeCompare(b.queued_at));
 }
 
 export async function updateQueuedIsolateStatus(
@@ -87,7 +193,7 @@ export async function updateQueuedIsolateStatus(
     const store = tx.objectStore(STORE_NAME);
     const getReq = store.get(localId);
     getReq.onsuccess = () => {
-      const existing = getReq.result as QueuedIsolateRecord | undefined;
+      const existing = getReq.result as StoredQueueRow | undefined;
       if (existing) {
         existing.sync_status = syncStatus;
         existing.last_error = lastError;
@@ -114,6 +220,7 @@ export async function removeQueuedIsolate(localId: string): Promise<void> {
 }
 
 export async function clearOfflineQueue(): Promise<void> {
+  sessionQueueKey = null;
   if (typeof indexedDB === 'undefined') return;
   try {
     const db = await openDb();

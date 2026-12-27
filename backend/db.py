@@ -529,12 +529,35 @@ def run_migrations(conn: sqlite3.Connection) -> None:
             ("idempotency_key", "TEXT"),
             ("ast_panel_json", "TEXT NOT NULL DEFAULT '[]'"),
             ("ml_meta_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("deleted_at", "TEXT"),
+            ("deleted_by", "TEXT"),
+            ("delete_reason", "TEXT"),
         ]
         for col_name, col_def in additive_pred_cols:
             if col_name not in pred_cols:
                 conn.execute(f"ALTER TABLE predictions ADD COLUMN {col_name} {col_def}")
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_idempotency ON predictions(idempotency_key) WHERE idempotency_key IS NOT NULL"
+        )
+
+        # Enforce append-only audit_events trail at the database layer
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
+            BEFORE UPDATE ON audit_events
+            BEGIN
+                SELECT RAISE(ABORT, 'audit_events is append-only');
+            END;
+            """
+        )
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_delete
+            BEFORE DELETE ON audit_events
+            BEGIN
+                SELECT RAISE(ABORT, 'audit_events is append-only');
+            END;
+            """
         )
 
         lq_cols = {row[1] for row in conn.execute("PRAGMA table_info(lab_queue)").fetchall()}
@@ -553,8 +576,14 @@ def run_migrations(conn: sqlite3.Connection) -> None:
             )
 
         case_cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)").fetchall()}
-        if "ipc_bundle_json" not in case_cols:
-            conn.execute("ALTER TABLE cases ADD COLUMN ipc_bundle_json TEXT NOT NULL DEFAULT '{}'")
+        for col_name, col_def in [
+            ("ipc_bundle_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("deleted_at", "TEXT"),
+            ("deleted_by", "TEXT"),
+            ("delete_reason", "TEXT"),
+        ]:
+            if col_name not in case_cols:
+                conn.execute(f"ALTER TABLE cases ADD COLUMN {col_name} {col_def}")
 
         action_cols = {row[1] for row in conn.execute("PRAGMA table_info(actions)").fetchall()}
         for col_name, col_def in [
@@ -592,6 +621,39 @@ def run_migrations(conn: sqlite3.Connection) -> None:
                 created_at TEXT NOT NULL
             )
             """
+        )
+
+        # Phase 2 security schema: TOTP MFA columns & audited emergency break-glass sessions
+        user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        for col_name, col_def in [
+            ("mfa_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("mfa_secret", "TEXT"),
+            ("mfa_recovery_hashes_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ]:
+            if col_name not in user_cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS break_glass_sessions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                actor_email TEXT NOT NULL,
+                actor_role TEXT NOT NULL,
+                target_county TEXT NOT NULL,
+                resource TEXT,
+                reason_code TEXT NOT NULL,
+                justification TEXT NOT NULL,
+                granted_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                reviewed_by TEXT,
+                reviewed_at TEXT,
+                review_note TEXT
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_break_glass_user_exp ON break_glass_sessions(user_id, target_county, expires_at DESC)"
         )
         conn.execute("COMMIT")
     except Exception:

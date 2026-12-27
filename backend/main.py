@@ -8,6 +8,7 @@ online backups, SMTP notification gateway, and trained GAM-GBDT ML inference.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import os
 import json
 import signal
@@ -41,10 +42,14 @@ from backend.security import (
     create_access_token,
     decode_access_token,
     generate_temporary_password,
+    build_totp_uri,
+    generate_recovery_codes,
+    generate_totp_secret,
     hash_password,
     pseudonymize_patient_id,
     validate_password_strength,
     verify_password,
+    verify_totp_code,
 )
 from backend.services.analytics import (
     build_clinical_guidance,
@@ -128,6 +133,10 @@ _LOGIN_LIMITER = LoginRateLimiter(
     max_attempts=SETTINGS.login_rate_limit_max,
     window_seconds=SETTINGS.login_rate_limit_window_sec,
 )
+_ACCOUNT_LIMITER = LoginRateLimiter(
+    max_attempts=max(12, SETTINGS.login_rate_limit_max * 2),
+    window_seconds=SETTINGS.login_rate_limit_window_sec,
+)
 
 
 def _now_iso() -> str:
@@ -149,6 +158,7 @@ def get_db() -> sqlite3.Connection:
 
 
 def _sanitize_user(row: sqlite3.Row) -> dict[str, Any]:
+    keys = set(row.keys())
     return {
         "id": row["id"],
         "email": row["email"],
@@ -156,10 +166,24 @@ def _sanitize_user(row: sqlite3.Row) -> dict[str, Any]:
         "role": row["role"],
         "county": row["county"],
         "must_change_password": bool(row["must_change_password"]),
+        "mfa_enabled": bool(row["mfa_enabled"]) if "mfa_enabled" in keys else False,
         "is_active": bool(row["is_active"]),
         "last_login_at": row["last_login_at"],
         "created_at": row["created_at"],
     }
+
+
+def _has_active_break_glass(conn: sqlite3.Connection, user: dict[str, Any], target_county: str) -> dict[str, Any] | None:
+    now = _now_iso()
+    row = conn.execute(
+        """
+        SELECT id, reason_code, expires_at FROM break_glass_sessions
+        WHERE user_id = ? AND target_county = ? AND expires_at > ?
+        ORDER BY expires_at DESC LIMIT 1
+        """,
+        (user["id"], target_county, now),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 def _hydrate_prediction(row: sqlite3.Row, *, viewer_mask: bool = False) -> dict[str, Any]:
@@ -1057,10 +1081,17 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         return getattr(self, "_req_id", uuid.uuid4().hex[:12])
 
     def _client_ip(self) -> str:
-        forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        if forwarded:
-            return forwarded
-        return self.client_address[0] if self.client_address else "127.0.0.1"
+        peer_ip = self.client_address[0] if self.client_address else "127.0.0.1"
+        if SETTINGS.trusted_proxies:
+            try:
+                peer_addr = ipaddress.ip_address(peer_ip)
+                if any(peer_addr in net for net in SETTINGS.trusted_proxies):
+                    forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+                    if forwarded:
+                        return forwarded
+            except ValueError:
+                pass
+        return peer_ip
 
     def _cors_origin(self) -> str | None:
         origin = self.headers.get("Origin")
@@ -1069,10 +1100,11 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         normalized = origin.rstrip("/")
         if normalized in SETTINGS.allowed_origins:
             return origin
-        parsed = urlparse(origin)
-        host_header = self.headers.get("Host", "")
-        if parsed.netloc and host_header and parsed.netloc == host_header:
-            return origin
+        if not SETTINGS.is_production:
+            parsed = urlparse(origin)
+            host_header = self.headers.get("Host", "")
+            if parsed.netloc and host_header and parsed.netloc == host_header:
+                return origin
         return None
 
     def _consume_body(self) -> bytes:
@@ -1339,12 +1371,15 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 password = str(body.get("password", ""))
                 ip = self._client_ip()
                 rl_key = f"{ip}:{email or 'unknown'}"
+                acct_key = f"acct:{email or 'unknown'}"
                 allowed, retry_after = _LOGIN_LIMITER.check(rl_key)
-                if not allowed:
+                acct_allowed, acct_retry = _ACCOUNT_LIMITER.check(acct_key)
+                if not allowed or not acct_allowed:
+                    wait_sec = max(retry_after, acct_retry)
                     self._send_json(
                         429,
-                        {"detail": f"Too many failed sign-in attempts. Try again in {retry_after} seconds."},
-                        extra_headers={"Retry-After": str(retry_after)},
+                        {"detail": f"Too many failed sign-in attempts. Try again in {wait_sec} seconds."},
+                        extra_headers={"Retry-After": str(wait_sec)},
                     )
                     return
 
@@ -1352,6 +1387,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     row = tx.execute("SELECT * FROM users WHERE lower(email) = ?", (email,)).fetchone()
                     if not row or not verify_password(password, row["password_hash"]):
                         _LOGIN_LIMITER.record_failure(rl_key)
+                        _ACCOUNT_LIMITER.record_failure(acct_key)
                         _log_audit(tx, email or "unknown", "anonymous", ip, "LOGIN_FAILED", "auth/login", "failure")
                         self._send_json(401, {"detail": "Invalid email or password."})
                         return
@@ -1360,7 +1396,41 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                         _log_audit(tx, email, row["role"], ip, "LOGIN_DISABLED", "auth/login", "denied")
                         self._send_json(403, {"detail": "Account is disabled. Contact system administrator."})
                         return
+                    if bool(row["mfa_enabled"]):
+                        totp_code = str(body.get("totp_code") or "").strip()
+                        recovery_code = str(body.get("recovery_code") or "").strip().upper()
+                        if not totp_code and not recovery_code:
+                            self._send_json(
+                                200,
+                                {
+                                    "mfa_required": True,
+                                    "detail": "Enter your 6-digit authenticator code or recovery code.",
+                                },
+                            )
+                            return
+                        mfa_ok = False
+                        if totp_code and row["mfa_secret"]:
+                            mfa_ok = verify_totp_code(str(row["mfa_secret"]), totp_code)
+                        if not mfa_ok and recovery_code:
+                            hashes = json.loads(row["mfa_recovery_hashes_json"] or "[]")
+                            for idx, hval in enumerate(hashes):
+                                if verify_password(recovery_code, str(hval)):
+                                    hashes.pop(idx)
+                                    tx.execute(
+                                        "UPDATE users SET mfa_recovery_hashes_json = ? WHERE id = ?",
+                                        (json.dumps(hashes), row["id"]),
+                                    )
+                                    mfa_ok = True
+                                    _log_audit(tx, row["email"], row["role"], ip, "MFA_RECOVERY_CODE_USED", "auth/login", "success")
+                                    break
+                        if not mfa_ok:
+                            _LOGIN_LIMITER.record_failure(rl_key)
+                            _ACCOUNT_LIMITER.record_failure(acct_key)
+                            _log_audit(tx, row["email"], row["role"], ip, "LOGIN_MFA_FAILED", "auth/login", "failure")
+                            self._send_json(401, {"detail": "Invalid authenticator or recovery code."})
+                            return
                     _LOGIN_LIMITER.clear(rl_key)
+                    _ACCOUNT_LIMITER.clear(acct_key)
                     now = _now_iso()
                     tx.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
                     _log_audit(tx, row["email"], row["role"], ip, "LOGIN_SUCCESS", "auth/login", "success")
@@ -1391,6 +1461,30 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             user = self._require_auth(conn)
             if not user:
                 return
+
+            if user.get("must_change_password"):
+                allowed_pw_change = (
+                    (method == "GET" and path == "/me")
+                    or (
+                        method == "POST"
+                        and path
+                        in {
+                            "/user/change-password",
+                            "/user/force-change-password",
+                            "/user/logout-all",
+                            "/auth/logout",
+                        }
+                    )
+                )
+                if not allowed_pw_change:
+                    self._send_json(
+                        403,
+                        {
+                            "detail": "Password change required before accessing this resource.",
+                            "code": "PASSWORD_CHANGE_REQUIRED",
+                        },
+                    )
+                    return
 
             handlers: list[Callable[[sqlite3.Connection, dict[str, Any], str, str, dict[str, str]], bool]] = [
                 self._handle_user_routes,
@@ -1493,6 +1587,157 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             with db_manager.transaction() as tx:
                 _log_audit(tx, user["email"], user["role"], self._client_ip(), "DPA_DELETE_REQUESTED", f"user/{user['id']}", "success")
             self._send_json(200, {"status": "submitted", "message": "Request forwarded to MoH DPO."})
+            return True
+
+        # ---------------- TOTP MFA MANAGEMENT ----------------
+        if method == "POST" and path == "/user/mfa/setup":
+            secret = generate_totp_secret()
+            with db_manager.transaction() as tx:
+                tx.execute(
+                    "UPDATE users SET mfa_secret = ?, mfa_enabled = 0 WHERE id = ?",
+                    (secret, user["id"]),
+                )
+                _log_audit(tx, user["email"], user["role"], self._client_ip(), "MFA_SETUP_INITIATED", f"user/{user['id']}", "success")
+            self._send_json(
+                200,
+                {
+                    "secret": secret,
+                    "otpauth_uri": build_totp_uri(secret, user["email"]),
+                    "issuer": "AMR Nexus",
+                },
+            )
+            return True
+
+        if method == "POST" and path == "/user/mfa/verify":
+            body = self._read_json()
+            code = require_str(body, "totp_code", min_len=6, max_len=12)
+            with db_manager.transaction() as tx:
+                row = tx.execute("SELECT mfa_secret FROM users WHERE id = ?", (user["id"],)).fetchone()
+                secret = str(row["mfa_secret"] or "") if row else ""
+                if not secret or not verify_totp_code(secret, code):
+                    self._send_json(400, {"detail": "Invalid 6-digit authenticator code."})
+                    return True
+                recovery_codes = generate_recovery_codes(8)
+                recovery_hashes = [hash_password(c) for c in recovery_codes]
+                tx.execute(
+                    "UPDATE users SET mfa_enabled = 1, mfa_recovery_hashes_json = ? WHERE id = ?",
+                    (json.dumps(recovery_hashes), user["id"]),
+                )
+                _log_audit(tx, user["email"], user["role"], self._client_ip(), "MFA_ENABLED", f"user/{user['id']}", "success")
+            self._send_json(200, {"mfa_enabled": True, "recovery_codes": recovery_codes})
+            return True
+
+        if method == "POST" and path == "/user/mfa/disable":
+            body = self._read_json()
+            cur_pw = require_str(body, "current_password", min_len=1, max_len=128)
+            code = optional_str(body, "totp_code", default="", max_len=12) or ""
+            with db_manager.transaction() as tx:
+                row = tx.execute("SELECT password_hash, mfa_secret, mfa_enabled FROM users WHERE id = ?", (user["id"],)).fetchone()
+                if not row or not verify_password(cur_pw, row["password_hash"]):
+                    self._send_json(400, {"detail": "Current password is incorrect."})
+                    return True
+                if bool(row["mfa_enabled"]) and row["mfa_secret"] and not verify_totp_code(str(row["mfa_secret"]), code):
+                    self._send_json(400, {"detail": "Valid 6-digit authenticator code required to disable MFA."})
+                    return True
+                tx.execute(
+                    "UPDATE users SET mfa_enabled = 0, mfa_secret = NULL, mfa_recovery_hashes_json = '[]' WHERE id = ?",
+                    (user["id"],),
+                )
+                _log_audit(tx, user["email"], user["role"], self._client_ip(), "MFA_DISABLED", f"user/{user['id']}", "success")
+            self._send_json(200, {"mfa_enabled": False})
+            return True
+
+        # ---------------- AUDITED EMERGENCY BREAK-GLASS ----------------
+        if method == "POST" and path == "/auth/break-glass":
+            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+                return True
+            body = self._read_json()
+            target_county = require_str(body, "target_county", min_len=2, max_len=64)
+            reason_code = require_str(body, "reason_code", min_len=3, max_len=48).lower()
+            allowed_reasons = {"emergency_sepsis", "patient_transfer", "outbreak_investigation", "code_blue_icu"}
+            if reason_code not in allowed_reasons:
+                raise InputValidationError(
+                    f"reason_code must be one of: {', '.join(sorted(allowed_reasons))}."
+                )
+            justification = require_str(body, "justification", min_len=10, max_len=500)
+            resource = optional_str(body, "resource", default=f"county/{target_county}", max_len=120)
+            now_dt = datetime.now(timezone.utc)
+            granted_at = now_dt.isoformat().replace("+00:00", "Z")
+            expires_at = (now_dt + timedelta(hours=2)).isoformat().replace("+00:00", "Z")
+            bg_id = _new_id("bg")
+            with db_manager.transaction() as tx:
+                tx.execute(
+                    """
+                    INSERT INTO break_glass_sessions (
+                        id, user_id, actor_email, actor_role, target_county, resource,
+                        reason_code, justification, granted_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (bg_id, user["id"], user["email"], user["role"], target_county, resource, reason_code, justification, granted_at, expires_at),
+                )
+                _log_audit(
+                    tx,
+                    user["email"],
+                    user["role"],
+                    self._client_ip(),
+                    "BREAK_GLASS_ACTIVATED",
+                    resource or f"county/{target_county}",
+                    "success",
+                    {"break_glass_id": bg_id, "reason_code": reason_code, "target_county": target_county, "expires_at": expires_at},
+                )
+                admin_emails = [
+                    r["email"]
+                    for r in tx.execute("SELECT email FROM users WHERE role = 'admin' AND is_active = 1").fetchall()
+                ]
+                dispatch_notification(
+                    tx,
+                    channel="email",
+                    recipient_role="admin",
+                    subject=f"[URGENT] Break-glass access activated by {user['email']} ({target_county})",
+                    message=f"Break-glass ID: {bg_id}\nReason: {reason_code}\nExpires: {expires_at}\nPlease review within 24 hours.",
+                    recipient_emails=admin_emails,
+                )
+            self._send_json(
+                201,
+                {
+                    "id": bg_id,
+                    "target_county": target_county,
+                    "reason_code": reason_code,
+                    "granted_at": granted_at,
+                    "expires_at": expires_at,
+                    "review_required_within_hours": 24,
+                },
+            )
+            return True
+
+        if method == "GET" and path == "/admin/break-glass":
+            if not self._require_roles(conn, user, {"admin"}, path):
+                return True
+            rows = conn.execute(
+                "SELECT * FROM break_glass_sessions ORDER BY granted_at DESC LIMIT 100"
+            ).fetchall()
+            self._send_json(200, {"items": [dict(r) for r in rows]})
+            return True
+
+        if path.startswith("/admin/break-glass/") and path.endswith("/review") and method == "POST":
+            if not self._require_roles(conn, user, {"admin"}, path):
+                return True
+            parts = path.strip("/").split("/")
+            bg_id = unquote(parts[2])
+            body = self._read_json()
+            note = require_str(body, "review_note", min_len=3, max_len=500)
+            now = _now_iso()
+            with db_manager.transaction() as tx:
+                existing = tx.execute("SELECT id FROM break_glass_sessions WHERE id = ?", (bg_id,)).fetchone()
+                if not existing:
+                    self._send_json(404, {"detail": "Break-glass session not found."})
+                    return True
+                tx.execute(
+                    "UPDATE break_glass_sessions SET reviewed_by = ?, reviewed_at = ?, review_note = ? WHERE id = ?",
+                    (user["email"], now, note, bg_id),
+                )
+                _log_audit(tx, user["email"], user["role"], self._client_ip(), "BREAK_GLASS_REVIEWED", f"break_glass/{bg_id}", "success")
+            self._send_json(200, {"id": bg_id, "reviewed_by": user["email"], "reviewed_at": now})
             return True
 
         return False
@@ -1619,7 +1864,7 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             lab_f = (query.get("lab_status") or "").strip().lower()
             clsi_f = (query.get("clsi_flagged") or "").strip().lower()
             search_f = (query.get("q") or "").strip().lower()
-            clauses = []
+            clauses = ["deleted_at IS NULL"]
             params: list[Any] = []
             if county_f:
                 clauses.append("county = ?")
@@ -1658,9 +1903,9 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/predictions/stats":
             county_f = self._effective_county(user, query.get("county"))
             if county_f:
-                rows = conn.execute("SELECT mdr_flag, fallback_used, lab_status FROM predictions WHERE county = ?", (county_f,)).fetchall()
+                rows = conn.execute("SELECT mdr_flag, fallback_used, lab_status FROM predictions WHERE deleted_at IS NULL AND county = ?", (county_f,)).fetchall()
             else:
-                rows = conn.execute("SELECT mdr_flag, fallback_used, lab_status FROM predictions").fetchall()
+                rows = conn.execute("SELECT mdr_flag, fallback_used, lab_status FROM predictions WHERE deleted_at IS NULL").fetchall()
             total = len(rows)
             mdr_n = sum(1 for r in rows if int(r["mdr_flag"]) == 1)
             self._send_json(
@@ -1703,13 +1948,26 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             parts = path.strip("/").split("/")
             pred_id = unquote(parts[1])
             if len(parts) == 2 and method == "GET":
-                row = conn.execute("SELECT * FROM predictions WHERE id = ?", (pred_id,)).fetchone()
+                row = conn.execute("SELECT * FROM predictions WHERE id = ? AND deleted_at IS NULL", (pred_id,)).fetchone()
                 if not row:
                     self._send_json(404, {"detail": "Prediction not found."})
                     return True
                 if user.get("county") and row["county"] != user["county"]:
-                    self._send_json(403, {"detail": "Outside your assigned county scope."})
-                    return True
+                    bg = _has_active_break_glass(conn, user, str(row["county"]))
+                    if not bg:
+                        self._send_json(403, {"detail": "Outside your assigned county scope."})
+                        return True
+                    with db_manager.transaction() as tx:
+                        _log_audit(
+                            tx,
+                            user["email"],
+                            user["role"],
+                            self._client_ip(),
+                            "BREAK_GLASS_READ",
+                            f"prediction/{pred_id}",
+                            "success",
+                            {"break_glass_id": bg["id"], "target_county": row["county"]},
+                        )
                 with db_manager.transaction() as tx:
                     _log_audit(tx, user["email"], user["role"], self._client_ip(), "PREDICTION_VIEWED", f"prediction/{pred_id}", "success")
                 self._send_json(200, _hydrate_prediction(row, viewer_mask=(user["role"] == "viewer")))
@@ -1721,19 +1979,41 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 body = self._read_json()
                 confirmed_mdr = bool(body.get("confirmed_mdr"))
                 notes = optional_str(body, "outcome_notes", default=None, max_len=1000)
+                expected_lab_status = optional_str(body, "expected_lab_status", default=None, max_len=64)
+                expected_confirmed_at = optional_str(body, "expected_confirmed_at", default=None, max_len=64)
                 now = _now_iso()
                 with db_manager.transaction() as tx:
-                    row = tx.execute("SELECT * FROM predictions WHERE id = ?", (pred_id,)).fetchone()
+                    row = tx.execute(
+                        "SELECT * FROM predictions WHERE id = ? AND deleted_at IS NULL",
+                        (pred_id,),
+                    ).fetchone()
                     if not row:
                         self._send_json(404, {"detail": "Prediction not found."})
                         return True
                     if user.get("county") and row["county"] != user["county"]:
                         self._send_json(403, {"detail": "Outside your assigned county scope."})
                         return True
+                    if (
+                        expected_lab_status is not None
+                        and str(row["lab_status"]) != str(expected_lab_status)
+                    ) or (
+                        expected_confirmed_at is not None
+                        and str(row["confirmed_at"] or "") != str(expected_confirmed_at)
+                    ):
+                        self._send_json(
+                            409,
+                            {
+                                "detail": "Record was modified by another user. Refresh before confirming.",
+                                "code": "CONFLICT_STALE_RECORD",
+                                "current_lab_status": row["lab_status"],
+                                "current_confirmed_at": row["confirmed_at"],
+                            },
+                        )
+                        return True
                     tx.execute(
                         """
                         UPDATE predictions SET lab_status = 'confirmed', confirmed_mdr = ?,
-                        outcome_notes = ?, confirmed_at = ?, confirmed_by = ? WHERE id = ?
+                        outcome_notes = ?, confirmed_at = ?, confirmed_by = ? WHERE id = ? AND deleted_at IS NULL
                         """,
                         (1 if confirmed_mdr else 0, notes, now, user["email"], pred_id),
                     )
@@ -1818,9 +2098,17 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             if len(parts) == 2 and method == "DELETE":
                 if not self._require_roles(conn, user, {"admin"}, path):
                     return True
+                now = _now_iso()
                 with db_manager.transaction() as tx:
-                    tx.execute("DELETE FROM predictions WHERE id = ?", (pred_id,))
-                    _log_audit(tx, user["email"], user["role"], self._client_ip(), "PREDICTION_DELETED", f"prediction/{pred_id}", "success")
+                    existing_pred = tx.execute("SELECT id FROM predictions WHERE id = ? AND deleted_at IS NULL", (pred_id,)).fetchone()
+                    if not existing_pred:
+                        self._send_json(404, {"detail": "Prediction not found."})
+                        return True
+                    tx.execute(
+                        "UPDATE predictions SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ?",
+                        (now, user["email"], "admin_soft_delete", pred_id),
+                    )
+                    _log_audit(tx, user["email"], user["role"], self._client_ip(), "PREDICTION_SOFT_DELETED", f"prediction/{pred_id}", "success")
                 self._send_json(204, None)
                 return True
 
@@ -3106,9 +3394,9 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 return True
             c_scope = self._effective_county(user, query.get("county"))
             if c_scope:
-                rows = conn.execute("SELECT * FROM cases WHERE county = ? ORDER BY updated_at DESC", (c_scope,)).fetchall()
+                rows = conn.execute("SELECT * FROM cases WHERE deleted_at IS NULL AND county = ? ORDER BY updated_at DESC", (c_scope,)).fetchall()
             else:
-                rows = conn.execute("SELECT * FROM cases ORDER BY updated_at DESC").fetchall()
+                rows = conn.execute("SELECT * FROM cases WHERE deleted_at IS NULL ORDER BY updated_at DESC").fetchall()
             self._send_json(200, {"items": [_hydrate_case(conn, r) for r in rows]})
             return True
 
@@ -3122,8 +3410,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 raise InputValidationError("Provide distinct target_case_id and source_case_id.")
             now = _now_iso()
             with db_manager.transaction() as tx:
-                t_row = tx.execute("SELECT * FROM cases WHERE id = ?", (target_id,)).fetchone()
-                s_row = tx.execute("SELECT * FROM cases WHERE id = ?", (source_id,)).fetchone()
+                t_row = tx.execute("SELECT * FROM cases WHERE id = ? AND deleted_at IS NULL", (target_id,)).fetchone()
+                s_row = tx.execute("SELECT * FROM cases WHERE id = ? AND deleted_at IS NULL", (source_id,)).fetchone()
                 if not t_row or not s_row:
                     self._send_json(404, {"detail": "Source or target case not found."})
                     return True
@@ -3137,7 +3425,10 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     "INSERT INTO case_events (id, case_id, event_type, actor, summary, timestamp) VALUES (?, ?, 'merged', ?, ?, ?)",
                     (_new_id("ev"), target_id, user["email"], f"Merged case {source_id} into {target_id}.", now),
                 )
-                tx.execute("DELETE FROM cases WHERE id = ?", (source_id,))
+                tx.execute(
+                    "UPDATE cases SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ?",
+                    (now, user["email"], f"merged_into:{target_id}", source_id),
+                )
                 _log_audit(tx, user["email"], user["role"], self._client_ip(), "CASE_MERGED", f"case/{target_id}", "success")
                 fresh = tx.execute("SELECT * FROM cases WHERE id = ?", (target_id,)).fetchone()
                 hydrated = _hydrate_case(tx, fresh)
@@ -3149,13 +3440,26 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 return True
             parts = path.strip("/").split("/")
             case_id = unquote(parts[1])
-            row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+            row = conn.execute("SELECT * FROM cases WHERE id = ? AND deleted_at IS NULL", (case_id,)).fetchone()
             if not row:
                 self._send_json(404, {"detail": "Case not found."})
                 return True
             if user.get("county") and row["county"] != user["county"]:
-                self._send_json(403, {"detail": "Outside your assigned county scope."})
-                return True
+                bg = _has_active_break_glass(conn, user, str(row["county"])) if method == "GET" else None
+                if not bg:
+                    self._send_json(403, {"detail": "Outside your assigned county scope."})
+                    return True
+                with db_manager.transaction() as tx:
+                    _log_audit(
+                        tx,
+                        user["email"],
+                        user["role"],
+                        self._client_ip(),
+                        "BREAK_GLASS_READ",
+                        f"case/{case_id}",
+                        "success",
+                        {"break_glass_id": bg["id"], "target_county": row["county"]},
+                    )
 
             if len(parts) == 2 and method == "GET":
                 self._send_json(200, _hydrate_case(conn, row))

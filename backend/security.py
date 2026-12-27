@@ -218,16 +218,80 @@ class LoginRateLimiter:
 
 def pseudonymize_patient_id(raw_identifier: str) -> str:
     """
-    Keyed HMAC-SHA256 pseudonymisation using server secret so unkeyed hashes of
-    guessable national/hospital identifiers cannot be reversed by rainbow tables.
+    Keyed HMAC-SHA256 pseudonymisation using a dedicated server secret
+    (`AMR_PSEUDONYM_KEY`) and 128-bit (32 hex char) output to prevent rainbow-table
+    reversal and birthday-bound collisions across national cohorts.
     """
     cleaned = raw_identifier.strip()
     if cleaned.startswith("pt_hmac_"):
         return cleaned
     digest = hmac.new(
-        SETTINGS.jwt_secret.encode("utf-8"),
+        SETTINGS.pseudonym_key.encode("utf-8"),
         cleaned.encode("utf-8"),
         hashlib.sha256,
-    ).hexdigest()[:12]
+    ).hexdigest()[:32]
     return f"pt_hmac_{digest}"
+
+
+# ---------------- RFC 6238 TOTP MFA (pure stdlib) ----------------
+def generate_totp_secret(n_bytes: int = 20) -> str:
+    """Generate a base32-encoded TOTP secret without padding."""
+    return base64.b32encode(secrets.token_bytes(max(16, n_bytes))).decode("ascii").rstrip("=")
+
+
+def totp_code_for_time(secret: str, timestamp: float | None = None, step: int = 30, digits: int = 6) -> str:
+    """Compute an RFC 6238 TOTP code for the given secret and UNIX timestamp."""
+    import struct
+
+    clean = secret.strip().replace(" ", "").upper()
+    padding = "=" * (-len(clean) % 8)
+    key = base64.b32decode((clean + padding).encode("ascii"), casefold=True)
+    counter = int((time.time() if timestamp is None else timestamp) // step)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % (10 ** digits)
+    return str(code_int).zfill(digits)
+
+
+def verify_totp_code(
+    secret: str,
+    code: str,
+    *,
+    window: int = 1,
+    step: int = 30,
+    timestamp: float | None = None,
+) -> bool:
+    """Verify a 6-digit TOTP code allowing +/- `window` time steps with constant-time comparison."""
+    cleaned_code = (code or "").strip().replace(" ", "")
+    if len(cleaned_code) != 6 or not cleaned_code.isdigit():
+        return False
+    now = time.time() if timestamp is None else timestamp
+    try:
+        for delta in range(-window, window + 1):
+            expected = totp_code_for_time(secret, timestamp=now + (delta * step), step=step)
+            if hmac.compare_digest(expected, cleaned_code):
+                return True
+        return False
+    except Exception:
+        return False
+
+
+def build_totp_uri(secret: str, email: str, issuer: str = "AMR Nexus") -> str:
+    """Return an otpauth:// URI compatible with Google/Microsoft Authenticator & Authy."""
+    from urllib.parse import quote
+
+    label = quote(f"{issuer}:{email}")
+    return f"otpauth://totp/{label}?secret={secret}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
+
+
+def generate_recovery_codes(count: int = 8) -> list[str]:
+    """Generate human-readable single-use MFA recovery codes."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    codes: list[str] = []
+    for _ in range(count):
+        left = "".join(secrets.choice(alphabet) for _ in range(4))
+        right = "".join(secrets.choice(alphabet) for _ in range(4))
+        codes.append(f"{left}-{right}")
+    return codes
 

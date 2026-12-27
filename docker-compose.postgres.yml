@@ -1,0 +1,33 @@
+# Optional PostgreSQL production profile.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Note: PostgreSQL port 5432 is intentionally NOT exposed to the host interface.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: amr-nexus-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-amr_nexus}
+      POSTGRES_USER: ${POSTGRES_USER:-amr_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD before starting}
+    volumes:
+      - amr_postgres_data:/var/lib/postgresql/data
+      - ./backend/migrations/postgres/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-amr_app} -d ${POSTGRES_DB:-amr_nexus}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AMR_DATABASE_URL: postgresql://${POSTGRES_USER:-amr_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-amr_nexus}
+
+volumes:
+  amr_postgres_data:

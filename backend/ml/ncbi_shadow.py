@@ -25,6 +25,7 @@ from backend.config import SETTINGS
 
 MODEL_CARD_FILENAME = "amr_ncbi_model_card.json"
 PREPROCESSOR_FILENAME = "amr_ncbi_preprocessors.joblib"
+SAFE_PREPROCESSOR_JSON_FILENAME = "amr_ncbi_preprocessor.json"
 
 # Per-species WISCA safety gates from the verified within-species audit.
 WISCA_SPECIES_GATES: dict[tuple[str, str], dict[str, Any]] = {
@@ -52,11 +53,9 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _deps_available() -> bool:
-    return all(
-        importlib.util.find_spec(pkg) is not None
-        for pkg in ("xgboost", "joblib", "pandas")
-    )
+def _deps_available(has_safe_json: bool = False) -> bool:
+    required = ("xgboost",) if has_safe_json else ("xgboost", "joblib", "pandas")
+    return all(importlib.util.find_spec(pkg) is not None for pkg in required)
 
 
 def _load_card(artifacts_dir: Path) -> dict[str, Any] | None:
@@ -66,10 +65,13 @@ def _load_card(artifacts_dir: Path) -> dict[str, Any] | None:
     return json.loads(card_path.read_text(encoding="utf-8"))
 
 
-def _required_files(card: dict[str, Any]) -> list[str]:
+def _required_files(card: dict[str, Any], artifacts_dir: Path | None = None) -> list[str]:
+    has_safe_json = (
+        artifacts_dir is not None and (artifacts_dir / SAFE_PREPROCESSOR_JSON_FILENAME).exists()
+    )
     files = [
         MODEL_CARD_FILENAME,
-        PREPROCESSOR_FILENAME,
+        SAFE_PREPROCESSOR_JSON_FILENAME if has_safe_json else PREPROCESSOR_FILENAME,
         str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj"),
     ]
     for item in card.get("wisca_models", []):
@@ -204,12 +206,14 @@ def get_ncbi_shadow_status(
     """Return read-only status of the NCBI shadow-mode baseline."""
     is_enabled = SETTINGS.ncbi_shadow_mode if enabled is None else enabled
     target_dir = SETTINGS.ncbi_artifacts_dir if artifacts_dir is None else artifacts_dir
+    has_safe_json = (target_dir / SAFE_PREPROCESSOR_JSON_FILENAME).exists()
     base: dict[str, Any] = {
         "enabled": is_enabled,
         "clinical_ready": False,
         "deployment_mode": "shadow_only_requires_local_clinical_recalibration",
         "artifacts_dir": str(target_dir),
-        "dependencies_available": _deps_available(),
+        "safe_json_encoder": has_safe_json,
+        "dependencies_available": _deps_available(has_safe_json=has_safe_json),
     }
 
     card: dict[str, Any] | None = None
@@ -228,7 +232,7 @@ def get_ncbi_shadow_status(
         }
 
     base["model_id"] = card.get("model_id", "amr-ncbi-xgb-portable-v1")
-    req = _required_files(card)
+    req = _required_files(card, artifacts_dir=target_dir)
     missing = [name for name in req if not (target_dir / name).exists()]
     if missing:
         return {
@@ -289,14 +293,23 @@ def get_ncbi_shadow_status(
 def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
     global _SHADOW_CACHE, _SHADOW_CACHE_KEY
     card_path = artifacts_dir / MODEL_CARD_FILENAME
-    key = (str(artifacts_dir.resolve()), card_path.stat().st_mtime)
+    safe_json_path = artifacts_dir / SAFE_PREPROCESSOR_JSON_FILENAME
+    safe_mtime = safe_json_path.stat().st_mtime if safe_json_path.exists() else 0.0
+    key = (str(artifacts_dir.resolve()), card_path.stat().st_mtime + safe_mtime)
     if _SHADOW_CACHE is not None and _SHADOW_CACHE_KEY == key:
         return _SHADOW_CACHE
 
-    import joblib  # type: ignore[import-not-found]
     import xgboost as xgb  # type: ignore[import-not-found]
 
-    pre_bundle = joblib.load(artifacts_dir / PREPROCESSOR_FILENAME)
+    if safe_json_path.exists():
+        pre_bundle: dict[str, Any] = {
+            "safe_json": json.loads(safe_json_path.read_text(encoding="utf-8"))
+        }
+    else:
+        import joblib  # type: ignore[import-not-found]
+
+        pre_bundle = joblib.load(artifacts_dir / PREPROCESSOR_FILENAME)
+
     mdr_file = str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
     mdr_model = xgb.XGBClassifier()
     mdr_model.load_model(str(artifacts_dir / mdr_file))
@@ -326,6 +339,26 @@ def _encode_features(pre_bundle: dict[str, Any], frame: Any, features: dict[str,
     `[ohe.transform(frame[cat_cols]), collection_year]`, imputing NaNs with `col_medians`.
     Falls back to `mdr_preprocessor` if loading a legacy packaged bundle.
     """
+    if "safe_json" in pre_bundle:
+        spec = pre_bundle["safe_json"]
+        cat_cols = list(
+            spec.get("cat_cols")
+            or ["taxgroup", "sector", "epi_type", "spec_grp", "host_grp"]
+        )
+        categories = spec.get("categories") or []
+        row_vec: list[float] = []
+        for col, cats in zip(cat_cols, categories):
+            val = str(features.get(col, ""))
+            for cat in cats:
+                row_vec.append(1.0 if val == str(cat) else 0.0)
+        row_vec.append(float(features["collection_year"]))
+        col_medians = spec.get("col_medians") or []
+        if len(col_medians) == len(row_vec):
+            row_vec = [
+                float(col_medians[i]) if v != v else v for i, v in enumerate(row_vec)
+            ]
+        return [row_vec]
+
     if "ohe" in pre_bundle:
         import numpy as np  # type: ignore[import-not-found]
 
@@ -352,8 +385,8 @@ def _encode_features(pre_bundle: dict[str, Any], frame: Any, features: dict[str,
         return pre_bundle["mdr_preprocessor"].transform(frame)
 
     raise KeyError(
-        "Unsupported preprocessor bundle schema: expected 'ohe' (with 'cat_cols', "
-        "'col_medians', 'iso_forest') or legacy 'mdr_preprocessor'."
+        "Unsupported preprocessor bundle schema: expected 'safe_json', 'ohe' (with 'cat_cols', "
+        "'col_medians', 'iso_forest'), or legacy 'mdr_preprocessor'."
     )
 
 
@@ -384,19 +417,26 @@ def predict_ncbi_shadow(
         }
 
     try:
-        import pandas as pd  # type: ignore[import-not-found]
-
         card = _load_card(target_dir)
         assert card is not None
         bundle = _load_bundle(target_dir, card)
         features = map_payload_to_ncbi_features(payload)
-        frame = pd.DataFrame([features])
 
         pre_bundle = bundle["pre_bundle"]
+        using_safe_json = "safe_json" in pre_bundle
+        frame: Any = None
+        if not using_safe_json:
+            import pandas as pd  # type: ignore[import-not-found]
+
+            frame = pd.DataFrame([features])
+
         x_shared = _encode_features(pre_bundle, frame, features)
         p_mdr = float(bundle["mdr_model"].predict_proba(x_shared)[0, 1])
 
-        q_90 = float(pre_bundle.get("conformal_q90", card.get("conformal_90", {}).get("q_90", 0.759)))
+        default_q90 = float(card.get("conformal_90", {}).get("q_90", 0.759))
+        q_90 = float(
+            pre_bundle.get("safe_json", {}).get("conformal_q90", pre_bundle.get("conformal_q90", default_q90))
+        )
         conformal_set: list[str] = []
         if p_mdr <= q_90:
             conformal_set.append("Non-MDR")
@@ -409,7 +449,7 @@ def predict_ncbi_shadow(
         wisca_raw: dict[str, float] = {}
         wisca_pres = pre_bundle.get("wisca_preprocessors", {})
         for drug, model in bundle["wisca_models"].items():
-            if "ohe" in pre_bundle:
+            if using_safe_json or "ohe" in pre_bundle:
                 xd = x_shared
             else:
                 pre_d = wisca_pres.get(drug)
@@ -429,6 +469,7 @@ def predict_ncbi_shadow(
                 "deployment_mode", "shadow_only_requires_local_clinical_recalibration"
             ),
             "sha256_verified": True,
+            "safe_json_encoder": using_safe_json,
             "features_used": features,
             "mdr_probability": round(p_mdr, 3),
             "conformal_set_90": conformal_set,

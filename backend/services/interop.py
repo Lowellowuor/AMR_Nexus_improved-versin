@@ -95,7 +95,11 @@ def parse_whonet_text(conn: sqlite3.Connection, raw_text: str) -> list[dict[str,
         pathogen = _resolve_glass(glass_map, "pathogen", WHONET_ORG_MAP.get(org_raw.lower(), org_raw))
         spec_raw = norm.get("SPEC_TYPE") or "bl"
         specimen = _resolve_glass(glass_map, "specimen", WHONET_SPEC_MAP.get(spec_raw.lower(), spec_raw))
-        county = norm.get("COUNTY") or norm.get("COUNTRY_A") or "Nairobi"
+        county = norm.get("COUNTY") or norm.get("COUNTRY_A") or ""
+        if not county:
+            raise ValueError(
+                f"WHONET row for patient '{patient_id}' is missing required COUNTY column."
+            )
         facility = norm.get("INSTITUTION") or norm.get("LABORATORY") or f"{county} WHONET Lab"
         ward = norm.get("WARD") or norm.get("DEPARTMENT") or ""
         origin = "hospital" if (norm.get("ORIGIN", "").lower() in {"ho", "hosp", "hospital"} or ward) else "community"
@@ -203,9 +207,13 @@ def parse_fhir_bundle(bundle: dict[str, Any], conn: sqlite3.Connection | None = 
                     observations.append(c)
 
     header_meta = reports[0] if reports else (observations[0] if observations else {})
-    subject_ref = str((header_meta.get("subject") or {}).get("reference") or "pt_fhir_001")
-    patient_hash = subject_ref.split("/")[-1].strip() or "pt_fhir_001"
-    county = str((header_meta.get("meta") or {}).get("county") or bundle.get("county") or "Nairobi")
+    subject_ref = str((header_meta.get("subject") or {}).get("reference") or "").strip()
+    patient_hash = subject_ref.split("/")[-1].strip() if subject_ref else ""
+    if not patient_hash:
+        raise ValueError("FHIR payload is missing required subject.reference for patient identity.")
+    county = str((header_meta.get("meta") or {}).get("county") or bundle.get("county") or "").strip()
+    if not county:
+        raise ValueError("FHIR payload is missing required county metadata (meta.county or bundle.county).")
     facility = str((header_meta.get("performer") or [{}])[0].get("display") or f"{county} HL7 FHIR Lab")
     effective = str(header_meta.get("effectiveDateTime") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))[:10]
 

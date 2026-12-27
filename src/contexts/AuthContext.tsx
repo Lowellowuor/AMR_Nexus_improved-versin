@@ -187,6 +187,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await apiClient.post(API_ENDPOINTS.auth.changePassword, payload);
   }, []);
 
+  // Auto-lock shared clinical/lab workstations after 15 minutes of inactivity
+  useEffect(() => {
+    if (!token || !user) return;
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    let timer = window.setTimeout(() => {
+      tokenRef.current = null;
+      setToken(null);
+      setUser(null);
+      queryClient.clear();
+      void clearOfflineQueue();
+      setSessionMessage('Session locked after 15 minutes of inactivity. Please sign in again.');
+      navigate('/login', { replace: true });
+    }, IDLE_LIMIT_MS);
+
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        tokenRef.current = null;
+        setToken(null);
+        setUser(null);
+        queryClient.clear();
+        void clearOfflineQueue();
+        setSessionMessage('Session locked after 15 minutes of inactivity. Please sign in again.');
+        navigate('/login', { replace: true });
+      }, IDLE_LIMIT_MS);
+    };
+
+    const events: Array<keyof WindowEventMap> = ['mousedown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [token, user, navigate]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
