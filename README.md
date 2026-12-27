@@ -185,6 +185,8 @@ npm start
 | `AMR_SMTP_USER` / `AMR_SMTP_PASSWORD` | `""` | Optional SMTP credentials |
 | `AMR_SMTP_FROM` | `noreply@amrnexus.health.go.ke` | Sender address for outbound alert emails |
 | `AMR_SMTP_TLS` | `true` | Enable SMTP `STARTTLS` |
+| `AMR_NCBI_SHADOW_MODE` | `false` | Optional read-only shadow evaluation of `amr-ncbi-xgb-portable-v1` (requires `xgboost==3.4.1`, `scikit-learn==1.6.1`, `pandas==2.2.3`, `joblib`, `numpy`) |
+| `AMR_NCBI_ARTIFACTS_DIR` | `ml/artifacts/ncbi_v1` | Override directory for the 8 SHA-256-verified NCBI shadow-mode artifacts |
 
 ---
 
@@ -244,6 +246,7 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │   │   ├── train_model.py        # Grouped-temporal pipeline, 6x WISCA, IPW, EB facility cal & Conformal
 │   │   ├── predictor.py          # XGBoost/WISCA inference, Conformal sets, syndrome thresholds & fallback
 │   │   ├── model_artifact.json   # Active champion v4.1 XGBoost + WISCA + Conformal + IF artifact
+│   │   ├── ncbi_shadow.py        # Optional SHA-256-verified NCBI baseline shadow-mode wrapper
 │   │   └── registry.json         # Model lineage registry
 │   └── services/
 │       ├── analytics.py          # County/pathogen hydration, Multivariate Ridge EWS & WISCA guidance
@@ -255,7 +258,8 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │       ├── standards.py          # Standards registry, Magiorakos/BPPL classifier & biostatistics
 │       └── validation.py         # Typed JSON payload validators & InputValidationError
 │   └── tests/
-│       └── test_api_and_clinical.py  # Isolated backend integration, RBAC, CORS & clinical tests
+│       ├── test_api_and_clinical.py  # Isolated backend integration, RBAC, CORS & clinical tests
+│       └── test_ncbi_shadow.py       # NCBI shadow-mode schema, safety-gate & SHA-256 tests
 ├── docs/
 │   ├── ARCHITECTURE.md           # Decoupled runtime, SQLite WAL, clinical standards & ML architecture
 │   ├── API_REFERENCE.md          # Complete REST API, CORS & RBAC endpoint catalog
@@ -292,6 +296,7 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 - [**REST API, CORS & RBAC Reference (`docs/API_REFERENCE.md`)**](docs/API_REFERENCE.md)
 - [**Production Deployment, Backups & Security (`docs/DEPLOYMENT_AND_SECURITY.md`)**](docs/DEPLOYMENT_AND_SECURITY.md)
 - [**Public Unauthenticated Contract (`docs/ASSUMED_API_CONTRACT.md`)**](docs/ASSUMED_API_CONTRACT.md)
+- [**NCBI Portable ML Baseline Report (`docs/reports/ML_BASELINE_REPORT_NCBI_V1.md`)**](docs/reports/ML_BASELINE_REPORT_NCBI_V1.md)
 - [**Image Credits & Asset Guide (`docs/IMAGE_CREDITS.md`)**](docs/IMAGE_CREDITS.md)
 
 ---

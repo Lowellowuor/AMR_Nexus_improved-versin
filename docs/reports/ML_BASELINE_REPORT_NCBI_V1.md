@@ -60,12 +60,12 @@ Public genomic repositories disproportionately accept outbreak investigations, c
 
 The portable model (`amr-ncbi-xgb-portable-v1`) uses only pre-AST isolate metadata available prior to laboratory susceptibility readout:
 
-- `taxgroup`: Pathogen group (6 categories)
-- `sector`: Broad surveillance sector (`human_clinical`, `animal`, `food`, `environment`, `other_unknown`)
-- `epi_type`: Normalized epidemiological type
-- `spec_grp`: Grouped isolation source (e.g., `blood`, `urine`, `stool_gi`, `respiratory`, `wound_skin`, `csf`, `food`, `environmental`)
-- `host_grp`: Grouped host (`human`, `poultry`, `cattle`, `swine`, `other_animal`, `unknown`)
-- `collection_year`: Numeric collection year clipped to `[2000, 2026]`
+- `taxgroup`: Pathogen group (6 categories: `Acinetobacter baumannii`, `E.coli and Shigella`, `Klebsiella pneumoniae`, `Pseudomonas aeruginosa`, `Salmonella enterica`, `Staphylococcus aureus`)
+- `sector`: Broad surveillance sector (`Animal`, `Environment`, `Human`)
+- `epi_type`: Normalized epidemiological type (`clinical`, `environmental/other`, `unknown`)
+- `spec_grp`: Grouped isolation source (`blood`, `dairy`, `environment`, `meat_poultry`, `other`, `respiratory`, `stool_gut`, `urine`, `wound_swab`)
+- `host_grp`: Grouped host (`cattle`, `human`, `other_or_unknown`, `poultry`, `swine`)
+- `collection_year`: Numeric collection year clipped to `[2000, 2026]` (column 27 alongside 26 one-hot columns)
 
 ### Excluded Post-AST and Bedside Features
 
