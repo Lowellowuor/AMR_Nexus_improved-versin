@@ -3,7 +3,13 @@
   "model_scope": "surveillance_metadata_baseline",
   "deployment_mode": "shadow_only_requires_local_clinical_recalibration",
   "clinical_ready": false,
-  "trained_at": "2026-12-27T19:25:51.278647+00:00",
+  "trained_at": "2026-12-27T19:55:41.644035+00:00",
+  "environment": {
+    "python": "3.13.18",
+    "xgboost": "3.4.1",
+    "sklearn": "1.6.1",
+    "pandas": "2.2.3"
+  },
   "data_source": "Google BigQuery ncbi-pathogen-detect.pdbrowser.isolates (AST_phenotypes)",
   "cohort_size": 13345,
   "mdr_prevalence_pct": 30.7,
@@ -20,14 +26,72 @@
     "collection_year"
   ],
   "forbidden_post_ast_fields_used": false,
-  "artifact_file": "amr_ncbi_mdr_portable.ubj",
-  "artifact_sha256": "76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0",
+  "cv_metrics_with_country": {
+    "auroc_mean": 0.855,
+    "auroc_std": 0.007,
+    "auprc_mean": 0.772,
+    "brier_mean": 0.1283,
+    "ece_mean": 0.0231
+  },
   "cv_metrics_portable": {
     "auroc_mean": 0.842,
     "auroc_std": 0.007,
+    "auprc_mean": 0.746,
     "brier_mean": 0.1339,
     "ece_mean": 0.0243
   },
+  "temporal_holdout_portable": {
+    "n_test": 2671,
+    "train_mdr_pct": 28.7,
+    "test_mdr_pct": 38.6,
+    "auroc": 0.705,
+    "brier": 0.2442,
+    "ece": 0.1881
+  },
+  "per_pathogen_oof_portable": [
+    {
+      "taxgroup": "Acinetobacter baumannii",
+      "n": 569,
+      "mdr_pct": 86.1,
+      "auroc": 0.669,
+      "ece": 0.0218
+    },
+    {
+      "taxgroup": "E.coli and Shigella",
+      "n": 5362,
+      "mdr_pct": 29.1,
+      "auroc": 0.838,
+      "ece": 0.0323
+    },
+    {
+      "taxgroup": "Klebsiella pneumoniae",
+      "n": 940,
+      "mdr_pct": 76.4,
+      "auroc": 0.84,
+      "ece": 0.0535
+    },
+    {
+      "taxgroup": "Pseudomonas aeruginosa",
+      "n": 432,
+      "mdr_pct": 67.1,
+      "auroc": 0.769,
+      "ece": 0.1283
+    },
+    {
+      "taxgroup": "Salmonella enterica",
+      "n": 4968,
+      "mdr_pct": 18.9,
+      "auroc": 0.62,
+      "ece": 0.0135
+    },
+    {
+      "taxgroup": "Staphylococcus aureus",
+      "n": 1074,
+      "mdr_pct": 8.8,
+      "auroc": 0.688,
+      "ece": 0.0042
+    }
+  ],
   "conformal_90": {
     "q_90": 0.759,
     "oof_abstention_rate_pct": 22.8
@@ -37,9 +101,14 @@
       "antibiotic": "Ceftriaxone",
       "n": 9579,
       "pct_susceptible": 74.4,
-      "cv_auroc": 0.877,
-      "cv_brier": 0.1036,
-      "cv_ece": 0.0128,
+      "cv_auroc": 0.875,
+      "cv_brier": 0.1041,
+      "cv_ece": 0.0169,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.896,
+        "Klebsiella pneumoniae": 0.559,
+        "Acinetobacter baumannii": 0.609
+      },
       "artifact": "wisca_ceftriaxone.ubj"
     },
     {
@@ -47,17 +116,29 @@
       "n": 11232,
       "pct_susceptible": 75.7,
       "cv_auroc": 0.903,
-      "cv_brier": 0.1015,
-      "cv_ece": 0.0221,
+      "cv_brier": 0.1014,
+      "cv_ece": 0.0192,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.875,
+        "Klebsiella pneumoniae": 0.696,
+        "Acinetobacter baumannii": 0.622,
+        "Pseudomonas aeruginosa": 0.71
+      },
       "artifact": "wisca_ciprofloxacin.ubj"
     },
     {
       "antibiotic": "Gentamicin",
       "n": 11640,
       "pct_susceptible": 78.1,
-      "cv_auroc": 0.779,
-      "cv_brier": 0.1299,
-      "cv_ece": 0.0109,
+      "cv_auroc": 0.781,
+      "cv_brier": 0.1298,
+      "cv_ece": 0.0111,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.684,
+        "Klebsiella pneumoniae": 0.643,
+        "Acinetobacter baumannii": 0.682,
+        "Pseudomonas aeruginosa": 0.724
+      },
       "artifact": "wisca_gentamicin.ubj"
     },
     {
@@ -65,33 +146,62 @@
       "n": 5033,
       "pct_susceptible": 87.4,
       "cv_auroc": 0.916,
-      "cv_brier": 0.0736,
-      "cv_ece": 0.009,
+      "cv_brier": 0.0734,
+      "cv_ece": 0.0079,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.816,
+        "Klebsiella pneumoniae": 0.661,
+        "Acinetobacter baumannii": 0.695,
+        "Pseudomonas aeruginosa": 0.658
+      },
       "artifact": "wisca_amikacin.ubj"
     },
     {
       "antibiotic": "Meropenem",
       "n": 7192,
       "pct_susceptible": 87.7,
-      "cv_auroc": 0.967,
-      "cv_brier": 0.0472,
-      "cv_ece": 0.0125,
+      "cv_auroc": 0.968,
+      "cv_brier": 0.0467,
+      "cv_ece": 0.0114,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.946,
+        "Klebsiella pneumoniae": 0.745,
+        "Acinetobacter baumannii": 0.78,
+        "Pseudomonas aeruginosa": 0.621
+      },
       "artifact": "wisca_meropenem.ubj"
     },
     {
       "antibiotic": "Piperacillin-Tazobactam",
       "n": 2541,
       "pct_susceptible": 65.7,
-      "cv_auroc": 0.912,
-      "cv_brier": 0.1077,
-      "cv_ece": 0.0198,
+      "cv_auroc": 0.91,
+      "cv_brier": 0.1075,
+      "cv_ece": 0.0161,
+      "within_species_auroc": {
+        "E.coli and Shigella": 0.825,
+        "Klebsiella pneumoniae": 0.676,
+        "Acinetobacter baumannii": 0.457,
+        "Pseudomonas aeruginosa": 0.634
+      },
       "artifact": "wisca_piperacillin_tazobactam.ubj"
     }
   ],
+  "checksums_sha256": {
+    "amr_ncbi_mdr_portable.ubj": "76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0",
+    "amr_ncbi_preprocessors.joblib": "0a9b2e08e15141e977ecbcdc2eaf2681d35608a6817881d476d0b7f6c03de448",
+    "wisca_ceftriaxone.ubj": "772368304c6179d1a8ab9289437de4c30d59ac5aac705dde0570d5d6017e6f77",
+    "wisca_ciprofloxacin.ubj": "6b24b743415f8c1da8057066a23a7d930da6f79135dc6a05488350d9ddee3943",
+    "wisca_gentamicin.ubj": "5d0f8fc11cf31d1f66ad6358fe601e596baf2d084b5b787f33dff17866553619",
+    "wisca_amikacin.ubj": "d63dc356c0e24bc174ecdb3af107c9cb5b8a7424840e8e3df40bf0167ae0f9b5",
+    "wisca_meropenem.ubj": "d09f5debd5189e6f1a764a59dc3b103d86b95ad22a7835c26276b235686f6f95",
+    "wisca_piperacillin_tazobactam.ubj": "cdede60a60458d1d2819b8dd3478c4120bf78b19ff0227e735624e64ae0da3a0"
+  },
   "known_limitations": [
     "Missing bedside patient covariates (age, prior antibiotic exposure/days, ICU ward, hospital origin >48h).",
-    "African NCBI submissions show severe MDR selection bias (90.0% MDR vs 29.0% non-Africa).",
+    "African NCBI submissions show severe MDR selection bias vs global baseline.",
     "Provisional MDR definition (>=3 non-susceptible classes); verify against formal Magiorakos tables.",
+    "Within-species WISCA AUROC differs from pooled AUROC due to organism-level baseline separation.",
     "Decision support / surveillance baseline only. Not for standalone clinical dosing."
   ]
 }
