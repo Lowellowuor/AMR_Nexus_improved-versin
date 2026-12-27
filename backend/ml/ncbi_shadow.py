@@ -102,32 +102,43 @@ def _resolve_specimen(raw: str) -> str:
         return "blood"
     if any(k in s for k in ("urine", "uro")):
         return "urine"
-    if any(k in s for k in ("stool", "feces", "faec", "rectal", "cecal")):
-        return "stool_gi"
+    if any(k in s for k in ("stool", "feces", "faec", "rectal", "cecal", "gut")):
+        return "stool_gut"
     if any(k in s for k in ("sputum", "resp", "lung", "trach", "bronch", "nasal", "throat")):
         return "respiratory"
     if any(k in s for k in ("wound", "abscess", "pus", "skin", "swab", "tissue")):
-        return "wound_skin"
-    if any(k in s for k in ("csf", "cerebrospinal")):
-        return "csf"
+        return "wound_swab"
+    if any(k in s for k in ("dairy", "milk", "cheese")):
+        return "dairy"
+    if any(k in s for k in ("meat", "poultry", "chicken", "beef", "pork", "carcass")):
+        return "meat_poultry"
     if any(k in s for k in ("water", "sewage", "soil", "env", "wastewater")):
-        return "environmental"
-    if any(k in s for k in ("meat", "poultry", "milk", "food", "chicken", "beef", "pork")):
-        return "food"
-    return "other_unknown"
+        return "environment"
+    return "other"
 
 
 def _resolve_sector(raw_sector: str, spec_grp: str) -> str:
     s = raw_sector.strip().lower()
-    if "env" in s or spec_grp == "environmental":
+    if "env" in s or spec_grp == "environment":
         return "Environment"
-    if "food" in s or spec_grp == "food":
-        return "Food"
-    if "animal" in s or "vet" in s:
+    if "animal" in s or "vet" in s or "food" in s or spec_grp in {"dairy", "meat_poultry"}:
         return "Animal"
     if "human" in s or "clinical" in s or not s:
         return "Human"
-    return "other_unknown"
+    return "Human"
+
+
+def _resolve_host(raw_host: str, sector: str) -> str:
+    s = raw_host.strip().lower()
+    if any(k in s for k in ("cattle", "bovine", "cow", "dairy")):
+        return "cattle"
+    if any(k in s for k in ("poultry", "chicken", "turkey", "broiler", "avian")):
+        return "poultry"
+    if any(k in s for k in ("swine", "pig", "porcine", "pork")):
+        return "swine"
+    if "human" in s or (not s and sector == "Human"):
+        return "human"
+    return "other_or_unknown"
 
 
 def _resolve_year(raw_date: Any) -> float:
@@ -147,18 +158,13 @@ def map_payload_to_ncbi_features(payload: dict[str, Any]) -> dict[str, Any]:
     raw_epi = str(payload.get("epi_type") or payload.get("infection_origin") or "").strip().lower()
     if sector == "Human" or raw_epi in {"clinical", "hospital", "community"}:
         epi_type = "clinical"
-    elif sector in {"Environment", "Food"}:
+    elif sector in {"Environment", "Animal"}:
         epi_type = "environmental/other"
     else:
         epi_type = "unknown"
 
-    host_raw = str(payload.get("host_grp") or payload.get("host") or "").strip().lower()
-    if host_raw:
-        host_grp = host_raw
-    elif sector == "Human":
-        host_grp = "human"
-    else:
-        host_grp = "other_or_unknown"
+    host_raw = str(payload.get("host_grp") or payload.get("host") or "")
+    host_grp = _resolve_host(host_raw, sector)
 
     return {
         "taxgroup": taxgroup,
@@ -287,6 +293,43 @@ def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
     return _SHADOW_CACHE
 
 
+def _encode_features(pre_bundle: dict[str, Any], frame: Any, features: dict[str, Any]) -> Any:
+    """
+    Build the 27-column feature matrix expected by the real Colab `.ubj` models:
+    `[ohe.transform(frame[cat_cols]), collection_year]`, imputing NaNs with `col_medians`.
+    Falls back to `mdr_preprocessor` if loading a legacy packaged bundle.
+    """
+    if "ohe" in pre_bundle:
+        import numpy as np  # type: ignore[import-not-found]
+
+        cat_cols = list(
+            pre_bundle.get("cat_cols")
+            or ["taxgroup", "sector", "epi_type", "spec_grp", "host_grp"]
+        )
+        ohe = pre_bundle["ohe"]
+        cat_mat = ohe.transform(frame[cat_cols])
+        if hasattr(cat_mat, "toarray"):
+            cat_mat = cat_mat.toarray()
+        year_val = float(features["collection_year"])
+        x_mat = np.hstack([np.asarray(cat_mat, dtype=float), np.array([[year_val]], dtype=float)])
+        col_medians = pre_bundle.get("col_medians")
+        if col_medians is not None:
+            med = np.asarray(col_medians, dtype=float)
+            if med.shape[0] == x_mat.shape[1]:
+                mask = np.isnan(x_mat)
+                if np.any(mask):
+                    x_mat = np.where(mask, med.reshape(1, -1), x_mat)
+        return x_mat
+
+    if "mdr_preprocessor" in pre_bundle:
+        return pre_bundle["mdr_preprocessor"].transform(frame)
+
+    raise KeyError(
+        "Unsupported preprocessor bundle schema: expected 'ohe' (with 'cat_cols', "
+        "'col_medians', 'iso_forest') or legacy 'mdr_preprocessor'."
+    )
+
+
 def predict_ncbi_shadow(
     payload: dict[str, Any],
     *,
@@ -323,8 +366,8 @@ def predict_ncbi_shadow(
         frame = pd.DataFrame([features])
 
         pre_bundle = bundle["pre_bundle"]
-        x_mdr = pre_bundle["mdr_preprocessor"].transform(frame)
-        p_mdr = float(bundle["mdr_model"].predict_proba(x_mdr)[0, 1])
+        x_shared = _encode_features(pre_bundle, frame, features)
+        p_mdr = float(bundle["mdr_model"].predict_proba(x_shared)[0, 1])
 
         q_90 = float(pre_bundle.get("conformal_q90", card.get("conformal_90", {}).get("q_90", 0.759)))
         conformal_set: list[str] = []
@@ -333,16 +376,19 @@ def predict_ncbi_shadow(
         if (1.0 - p_mdr) <= q_90:
             conformal_set.append("MDR")
 
-        ood_model = pre_bundle.get("ood_model")
-        ood_warn = bool(ood_model.predict(x_mdr)[0] == -1) if ood_model is not None else False
+        ood_model = pre_bundle.get("iso_forest") or pre_bundle.get("ood_model")
+        ood_warn = bool(ood_model.predict(x_shared)[0] == -1) if ood_model is not None else False
 
         wisca_raw: dict[str, float] = {}
         wisca_pres = pre_bundle.get("wisca_preprocessors", {})
         for drug, model in bundle["wisca_models"].items():
-            pre_d = wisca_pres.get(drug)
-            if pre_d is None:
-                continue
-            xd = pre_d.transform(frame)
+            if "ohe" in pre_bundle:
+                xd = x_shared
+            else:
+                pre_d = wisca_pres.get(drug)
+                if pre_d is None:
+                    continue
+                xd = pre_d.transform(frame)
             p_s = float(model.predict_proba(xd)[0, 1])
             wisca_raw[drug] = round(p_s * 100.0, 1)
 

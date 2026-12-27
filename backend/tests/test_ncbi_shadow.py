@@ -79,6 +79,53 @@ class NcbiShadowModeTests(unittest.TestCase):
         self.assertEqual(kp_scores["Ceftriaxone"], 8.0)
         self.assertEqual(kp_flags["Ceftriaxone"]["status"], "caution_low_auroc")
 
+    def test_colab_vocabulary_mapping_and_schema_guard(self) -> None:
+        from backend.ml.ncbi_shadow import _encode_features
+
+        poultry_feats = map_payload_to_ncbi_features({
+            "pathogen": "Salmonella enterica",
+            "specimen_type": "chicken meat",
+            "host": "broiler",
+            "collection_year": 2024,
+        })
+        self.assertEqual(poultry_feats["spec_grp"], "meat_poultry")
+        self.assertEqual(poultry_feats["sector"], "Animal")
+        self.assertEqual(poultry_feats["epi_type"], "environmental/other")
+        self.assertEqual(poultry_feats["host_grp"], "poultry")
+
+        stool_feats = map_payload_to_ncbi_features({
+            "pathogen": "E. coli",
+            "specimen_type": "stool",
+            "sector": "Human",
+        })
+        self.assertEqual(stool_feats["spec_grp"], "stool_gut")
+        self.assertEqual(stool_feats["host_grp"], "human")
+
+        wound_feats = map_payload_to_ncbi_features({
+            "pathogen": "Staph aureus",
+            "specimen_type": "wound swab",
+            "sector": "Human",
+        })
+        self.assertEqual(wound_feats["spec_grp"], "wound_swab")
+
+        dairy_feats = map_payload_to_ncbi_features({
+            "pathogen": "Salmonella",
+            "specimen_type": "raw milk",
+            "host": "bovine",
+        })
+        self.assertEqual(dairy_feats["spec_grp"], "dairy")
+        self.assertEqual(dairy_feats["host_grp"], "cattle")
+
+        with self.assertRaises(KeyError):
+            _encode_features({}, {}, stool_feats)
+
+        # Verify legacy mdr_preprocessor fallback still works.
+        class _FakePre:
+            def transform(self, frame: object) -> list[list[float]]:
+                return [[0.0] * 27]
+
+        self.assertEqual(len(_encode_features({"mdr_preprocessor": _FakePre()}, {}, stool_feats)[0]), 27)
+
 
 if __name__ == "__main__":
     unittest.main()
