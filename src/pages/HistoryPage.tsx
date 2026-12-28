@@ -47,6 +47,11 @@ export function HistoryPage() {
   const [confirmOutcomeOpen, setConfirmOutcomeOpen] = useState(false);
   const [confirmedMdrInput, setConfirmedMdrInput] = useState<'true' | 'false'>('true');
   const [outcomeNotes, setOutcomeNotes] = useState('');
+  const [conflictInfo, setConflictInfo] = useState<{
+    message: string;
+    currentLabStatus?: string;
+    currentConfirmedAt?: string | null;
+  } | null>(null);
 
   const debouncedSearch = useDebounce(search, 200);
 
@@ -227,12 +232,27 @@ export function HistoryPage() {
   ];
 
   const confirmOutcomeMutation = useMutation({
-    mutationFn: ({ id, confirmedMdr, notes }: { id: string; confirmedMdr: boolean; notes: string }) =>
+    mutationFn: ({
+      id,
+      confirmedMdr,
+      notes,
+      expectedLabStatus,
+      expectedConfirmedAt,
+    }: {
+      id: string;
+      confirmedMdr: boolean;
+      notes: string;
+      expectedLabStatus: string;
+      expectedConfirmedAt: string;
+    }) =>
       apiClient.post<PredictionRecord>(API_ENDPOINTS.predictions.outcome(id), {
         confirmed_mdr: confirmedMdr,
         outcome_notes: notes,
+        expected_lab_status: expectedLabStatus,
+        expected_confirmed_at: expectedConfirmedAt,
       }),
     onSuccess: () => {
+      setConflictInfo(null);
       setConfirmOutcomeOpen(false);
       void rqClient.invalidateQueries({ queryKey: queryKeys.predictions.all });
       void rqClient.invalidateQueries({ queryKey: queryKeys.labQueue.all });
@@ -241,6 +261,25 @@ export function HistoryPage() {
       pushToast({ title: 'Laboratory outcome confirmed and logged', tone: 'success' });
     },
     onError: (err) => {
+      if (isApiError(err) && (err.status === 409 || err.code === 'CONFLICT_STALE_RECORD')) {
+        const raw =
+          err.raw && typeof err.raw === 'object'
+            ? (err.raw as {
+                current_lab_status?: string;
+                current_confirmed_at?: string | null;
+              })
+            : undefined;
+        setConflictInfo({
+          message: err.message,
+          currentLabStatus: raw?.current_lab_status,
+          currentConfirmedAt: raw?.current_confirmed_at,
+        });
+        pushToast({
+          title: 'This record was updated by another user. Refresh before confirming.',
+          tone: 'warning',
+        });
+        return;
+      }
       pushToast({
         title: isApiError(err) ? err.message : 'Unable to confirm laboratory outcome.',
         tone: 'error',
@@ -266,11 +305,20 @@ export function HistoryPage() {
 
   const handleConfirmOutcome = () => {
     if (!selectedRecord) return;
+    setConflictInfo(null);
     confirmOutcomeMutation.mutate({
       id: selectedRecord.id,
       confirmedMdr: confirmedMdrInput === 'true',
       notes: outcomeNotes,
+      expectedLabStatus: selectedRecord.lab_status,
+      expectedConfirmedAt: selectedRecord.confirmed_at ?? '',
     });
+  };
+
+  const handleRefreshAfterConflict = async () => {
+    await predictionsQuery.refetch();
+    setConflictInfo(null);
+    pushToast({ title: 'Record refreshed from server', tone: 'info' });
   };
 
   const handleSendToLab = () => {
@@ -652,21 +700,59 @@ export function HistoryPage() {
       {/* Audited Outcome Confirmation Modal */}
       <Modal
         isOpen={confirmOutcomeOpen}
-        onClose={() => setConfirmOutcomeOpen(false)}
+        onClose={() => {
+          setConfirmOutcomeOpen(false);
+          setConflictInfo(null);
+        }}
         title="Confirm laboratory outcome"
         description="This action updates model performance statistics and is recorded in the security audit log."
         footer={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setConfirmOutcomeOpen(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setConfirmOutcomeOpen(false);
+                setConflictInfo(null);
+              }}
+            >
               Cancel
             </Button>
-            <Button variant="primary" size="sm" onClick={handleConfirmOutcome}>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={confirmOutcomeMutation.isPending}
+              onClick={handleConfirmOutcome}
+            >
               Confirm outcome
             </Button>
           </>
         }
       >
         <div className="space-y-4 text-xs">
+          {conflictInfo && (
+            <div
+              role="alert"
+              className="p-3 rounded-[var(--radius-card)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] space-y-2"
+            >
+              <p className="font-semibold">Record changed on server (HTTP 409 conflict)</p>
+              <p>{conflictInfo.message}</p>
+              {(conflictInfo.currentLabStatus || conflictInfo.currentConfirmedAt) && (
+                <p className="font-mono text-[11px]">
+                  Latest status: {conflictInfo.currentLabStatus ?? 'unknown'}
+                  {conflictInfo.currentConfirmedAt ? ` · Confirmed: ${conflictInfo.currentConfirmedAt}` : ''}
+                </p>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={predictionsQuery.isFetching}
+                onClick={() => void handleRefreshAfterConflict()}
+              >
+                Refresh record
+              </Button>
+            </div>
+          )}
           <div>
             <label htmlFor="confirmed-mdr" className="block font-medium text-[var(--text-secondary)]">
               Final laboratory MDR determination

@@ -1,6 +1,8 @@
 export interface ApiError {
   status: number;
   message: string;
+  code?: string;
+  raw?: unknown;
   details?: unknown;
   requestId?: string;
 }
@@ -46,7 +48,10 @@ function mapFriendlyMessage(status: number, serverMessage?: string): string {
   if (status === 404) {
     return 'The requested record or resource was not found.';
   }
-  if (status === 422) {
+  if (status === 409) {
+    return serverMessage || 'This record was modified by another user. Refresh and try again.';
+  }
+  if (status === 400 || status === 422) {
     return serverMessage || 'Some submitted fields are invalid. Please review and try again.';
   }
   if (status === 429) {
@@ -157,9 +162,24 @@ async function executeRequest<T>(path: string, options: RequestOptions = {}): Pr
           ? (parsedBody as { message: string }).message
           : undefined;
 
+    const errorCode =
+      typeof parsedBody === 'object' &&
+      parsedBody !== null &&
+      'code' in parsedBody &&
+      typeof (parsedBody as { code?: unknown }).code === 'string'
+        ? (parsedBody as { code: string }).code
+        : undefined;
+
     const apiError: ApiError = {
       status: response.status,
-      message: mapFriendlyMessage(response.status, response.status === 422 ? serverMessage : undefined),
+      message: mapFriendlyMessage(
+        response.status,
+        response.status === 400 || response.status === 409 || response.status === 422
+          ? serverMessage
+          : undefined
+      ),
+      code: errorCode,
+      raw: parsedBody,
       details: detailValue,
       requestId,
     };

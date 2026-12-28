@@ -11,6 +11,7 @@ import type {
   ForceChangePasswordRequest,
   LoginRequest,
   LoginResponse,
+  LoginResult,
 } from '@/src/types/auth';
 
 const SESSION_ENDED_MESSAGE = 'Your session ended. Please sign in again.';
@@ -22,7 +23,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   sessionMessage: string | null;
   clearSessionMessage: () => void;
-  login: (credentials: LoginRequest) => Promise<AuthUser>;
+  login: (credentials: LoginRequest) => Promise<LoginResult>;
   bootstrapAdmin: (payload: BootstrapAdminRequest) => Promise<AuthUser>;
   logout: () => void;
   logoutAll: () => Promise<void>;
@@ -85,6 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyLoginResponse = useCallback(async (response: LoginResponse): Promise<AuthUser> => {
+    if (!response.access_token) {
+      throw new Error('Authentication response did not include an access token.');
+    }
     tokenRef.current = response.access_token;
     setToken(response.access_token);
     queryClient.clear();
@@ -109,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (credentials: LoginRequest): Promise<AuthUser> => {
+    async (credentials: LoginRequest): Promise<LoginResult> => {
       setSessionMessage(null);
       setIsLoading(true);
       try {
@@ -118,7 +122,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           credentials,
           { skipAuthRedirect: true }
         );
-        return await applyLoginResponse(response);
+        if (response.mfa_required && !response.access_token) {
+          return {
+            mfaRequired: true,
+            message: response.detail || 'Enter your 6-digit authenticator code or recovery code.',
+          };
+        }
+        const authedUser = await applyLoginResponse(response);
+        return { mfaRequired: false, user: authedUser };
       } finally {
         setIsLoading(false);
       }

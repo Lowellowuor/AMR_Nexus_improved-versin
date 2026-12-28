@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertCircle, ArrowLeft, Check, KeyRound, Lock } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import collabIllustration from '@/src/assets/images/bento_clinical_collab_1797950710322.jpg';
@@ -53,6 +53,14 @@ export function LoginPage() {
   const location = useLocation();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
+  const [mfaChallenge, setMfaChallenge] = useState<{
+    email: string;
+    password: string;
+    message: string;
+  } | null>(null);
+  const [mfaMode, setMfaMode] = useState<'totp' | 'recovery'>('totp');
+  const [mfaCode, setMfaCode] = useState('');
+  const [isMfaSubmitting, setIsMfaSubmitting] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -106,8 +114,18 @@ export function LoginPage() {
     setSubmitError(null);
     clearSessionMessage();
     try {
-      const signedInUser = await login(values);
-      if (signedInUser.must_change_password) {
+      const result = await login(values);
+      if (result.mfaRequired) {
+        setMfaChallenge({
+          email: values.email,
+          password: values.password,
+          message: result.message,
+        });
+        setMfaMode('totp');
+        setMfaCode('');
+        return;
+      }
+      if (result.user.must_change_password) {
         navigate('/force-change-password', { replace: true });
       } else {
         navigate(fromPath, { replace: true });
@@ -122,6 +140,52 @@ export function LoginPage() {
       } else {
         setSubmitError('Unable to sign in right now. Please try again.');
       }
+    }
+  };
+
+  const onMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaChallenge) return;
+    const trimmed = mfaCode.trim();
+    if (!trimmed) {
+      setSubmitError(
+        mfaMode === 'totp'
+          ? 'Enter your 6-digit authenticator code.'
+          : 'Enter one of your single-use recovery codes.'
+      );
+      return;
+    }
+    setSubmitError(null);
+    setIsMfaSubmitting(true);
+    try {
+      const result = await login({
+        email: mfaChallenge.email,
+        password: mfaChallenge.password,
+        ...(mfaMode === 'totp' ? { totp_code: trimmed } : { recovery_code: trimmed }),
+      });
+      if (result.mfaRequired) {
+        setSubmitError('Enter a valid verification code to finish signing in.');
+        return;
+      }
+      setMfaChallenge(null);
+      setMfaCode('');
+      if (result.user.must_change_password) {
+        navigate('/force-change-password', { replace: true });
+      } else {
+        navigate(fromPath, { replace: true });
+      }
+    } catch (error) {
+      if (isApiError(error)) {
+        setSubmitError(
+          error.status === 401
+            ? 'Invalid or expired verification code. Please try again.'
+            : error.message
+        );
+      } else {
+        setSubmitError('Unable to verify your code right now. Please try again.');
+      }
+    } finally {
+      setIsMfaSubmitting(false);
     }
   };
 
@@ -331,86 +395,178 @@ export function LoginPage() {
                   </div>
                 ) : (
                   <div className="space-y-5">
-                    <div className="space-y-1.5">
-                      <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
-                        Authorized workspace
-                      </p>
-                      <h1 className="font-editorial text-2xl sm:text-[1.85rem] font-bold tracking-[-0.02em] text-[#241E1C]">
-                        Sign in to AMR Nexus
-                      </h1>
-                      <p className="font-editorial-body text-sm text-[#4B413A] leading-relaxed">
-                        Enter your Ministry of Health, county, hospital, or laboratory credentials.
-                      </p>
-                    </div>
+                    {mfaChallenge ? (
+                      <>
+                        <div className="flex items-start gap-3">
+                          <div className="h-10 w-10 rounded-full bg-white text-[#4E693F] flex items-center justify-center shrink-0">
+                            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
+                              Two-factor verification
+                            </p>
+                            <h1 className="font-editorial text-2xl font-bold tracking-[-0.02em] text-[#241E1C]">
+                              Verify your identity
+                            </h1>
+                            <p className="font-editorial-body text-xs sm:text-sm text-[#4B413A] leading-relaxed">
+                              {mfaChallenge.message}
+                            </p>
+                          </div>
+                        </div>
 
-                    {submitError && (
-                      <div
-                        role="alert"
-                        className="flex items-start gap-2.5 p-3.5 rounded-[16px] bg-[#FCE4E0] text-[#8F2A1A] text-xs font-medium"
-                      >
-                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{submitError}</span>
-                      </div>
+                        {submitError && (
+                          <div
+                            role="alert"
+                            className="flex items-start gap-2.5 p-3.5 rounded-[16px] bg-[#FCE4E0] text-[#8F2A1A] text-xs font-medium"
+                          >
+                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{submitError}</span>
+                          </div>
+                        )}
+
+                        <form onSubmit={(e) => void onMfaSubmit(e)} noValidate className="space-y-4">
+                          <div>
+                            <label
+                              htmlFor="login-mfa-code"
+                              className="block text-xs font-semibold text-[#3F3630]"
+                            >
+                              {mfaMode === 'totp'
+                                ? '6-digit authenticator code'
+                                : 'Single-use recovery code'}
+                            </label>
+                            <input
+                              id="login-mfa-code"
+                              type="text"
+                              autoFocus
+                              autoComplete="one-time-code"
+                              inputMode={mfaMode === 'totp' ? 'numeric' : 'text'}
+                              placeholder={mfaMode === 'totp' ? '123456' : 'XXXX-XXXX'}
+                              value={mfaCode}
+                              onChange={(e) => setMfaCode(e.target.value)}
+                              className="mt-1.5 w-full min-h-[46px] px-4 py-2.5 text-sm font-mono tracking-widest bg-white text-[#241E1C] placeholder:text-[#96897F] border border-[#D9CFC5] rounded-[14px] focus:border-[#4E693F] focus:outline-none transition-colors"
+                            />
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={isMfaSubmitting}
+                            className="w-full min-h-[48px] px-6 py-3 rounded-full bg-[#4E693F] hover:bg-[#3F5732] disabled:opacity-60 text-[#FAF6F2] text-sm font-semibold transition-colors cursor-pointer"
+                          >
+                            {isMfaSubmitting ? 'Verifying...' : 'Verify and sign in'}
+                          </button>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSubmitError(null);
+                                setMfaCode('');
+                                setMfaMode((prev) => (prev === 'totp' ? 'recovery' : 'totp'));
+                              }}
+                              className="font-semibold text-[#4E693F] hover:underline cursor-pointer"
+                            >
+                              {mfaMode === 'totp'
+                                ? 'Use a recovery code instead'
+                                : 'Use authenticator app code'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMfaChallenge(null);
+                                setMfaCode('');
+                                setSubmitError(null);
+                              }}
+                              className="text-[#5F554E] hover:text-[#241E1C] hover:underline cursor-pointer"
+                            >
+                              Back to sign in
+                            </button>
+                          </div>
+                        </form>
+                      </>
+                    ) : (
+                      <>
+                        <div className="space-y-1.5">
+                          <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[#4E693F]">
+                            Authorized workspace
+                          </p>
+                          <h1 className="font-editorial text-2xl sm:text-[1.85rem] font-bold tracking-[-0.02em] text-[#241E1C]">
+                            Sign in to AMR Nexus
+                          </h1>
+                          <p className="font-editorial-body text-sm text-[#4B413A] leading-relaxed">
+                            Enter your Ministry of Health, county, hospital, or laboratory credentials.
+                          </p>
+                        </div>
+
+                        {submitError && (
+                          <div
+                            role="alert"
+                            className="flex items-start gap-2.5 p-3.5 rounded-[16px] bg-[#FCE4E0] text-[#8F2A1A] text-xs font-medium"
+                          >
+                            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{submitError}</span>
+                          </div>
+                        )}
+
+                        <form onSubmit={handleLoginSubmit(onLoginSubmit)} noValidate className="space-y-4">
+                          <div>
+                            <label htmlFor="login-email" className="block text-xs font-semibold text-[#3F3630]">
+                              Work email
+                            </label>
+                            <input
+                              id="login-email"
+                              type="email"
+                              autoComplete="email"
+                              placeholder="name@health.go.ke"
+                              aria-invalid={Boolean(loginErrors.email)}
+                              {...registerLogin('email')}
+                              className="mt-1.5 w-full min-h-[46px] px-4 py-2.5 text-sm bg-white text-[#241E1C] placeholder:text-[#96897F] border border-[#D9CFC5] rounded-[14px] focus:border-[#4E693F] focus:outline-none transition-colors"
+                            />
+                            {loginErrors.email && (
+                              <p className="mt-1 text-xs text-[#A3301D]" role="alert">
+                                {loginErrors.email.message}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label htmlFor="login-password" className="block text-xs font-semibold text-[#3F3630]">
+                              Password
+                            </label>
+                            <input
+                              id="login-password"
+                              type="password"
+                              autoComplete="current-password"
+                              placeholder="Enter your password"
+                              aria-invalid={Boolean(loginErrors.password)}
+                              {...registerLogin('password')}
+                              className="mt-1.5 w-full min-h-[46px] px-4 py-2.5 text-sm bg-white text-[#241E1C] placeholder:text-[#96897F] border border-[#D9CFC5] rounded-[14px] focus:border-[#4E693F] focus:outline-none transition-colors"
+                            />
+                            {loginErrors.password && (
+                              <p className="mt-1 text-xs text-[#A3301D]" role="alert">
+                                {loginErrors.password.message}
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={isLoginSubmitting}
+                            className="w-full min-h-[48px] px-6 py-3 rounded-full bg-[#4E693F] hover:bg-[#3F5732] disabled:opacity-60 text-[#FAF6F2] text-sm font-semibold transition-colors cursor-pointer"
+                          >
+                            {isLoginSubmitting ? 'Signing in...' : 'Sign in'}
+                          </button>
+                        </form>
+
+                        <p className="font-editorial-body text-xs text-[#5F554E] leading-relaxed">
+                          Need an account or password reset? Contact your county AMR focal person or see
+                          the{' '}
+                          <Link to="/welcome/access" className="font-semibold text-[#4E693F] hover:underline">
+                            onboarding guide
+                          </Link>
+                          .
+                        </p>
+                      </>
                     )}
-
-                    <form onSubmit={handleLoginSubmit(onLoginSubmit)} noValidate className="space-y-4">
-                      <div>
-                        <label htmlFor="login-email" className="block text-xs font-semibold text-[#3F3630]">
-                          Work email
-                        </label>
-                        <input
-                          id="login-email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="name@health.go.ke"
-                          aria-invalid={Boolean(loginErrors.email)}
-                          {...registerLogin('email')}
-                          className="mt-1.5 w-full min-h-[46px] px-4 py-2.5 text-sm bg-white text-[#241E1C] placeholder:text-[#96897F] border border-[#D9CFC5] rounded-[14px] focus:border-[#4E693F] focus:outline-none transition-colors"
-                        />
-                        {loginErrors.email && (
-                          <p className="mt-1 text-xs text-[#A3301D]" role="alert">
-                            {loginErrors.email.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label htmlFor="login-password" className="block text-xs font-semibold text-[#3F3630]">
-                          Password
-                        </label>
-                        <input
-                          id="login-password"
-                          type="password"
-                          autoComplete="current-password"
-                          placeholder="Enter your password"
-                          aria-invalid={Boolean(loginErrors.password)}
-                          {...registerLogin('password')}
-                          className="mt-1.5 w-full min-h-[46px] px-4 py-2.5 text-sm bg-white text-[#241E1C] placeholder:text-[#96897F] border border-[#D9CFC5] rounded-[14px] focus:border-[#4E693F] focus:outline-none transition-colors"
-                        />
-                        {loginErrors.password && (
-                          <p className="mt-1 text-xs text-[#A3301D]" role="alert">
-                            {loginErrors.password.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={isLoginSubmitting}
-                        className="w-full min-h-[48px] px-6 py-3 rounded-full bg-[#4E693F] hover:bg-[#3F5732] disabled:opacity-60 text-[#FAF6F2] text-sm font-semibold transition-colors cursor-pointer"
-                      >
-                        {isLoginSubmitting ? 'Signing in...' : 'Sign in'}
-                      </button>
-                    </form>
-
-                    <p className="font-editorial-body text-xs text-[#5F554E] leading-relaxed">
-                      Need an account or password reset? Contact your county AMR focal person or see
-                      the{' '}
-                      <Link to="/welcome/access" className="font-semibold text-[#4E693F] hover:underline">
-                        onboarding guide
-                      </Link>
-                      .
-                    </p>
                   </div>
                 )}
 

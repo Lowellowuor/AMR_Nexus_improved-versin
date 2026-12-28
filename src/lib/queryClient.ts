@@ -69,6 +69,7 @@ export const queryKeys = {
     users: (filters?: Record<string, unknown>) => ['admin', 'users', filters ?? {}] as const,
     auditEvents: (filters?: Record<string, unknown>) => ['admin', 'audit-events', filters ?? {}] as const,
     auditStats: (filters?: Record<string, unknown>) => ['admin', 'audit-stats', filters ?? {}] as const,
+    breakGlass: ['admin', 'break-glass'] as const,
   },
   notifications: {
     preferences: ['notifications', 'preferences'] as const,

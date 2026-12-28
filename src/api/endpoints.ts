@@ -13,6 +13,10 @@ export const API_ENDPOINTS = {
     logoutAll: '/user/logout-all',
     exportData: '/user/export-data',
     deleteRequest: '/user/delete-request',
+    mfaSetup: '/user/mfa/setup',
+    mfaVerify: '/user/mfa/verify',
+    mfaDisable: '/user/mfa/disable',
+    breakGlass: '/auth/break-glass',
   },
   predictions: {
     create: '/predict',
@@ -123,6 +127,8 @@ export const API_ENDPOINTS = {
     glassMappings: '/admin/glass-mappings',
     glassMappingsUnmapped: '/admin/glass-mappings/unmapped',
     glassMappingById: (id: string) => `/admin/glass-mappings/${encodeURIComponent(id)}`,
+    breakGlass: '/admin/break-glass',
+    breakGlassReview: (id: string) => `/admin/break-glass/${encodeURIComponent(id)}/review`,
   },
   notifications: {
     preferences: '/notifications/preferences',
