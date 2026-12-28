@@ -1,5 +1,5 @@
 # Optional PostgreSQL production profile.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Usage: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
 # Note: PostgreSQL port 5432 is intentionally NOT exposed to the host interface.
 
 services:
@@ -23,6 +23,9 @@ services:
     restart: unless-stopped
 
   backend:
+    build:
+      args:
+        INSTALL_POSTGRES: "true"
     depends_on:
       postgres:
         condition: service_healthy

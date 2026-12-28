@@ -1,0 +1,2 @@
+# Optional PostgreSQL runtime driver (only required when AMR_DATABASE_URL is set).
+psycopg[binary]>=3.2,<4.0

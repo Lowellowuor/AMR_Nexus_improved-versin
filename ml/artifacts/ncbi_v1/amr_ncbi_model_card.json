@@ -190,6 +190,7 @@
   "checksums_sha256": {
     "amr_ncbi_mdr_portable.ubj": "76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0",
     "amr_ncbi_preprocessors.joblib": "0a9b2e08e15141e977ecbcdc2eaf2681d35608a6817881d476d0b7f6c03de448",
+    "amr_ncbi_preprocessor.json": "df1cce4554021db56b3a0ef3ad1d47b3a8c0864a65592485157088e37495916a",
     "wisca_ceftriaxone.ubj": "772368304c6179d1a8ab9289437de4c30d59ac5aac705dde0570d5d6017e6f77",
     "wisca_ciprofloxacin.ubj": "6b24b743415f8c1da8057066a23a7d930da6f79135dc6a05488350d9ddee3943",
     "wisca_gentamicin.ubj": "5d0f8fc11cf31d1f66ad6358fe601e596baf2d084b5b787f33dff17866553619",

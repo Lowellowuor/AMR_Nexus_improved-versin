@@ -91,6 +91,8 @@ class Settings:
     db_path: Path
     backup_dir: Path
     db_backup_keep: int
+    database_url: str
+    db_backend: str
     jwt_secret: str
     jwt_secret_ephemeral: bool
     pseudonym_key: str
@@ -154,6 +156,18 @@ def load_settings() -> Settings:
         os.environ.get("AMR_BOOTSTRAP_ADMIN_EMAIL") or "admin@health.go.ke"
     ).strip().lower()
 
+    raw_db_url = (os.environ.get("AMR_DATABASE_URL") or "").strip()
+    if raw_db_url:
+        parsed_db = urlparse(raw_db_url)
+        if parsed_db.scheme not in {"postgres", "postgresql"}:
+            raise ValueError(
+                f"Unsupported AMR_DATABASE_URL scheme '{parsed_db.scheme}'. "
+                "Expected 'postgresql://' or 'postgres://'."
+            )
+        db_backend = "postgres"
+    else:
+        db_backend = "sqlite"
+
     return Settings(
         app_env=app_env,
         is_production=is_production,
@@ -162,6 +176,8 @@ def load_settings() -> Settings:
         db_path=db_path,
         backup_dir=backup_dir,
         db_backup_keep=max(1, int(os.environ.get("AMR_DB_BACKUP_KEEP") or "7")),
+        database_url=raw_db_url,
+        db_backend=db_backend,
         jwt_secret=jwt_secret,
         jwt_secret_ephemeral=jwt_ephemeral,
         pseudonym_key=pseudonym_key,

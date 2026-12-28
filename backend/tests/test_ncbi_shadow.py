@@ -132,7 +132,8 @@ class NcbiShadowModeTests(unittest.TestCase):
             self.skipTest("ml/artifacts/ncbi_v1 not present")
         status = get_ncbi_shadow_status(enabled=True, artifacts_dir=real_dir)
         self.assertTrue(status["sha256_verified"])
-        self.assertEqual(status.get("verified_files_count"), 8)
+        self.assertTrue(status.get("safe_json_encoder"))
+        self.assertEqual(status.get("verified_files_count"), 9)
         self.assertFalse(status["clinical_ready"])
         self.assertIn(status["status"], {"ready", "dependencies_missing"})
 

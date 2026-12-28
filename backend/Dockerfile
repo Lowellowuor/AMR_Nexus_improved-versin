@@ -10,9 +10,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+ARG INSTALL_POSTGRES=false
+
 COPY backend ./backend
 
-RUN mkdir -p /var/lib/amr-nexus/backups && \
+RUN if [ "$INSTALL_POSTGRES" = "true" ]; then \
+      pip install --no-cache-dir -r backend/requirements-postgres.txt; \
+    fi && \
+    mkdir -p /var/lib/amr-nexus/backups && \
     adduser --disabled-password --gecos "" amruser && \
     chown -R amruser:amruser /app /var/lib/amr-nexus
 

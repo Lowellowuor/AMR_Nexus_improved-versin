@@ -484,7 +484,18 @@ class DatabaseManager:
             delattr(self._local, "conn")
 
 
-db_manager = DatabaseManager()
+def create_database_manager() -> Any:
+    if SETTINGS.db_backend == "postgres":
+        from backend.db_postgres import PostgresDatabaseManager
+
+        return PostgresDatabaseManager(
+            database_url=SETTINGS.database_url,
+            backup_dir=SETTINGS.backup_dir,
+        )
+    return DatabaseManager()
+
+
+db_manager = create_database_manager()
 
 
 def get_connection() -> sqlite3.Connection:
