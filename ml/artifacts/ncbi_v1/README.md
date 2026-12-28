@@ -24,6 +24,16 @@ This directory tracks the verified metadata and integrity record for the `amr-nc
 7. `wisca_meropenem.ubj` (SHA-256: `d09f5debd5189e6f1a764a59dc3b103d86b95ad22a7835c26276b235686f6f95`)
 8. `wisca_piperacillin_tazobactam.ubj` (SHA-256: `cdede60a60458d1d2819b8dd3478c4120bf78b19ff0227e735624e64ae0da3a0`)
 
+## Optional Zero-Pickle Preprocessor Export
+
+`backend/ml/ncbi_shadow.py` automatically prefers a pure-JSON encoder (`amr_ncbi_preprocessor.json`) over `joblib.load("amr_ncbi_preprocessors.joblib")` when present. Generate it from the verified `.joblib` file inside your Python ML environment:
+
+```bash
+python3 ml/scripts/export_safe_preprocessor.py
+```
+
+When using `amr_ncbi_preprocessor.json`, runtime inference only requires `xgboost` (no `joblib` or `pandas` pickle deserialization).
+
 ## Shadow-Mode Runtime Environment
 
 Pin matching versions when enabling `AMR_NCBI_SHADOW_MODE=true`:
@@ -32,11 +42,12 @@ Pin matching versions when enabling `AMR_NCBI_SHADOW_MODE=true`:
 pip install xgboost==3.4.1 scikit-learn==1.6.1 pandas==2.2.3 joblib numpy
 ```
 
-Verify all 8 checksums and metadata:
+Verify all 8 checksums, metadata, and the pure-JSON encoder test:
 
 ```bash
 python3 ml/scripts/update_metrics_summary.py
-python3 -m unittest backend/tests/test_ncbi_shadow.py
+python3 -m unittest backend/tests/test_ncbi_shadow.py -v
+python3 -m unittest backend/tests/test_security_phase3.py -v
 ```
 
 The trained artifacts were produced with `python 3.13.18` and can also be regenerated using `ml/notebooks/amr_ncbi_portable_v1.ipynb` with your own Google Cloud project ID.

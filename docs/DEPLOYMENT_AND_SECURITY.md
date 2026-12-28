@@ -17,23 +17,26 @@ Before exposing AMR Nexus to users in production:
    - `AMR_SEED_DEMO_DATA` defaults to `false` (no synthetic patients, isolates, or demo alerts are inserted).
    - Reference catalogs (counties, WHO priority pathogens, sampling sites, GLASS templates, notification defaults) still initialize cleanly and idempotently.
    - Note on managed runtimes (e.g., Cloud Run): `server.ts` evaluates `IS_PROD` as `NODE_ENV === 'production' || AMR_ENV === 'production' || (Boolean(K_SERVICE) && NODE_ENV !== 'development')` so development previews on `K_SERVICE` with `NODE_ENV=development` continue serving Vite middleware safely.
-2. **Provision a Durable JWT Signing Secret (`AMR_JWT_SECRET`):**
+2. **Provision Durable Signing & Pseudonymization Secrets (`AMR_JWT_SECRET`, `AMR_PSEUDONYM_KEY`):**
    ```bash
    export AMR_JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+   export AMR_PSEUDONYM_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
    ```
-   - Must be at least 16 characters (`64` hex characters recommended).
-   - If omitted, the server generates an ephemeral in-memory key on startup (invalidating sessions across restarts).
-3. **Lock Down CORS Origins (`AMR_ALLOWED_ORIGINS`):**
+   - `AMR_JWT_SECRET` must be at least 16 characters (`64` hex characters recommended). When `AMR_ENV=production`, startup fails fast (`RuntimeError`) if it is missing or too short.
+   - `AMR_PSEUDONYM_KEY` isolates 128-bit `patient_id_hash` derivation from session token signing so rotating JWT keys never breaks longitudinal patient linkage.
+3. **Lock Down CORS Origins & Trusted Proxies (`AMR_ALLOWED_ORIGINS`, `AMR_TRUSTED_PROXIES`):**
    ```bash
    export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
+   export AMR_TRUSTED_PROXIES="10.0.0.0/8,172.16.0.0/12"
    ```
-   - Wildcard `*` entries are automatically stripped and rejected by `backend/config.py`.
-4. **Configure Persistent Storage Paths:**
+   - Wildcard `*` entries are automatically stripped and rejected by `backend/config.py`, and the same-host CORS fallback is disabled in production.
+   - `X-Forwarded-For` is honored only when the immediate peer IP matches `AMR_TRUSTED_PROXIES`.
+4. **Configure Persistent Storage Paths (or PostgreSQL 16 Override):**
    - Mount durable storage for `AMR_DB_PATH` (default `backend/data/amr_nexus.db`) and `AMR_BACKUP_DIR` (default `backend/data/backups`).
-   - Do **not** place SQLite databases on network file shares (NFS/SMB) where POSIX locking semantics may corrupt WAL mode. Use local block storage or SSD volumes.
-5. **Configure Outbound SMTP Alerts (Optional):**
+   - Do **not** place SQLite databases on network file shares (NFS/SMB) where POSIX locking semantics may corrupt WAL mode. Use local block storage or SSD volumes, or migrate to PostgreSQL 16 using `docker-compose.postgres.yml`.
+5. **Configure Outbound SMTP Alerts & Failover Webhook (Optional):**
    - Set `AMR_SMTP_HOST`, `AMR_SMTP_PORT` (`587`), `AMR_SMTP_USER`, `AMR_SMTP_PASSWORD`, `AMR_SMTP_FROM`, and `AMR_SMTP_TLS=true`.
-   - When `AMR_SMTP_HOST` is unset, `Email` notifications degrade gracefully to `logged_only` records in `notification_log`.
+   - SMTP delivery retries transient failures twice with backoff. Optionally set `AMR_ALERT_WEBHOOK_URL` (HTTPS only, SSRF-guarded to reject private/loopback/link-local targets) as failover when SMTP cannot deliver; unresolved failures record `failed_needs_escalation`.
 
 ---
 
@@ -69,7 +72,8 @@ AMR Nexus supports independent deployment of the Frontend SPA and the Python API
 
 ### Topology A: Isolated Two-Service Stack (`docker-compose.yml` or Kubernetes)
 
-- **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` on `0.0.0.0:8001` as non-root `amruser` with persistent SQLite WAL storage mounted at `/var/lib/amr-nexus` and an automated `HEALTHCHECK` against `GET /ready`.
+- **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` (`python:3.13-slim`) on internal-only port `8001` (`expose: ["8001"]`, never bound directly to the host) as non-root `amruser` with persistent SQLite WAL storage mounted at `/var/lib/amr-nexus` and an automated `HEALTHCHECK` against `GET /ready`.
+- **Optional PostgreSQL 16 Profile (`docker-compose.postgres.yml`):** Starts `postgres:16-alpine` on internal-only port `5432` with `backend/migrations/postgres/001_initial_schema.sql` mounted into `/docker-entrypoint-initdb.d/`.
 - **Frontend Container (`Dockerfile.frontend` + `nginx.frontend.conf`):** Serves pre-built static assets (`dist/`) via Nginx on port `3000` (`try_files $uri $uri/ /index.html`), forwarding `/api/`, `/health`, and `/ready` to `http://backend:8001` with `X-Forwarded-For` preserved.
 - **Startup Ordering:** `docker-compose.yml` gates frontend startup on `backend` passing `service_healthy`.
 
@@ -108,12 +112,37 @@ Administrators can trigger an atomic online backup without stopping traffic:
 - **API:** `POST /api/admin/backup` (authenticated as `admin`) -> executes `sqlite3.Connection.backup()` under `DatabaseManager._write_lock` and prunes snapshots older than `AMR_DB_BACKUP_KEEP` (default `7`).
 - **Listing Backups:** `GET /api/admin/backups` returns `{ filename, size_bytes, created_at }` sorted newest first.
 
+### Verifying Backups & Running an Isolated Restore Drill
+
+Run the verification script before relying on any snapshot:
+
+```bash
+python3 backend/scripts/verify_backup_restore.py \
+  --backup-path backend/data/backups/<snapshot>.db \
+  --source-path backend/data/amr_nexus.db
+```
+
+This copies the snapshot into a temporary directory and checks `PRAGMA integrity_check == 'ok'`, `PRAGMA foreign_key_check`, survival and active enforcement of append-only audit triggers (`trg_audit_events_no_update`, `trg_audit_events_no_delete`), and critical table row counts against the source DB.
+
+### Exporting SQLite Data to PostgreSQL 16
+
+```bash
+python3 backend/scripts/export_sqlite_to_postgres.py \
+  --sqlite-path backend/data/amr_nexus.db \
+  --sql-out tmp/amr_pg_seed.sql \
+  --manifest-out tmp/amr_pg_manifest.json
+```
+
+The script opens SQLite read-only, validates JSON payloads for `JSONB` columns, escapes identifiers/quotes safely, emits transactional `INSERT ... ON CONFLICT DO NOTHING;` statements in foreign-key order, and writes per-table row counts plus SHA-256 checksums for reconciliation.
+
 ### Restoring from Backup
 
 1. Stop the service cleanly (`SIGTERM` checkpoints WAL automatically).
 2. Back up any existing `.db`, `.db-wal`, and `.db-shm` files to a quarantine folder.
-3. Copy the verified backup `.db` file to `AMR_DB_PATH` (removing stale `-wal` and `-shm` sidecar files).
+3. Verify the target snapshot with `verify_backup_restore.py`, then copy it to `AMR_DB_PATH` (removing stale `-wal` and `-shm` sidecar files).
 4. Start the service and verify `GET /ready` returns `200 OK`.
+
+Operational downtime SOPs, statutory retention periods, the 72-hour Kenya ODPC breach playbook, and vendor DPA tracking live in `docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md`. Local Kenyan hospital validation gates live in `docs/PILOT_VALIDATION_AND_RECALIBRATION.md`.
 
 ### Controlled ML Retraining, Failure Slicing & Concept Drift Audits
 
@@ -130,9 +159,15 @@ Administrators can trigger an atomic online backup without stopping traffic:
 | --- | --- |
 | **Password Hashing** | Per-user 16-byte CSPRNG salt + `hashlib.scrypt` (`N=16384, r=8, p=1, dklen=32`) verified with `hmac.compare_digest`. |
 | **Password Policy** | Minimum 12 chars, max 128 chars; requires upper, lower, numeric, and symbol characters; blocks email username and known defaults. |
-| **Session Tokens** | HS256 JWT with `iss` (`amr-nexus`), `aud` (`amr-nexus-api`), `jti`, `exp`, and database-checked `token_version` (`tv`) for immediate session revocation on password reset/logout-all. Stored in memory in the browser (no `localStorage`). |
-| **Brute-Force Protection** | Bounded thread-safe sliding-window `LoginRateLimiter` (`AMR_LOGIN_RATE_LIMIT` per `AMR_LOGIN_WINDOW_SECONDS`), returning `HTTP 429` + `Retry-After`. |
+| **Session Tokens & Idle Lock** | HS256 JWT with `iss`, `aud`, `jti`, `exp`, and database-checked `token_version` (`tv`). Retained strictly in memory (no `localStorage`). A 15-minute inactivity timer clears the JWT, query cache, and encrypted offline queue. |
+| **MFA & Mandatory Password Reset** | Pure-stdlib RFC 6238 TOTP MFA (`POST /api/user/mfa/*`) with 8 single-use hashed recovery codes. Server-side `403 PASSWORD_CHANGE_REQUIRED` blocks API access until temporary passwords are rotated. |
+| **Emergency Break-Glass Access** | Audited 2-hour cross-county override (`POST /api/auth/break-glass`) for defined clinical reason codes with `BREAK_GLASS_READ` logging, admin email/webhook alert, and 24-hour review queue (`/api/admin/break-glass`). |
+| **Brute-Force & Proxy Protection** | IP + per-account sliding-window rate limiters on `/api/auth/login` (`HTTP 429` + `Retry-After`). `X-Forwarded-For` honored only from `AMR_TRUSTED_PROXIES`. |
+| **Immutable Audit & Soft-Delete** | Database triggers (`BEFORE UPDATE`/`DELETE`) enforce append-only `audit_events` in both SQLite and PostgreSQL (`break_glass_sessions` also blocks deletion). Predictions and cases use soft-delete (`deleted_at`, `deleted_by`, `delete_reason`). |
+| **Offline Queue & Concurrency** | Browser IndexedDB offline queue is encrypted with WebCrypto `AES-GCM-256` using a non-extractable in-memory key cleared on logout/lock. Outcome confirmations return `409 CONFLICT_STALE_RECORD` on stale updates. |
+| **Strict Interop & Failover Alerts** | WHONET/FHIR ingestion rejects missing county or `subject.reference` fields instead of inventing defaults. SMTP retries with SSRF-guarded HTTPS webhook failover (`AMR_ALERT_WEBHOOK_URL`). |
 | **HTTP Security Headers** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cache-Control: no-store`. |
-| **Data Minimization & Privacy** | No patient names or national ID numbers stored; clinical records keyed by `patient_id_hash`; frontend PII guard (`detectPotentialPii`); ~5.5 km coordinate geomasking on sampling sites; small-cell (`< 5`) suppression on aggregate `viewer` views. |
-| **Data Subject Rights** | Self-service `GET /api/user/export-data` and `POST /api/user/delete-request`, plus immutable `audit_events` tracking logins, RBAC denials, user mutations, interop ingests, backups, and ML promotions. |
+| **Data Minimization & Privacy** | No patient names or national ID numbers stored; clinical records keyed by 128-bit HMAC `patient_id_hash` (`AMR_PSEUDONYM_KEY`); frontend PII guard (`detectPotentialPii`); ~5.5 km coordinate geomasking; small-cell (`< 5`) suppression on aggregate `viewer` views. |
+| **Data Subject Rights** | Self-service `GET /api/user/export-data` and `POST /api/user/delete-request`, plus immutable `audit_events` tracking logins, RBAC denials, break-glass reads, user mutations, interop ingests, backups, and ML promotions. |
+| **Zero-Pickle Shadow ML** | `backend/ml/ncbi_shadow.py` verifies SHA-256 checksums before loading and prefers the pure-JSON encoder (`amr_ncbi_preprocessor.json`) over `joblib` pickle loading when present. |
 | **Self-Hosted Privacy** | Zero third-party analytics, trackers, advertising scripts, cookies, or external CDN fonts on `/welcome` or inside the application. |

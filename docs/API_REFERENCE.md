@@ -13,7 +13,7 @@ AMR Nexus exposes a stateless JSON REST contract consumed exclusively by the Rea
   - Authenticated endpoints require `Authorization: Bearer <jwt>` (stateless HS256 token stored in browser memory, so no cookies are required, eliminating CSRF exposure).
   - County-scoped users (`user.county != null`) are automatically restricted to their assigned county on surveillance queries and submissions.
   - Offline sync submissions support `idempotency_key` deduplication (`POST /api/predict`).
-  - Validation failures return `HTTP 422` (`{ "detail": "..." }`); auth rate limits return `HTTP 429` + `Retry-After`; RBAC denials return `HTTP 403` and record an `RBAC_ACCESS_DENIED` audit event.
+  - Validation failures return `HTTP 422` (`{ "detail": "..." }`); stale optimistic-concurrency writes return `HTTP 409` (`CONFLICT_STALE_RECORD`); unrotated temporary passwords return `HTTP 403` (`PASSWORD_CHANGE_REQUIRED`); auth rate limits return `HTTP 429` + `Retry-After`; RBAC denials return `HTTP 403` and record an `RBAC_ACCESS_DENIED` audit event.
 
 ---
 
@@ -26,7 +26,7 @@ AMR Nexus exposes a stateless JSON REST contract consumed exclusively by the Rea
 | `GET` | `/api/standards` | Public | Returns active clinical/epidemiological standards registry (`clsi_m100`, `eucast`, `clsi_m39`, `who_aware`, `who_bppl`, `who_glass`, `ai_reporting`, `legal_framework`, `aware_access_target_pct`), active `model_id`, `data_as_of`, and `facilities_reporting`. |
 | `GET` | `/api/auth/bootstrap-status` | Public | Returns `{ "needs_setup": boolean, "requires_token": boolean, "env": string }`. `needs_setup` is `true` only when `users` table is empty and `AMR_BOOTSTRAP_ADMIN_PASSWORD` is unset. |
 | `POST` | `/api/auth/bootstrap-admin` | Public (One-Time) | Creates the initial `admin` account (`email`, `full_name`, `password` >= 12 chars + mixed complexity, plus `bootstrap_token` if `AMR_BOOTSTRAP_TOKEN` is configured) and returns a bearer token (`201`). Permanently returns `403` once any user exists. |
-| `POST` | `/api/auth/login` | Public | Authenticates email + password via `scrypt` constant-time check. Sliding-window rate-limited (`429` + `Retry-After`). Returns `{ access_token, token_type, must_change_password, user }`. |
+| `POST` | `/api/auth/login` | Public | Authenticates email + password via `scrypt` constant-time check with IP + account rate limiting (`429` + `Retry-After`). If MFA is enabled and neither `totp_code` nor `recovery_code` is provided, returns `{ "mfa_required": true }` without a JWT; otherwise verifies the code (single-use for recovery codes) and returns `{ access_token, token_type, must_change_password, user }`. |
 
 ---
 
@@ -39,6 +39,10 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `GET` | `/api/me` | Returns current authenticated user profile. |
 | `POST` | `/api/user/change-password` | Verifies `current_password`, enforces strength policy on `new_password`, rotates `token_version`, and issues a fresh access token. |
 | `POST` | `/api/user/force-change-password` | Completes mandatory temporary-password rotation (`must_change_password = 0`), rotates `token_version`, and returns a fresh access token. |
+| `POST` | `/api/user/mfa/setup` | Generates a pure-stdlib RFC 6238 TOTP secret and `otpauth://totp/...` provisioning URI. |
+| `POST` | `/api/user/mfa/verify` | Verifies `totp_code`, enables `mfa_enabled = 1`, and returns 8 single-use recovery codes (stored hashed). |
+| `POST` | `/api/user/mfa/disable` | Disables MFA after verifying `current_password` and a valid `totp_code`. |
+| `POST` | `/api/auth/break-glass` | Opens an audited 2-hour cross-county emergency session (`target_county`, `reason_code` in `emergency_sepsis` / `patient_transfer` / `outbreak_investigation` / `code_blue_icu`, `justification`) and triggers admin notification. |
 | `POST` | `/api/user/logout-all` | Increments `token_version` to revoke all active JWTs for the caller. |
 | `GET` | `/api/user/export-data` | Exports caller's account record and personal audit history as JSON (DPA 2019 right of access). |
 | `POST` | `/api/user/delete-request` | Records a Data Protection Officer deletion/erasure audit request. |
@@ -57,9 +61,9 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `GET` | `/api/predictions/stats` | All authenticated | Summary counts, mean MDR probability, and confirmation metrics. |
 | `GET` | `/api/predictions/confirmed-stats` | All authenticated | Concordance and accuracy between model predictions and lab confirmations. |
 | `GET` | `/api/predictions/{id}` | All authenticated | Full single isolate prediction record including `shap_contributions`, `agent_susceptibilities`, `conformal_set`, `conformal_abstain`, `cost_threshold`, `syndrome_profile`, `anomaly_drivers`, `ast_flags`, `ast_panel_results`, `priority_phenotypes`, and `case_id`. |
-| `POST` | `/api/predictions/{id}/outcome` | `admin`, `analyst`, `clinician` | Confirms or overrides laboratory MDR outcome (`confirmed_mdr`, `outcome_notes`). |
+| `POST` | `/api/predictions/{id}/outcome` | `admin`, `analyst`, `clinician` | Confirms or overrides laboratory MDR outcome (`confirmed_mdr`, `outcome_notes`). Rejects soft-deleted records (`404`) and supports optimistic concurrency (`expected_lab_status`, `expected_confirmed_at`), returning `409 CONFLICT_STALE_RECORD` when stale. |
 | `POST` | `/api/predictions/{id}/send-to-lab` | `admin`, `analyst`, `clinician` | Enqueues an isolate into `lab_queue` with SLA deadline. |
-| `DELETE` | `/api/predictions/{id}` | `admin` | Permanently deletes a prediction record and logs audit trail. |
+| `DELETE` | `/api/predictions/{id}` | `admin` | Soft-deletes a prediction record (`deleted_at`, `deleted_by`, `delete_reason`), hiding it from reads while preserving audit history (`HTTP 204`). |
 
 ---
 
@@ -151,7 +155,9 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `POST` | `/api/admin/users/{id}/reset-password` | `admin` | Issues a CSPRNG temporary password, sets `must_change_password=1`, and increments `token_version`. |
 | `GET` | `/api/admin/backups` | `admin` | Lists available SQLite online backup files and sizes. |
 | `POST` | `/api/admin/backup` | `admin` | Triggers an atomic online SQLite backup (`sqlite3.Connection.backup()`) and prunes old snapshots. |
-| `GET` | `/api/audit/events` | `admin` (all), others (own) | Security and privileged-action audit stream. |
+| `GET` | `/api/admin/break-glass` | `admin` | Lists emergency break-glass access sessions for mandatory 24-hour review. |
+| `POST` | `/api/admin/break-glass/{id}/review` | `admin` | Records admin review sign-off (`review_note`) on a break-glass session. |
+| `GET` | `/api/audit/events` | `admin` (all), others (own) | Security and privileged-action audit stream (append-only at the database layer, includes `BREAK_GLASS_READ`). |
 | `GET` | `/api/audit/stats` | `admin` | Aggregate counts of succeeded vs denied/failed audit events. |
 | `GET` / `POST` | `/api/admin/glass-mappings` | `admin` | Inspect or create local-to-WHO GLASS ontology mappings (`terminology_system`, `version`, `approved_at`). |
 | `GET` | `/api/admin/glass-mappings/unmapped` | `admin` | Auto-discovers unmapped pathogen, antibiotic, and specimen values across submitted isolates with canonical terminology suggestions. |
