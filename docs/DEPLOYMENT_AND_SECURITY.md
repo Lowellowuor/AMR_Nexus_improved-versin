@@ -1,6 +1,6 @@
 # Production Deployment, Security & Operations Runbook
 
-This runbook defines the required environment hardening, initial administrator provisioning, database backup/recovery procedures, and security architecture for hosting AMR Nexus in a Ministry of Health or county self-hosted environment.
+This runbook defines the required environment hardening, initial administrator provisioning, database backup/recovery procedures, and security architecture for hosting AMR Nexus in a health-facility, county, or national self-hosted environment.
 
 ---
 
@@ -73,7 +73,7 @@ AMR Nexus supports independent deployment of the Frontend SPA and the Python API
 ### Topology A: Isolated Two-Service Stack (`docker-compose.yml` or Kubernetes)
 
 - **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` (`python:3.13-slim`) on internal-only port `8001` (`expose: ["8001"]`, never bound directly to the host) as non-root `amruser` with persistent SQLite WAL storage mounted at `/var/lib/amr-nexus` and an automated `HEALTHCHECK` against `GET /ready`.
-- **Optional PostgreSQL 16 Profile (`docker-compose.postgres.yml`):** Starts `postgres:16-alpine` on internal-only port `5432` with `backend/migrations/postgres/001_initial_schema.sql` mounted into `/docker-entrypoint-initdb.d/`.
+- **Optional PostgreSQL 16 Profile (`docker-compose.postgres.yml`):** Starts `postgres:16-alpine` on internal-only port `5432` with `backend/migrations/postgres/001_initial_schema.sql` mounted into `/docker-entrypoint-initdb.d/`, builds the backend with `ARG INSTALL_POSTGRES=true` (`backend/requirements-postgres.txt`, `psycopg[binary]>=3.2,<4.0`), and routes `create_database_manager()` onto `backend/db_postgres.py` via `AMR_DATABASE_URL`.
 - **Frontend Container (`Dockerfile.frontend` + `nginx.frontend.conf`):** Serves pre-built static assets (`dist/`) via Nginx on port `3000` (`try_files $uri $uri/ /index.html`), forwarding `/api/`, `/health`, and `/ready` to `http://backend:8001` with `X-Forwarded-For` preserved.
 - **Startup Ordering:** `docker-compose.yml` gates frontend startup on `backend` passing `service_healthy`.
 
@@ -169,5 +169,5 @@ Operational downtime SOPs, statutory retention periods, the 72-hour Kenya ODPC b
 | **HTTP Security Headers** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cache-Control: no-store`. |
 | **Data Minimization & Privacy** | No patient names or national ID numbers stored; clinical records keyed by 128-bit HMAC `patient_id_hash` (`AMR_PSEUDONYM_KEY`); frontend PII guard (`detectPotentialPii`); ~5.5 km coordinate geomasking; small-cell (`< 5`) suppression on aggregate `viewer` views. |
 | **Data Subject Rights** | Self-service `GET /api/user/export-data` and `POST /api/user/delete-request`, plus immutable `audit_events` tracking logins, RBAC denials, break-glass reads, user mutations, interop ingests, backups, and ML promotions. |
-| **Zero-Pickle Shadow ML** | `backend/ml/ncbi_shadow.py` verifies SHA-256 checksums before loading and prefers the pure-JSON encoder (`amr_ncbi_preprocessor.json`) over `joblib` pickle loading when present. |
+| **Zero-Pickle Shadow ML** | `backend/ml/ncbi_shadow.py` verifies SHA-256 checksums across all 9 artifacts before loading and uses the committed pure-JSON encoder (`amr_ncbi_preprocessor.json`) instead of `joblib` pickle loading. |
 | **Self-Hosted Privacy** | Zero third-party analytics, trackers, advertising scripts, cookies, or external CDN fonts on `/welcome` or inside the application. |

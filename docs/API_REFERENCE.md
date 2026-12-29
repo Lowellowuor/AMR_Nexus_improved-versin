@@ -22,7 +22,7 @@ AMR Nexus exposes a stateless JSON REST contract consumed exclusively by the Rea
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/health` | Public | Liveness probe returning service status, `env`, `model_id`, and `database`. |
-| `GET` | `/ready` | Public | Readiness probe verifying active SQLite `SELECT 1` execution and loaded ML artifact. |
+| `GET` | `/ready` | Public | Readiness probe verifying active database `SELECT 1` execution (SQLite or PostgreSQL via `AMR_DATABASE_URL`) and loaded ML artifact. |
 | `GET` | `/api/standards` | Public | Returns active clinical/epidemiological standards registry (`clsi_m100`, `eucast`, `clsi_m39`, `who_aware`, `who_bppl`, `who_glass`, `ai_reporting`, `legal_framework`, `aware_access_target_pct`), active `model_id`, `data_as_of`, and `facilities_reporting`. |
 | `GET` | `/api/auth/bootstrap-status` | Public | Returns `{ "needs_setup": boolean, "requires_token": boolean, "env": string }`. `needs_setup` is `true` only when `users` table is empty and `AMR_BOOTSTRAP_ADMIN_PASSWORD` is unset. |
 | `POST` | `/api/auth/bootstrap-admin` | Public (One-Time) | Creates the initial `admin` account (`email`, `full_name`, `password` >= 12 chars + mixed complexity, plus `bootstrap_token` if `AMR_BOOTSTRAP_TOKEN` is configured) and returns a bearer token (`201`). Permanently returns `403` once any user exists. |
@@ -153,8 +153,8 @@ Available to all authenticated roles (`admin`, `analyst`, `clinician`, `viewer`)
 | `GET` / `POST` | `/api/admin/users` | `admin` | List users or provision a new account (generates CSPRNG temporary password if omitted, sets `must_change_password=1`). |
 | `PATCH` | `/api/admin/users/{id}` | `admin` | Update `role`, `is_active`, or `county` scope. |
 | `POST` | `/api/admin/users/{id}/reset-password` | `admin` | Issues a CSPRNG temporary password, sets `must_change_password=1`, and increments `token_version`. |
-| `GET` | `/api/admin/backups` | `admin` | Lists available SQLite online backup files and sizes. |
-| `POST` | `/api/admin/backup` | `admin` | Triggers an atomic online SQLite backup (`sqlite3.Connection.backup()`) and prunes old snapshots. |
+| `GET` | `/api/admin/backups` | `admin` | Lists available database backup files and sizes (SQLite `.db` snapshots or PostgreSQL `pg_dump` backups). |
+| `POST` | `/api/admin/backup` | `admin` | Triggers an atomic online backup (`sqlite3.Connection.backup()` in SQLite mode or `PG*` env-safe `pg_dump` in PostgreSQL mode) and prunes old snapshots. |
 | `GET` | `/api/admin/break-glass` | `admin` | Lists emergency break-glass access sessions for mandatory 24-hour review. |
 | `POST` | `/api/admin/break-glass/{id}/review` | `admin` | Records admin review sign-off (`review_note`) on a break-glass session. |
 | `GET` | `/api/audit/events` | `admin` (all), others (own) | Security and privileged-action audit stream (append-only at the database layer, includes `BREAK_GLASS_READ`). |

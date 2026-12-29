@@ -5,7 +5,6 @@ import { jsPDF } from 'jspdf';
 const ROOT = process.cwd();
 const SRC_MD = path.join(ROOT, 'docs', 'EXECUTIVE_ML_AND_BACKEND_BRIEF.md');
 const OUT_DOCS = path.join(ROOT, 'docs', 'AMR_Nexus_Executive_ML_Backend_Brief.pdf');
-const OUT_PUBLIC = path.join(ROOT, 'public', 'downloads', 'AMR_Nexus_Executive_ML_Backend_Brief.pdf');
 
 // Exact warm editorial palette shared with Landing, One Health & Safety pages
 const COLORS = {
@@ -524,12 +523,9 @@ function buildPdf() {
 
   const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
   fs.mkdirSync(path.dirname(OUT_DOCS), { recursive: true });
-  fs.mkdirSync(path.dirname(OUT_PUBLIC), { recursive: true });
   fs.writeFileSync(OUT_DOCS, pdfBuffer);
-  fs.writeFileSync(OUT_PUBLIC, pdfBuffer);
 
   console.log(`Generated ${OUT_DOCS} (${pdfBuffer.length} bytes, ${totalPages} pages)`);
-  console.log(`Copied to ${OUT_PUBLIC}`);
 }
 
 buildPdf();

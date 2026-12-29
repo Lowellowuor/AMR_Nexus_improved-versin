@@ -27,7 +27,7 @@ export function WelcomeFooter() {
 
           <div className="md:col-span-3 space-y-3 text-sm">
             <h2 className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6B6159]">
-              Platform and documents
+              Platform
             </h2>
             <ul className="space-y-2 text-[#3F3630]">
               {WELCOME_CONTENT.footer.links.map((link) => (
@@ -37,15 +37,6 @@ export function WelcomeFooter() {
                   </Link>
                 </li>
               ))}
-              <li>
-                <a
-                  href="/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf"
-                  download
-                  className="hover:text-[#CF572E] hover:underline"
-                >
-                  Executive Technical Brief (PDF)
-                </a>
-              </li>
             </ul>
           </div>
 

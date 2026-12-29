@@ -15,7 +15,7 @@ Before enrolling live patient isolates:
 2. Execute a Facility Data Sharing Agreement and Data Processing Agreement (DPA) per the tracker in `docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md`.
 3. Confirm data residency and pseudonymization key isolation (`AMR_PSEUDONYM_KEY` stored separately from `AMR_JWT_SECRET`, never shared with external analytics).
 4. Complete the ISO 14971 hazard analysis sign-off covering false-negative MDR predictions, antibiotic under-treatment, and over-reliance on automated scores.
-5. Verify PostgreSQL production migration (`backend/migrations/postgres/001_initial_schema.sql`), tested backup restore drill (`backend/scripts/verify_backup_restore.py`), and pure-JSON encoder export (`amr_ncbi_preprocessor.json`).
+5. Run live Docker smoke tests for the PostgreSQL 16 runtime adapter (`backend/db_postgres.py`, `backend/migrations/postgres/001_initial_schema.sql`), backup restore drill (`backend/scripts/verify_backup_restore.py`), and XGBoost shadow inference using the committed zero-pickle JSON encoder (`amr_ncbi_preprocessor.json`, verified `9/9`).
 
 ## 3. Pilot Study Design and Minimum Sample Sizes
 

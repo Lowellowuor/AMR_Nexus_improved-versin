@@ -1,7 +1,8 @@
 # 01: Gap Register (Standards-Aligned Module Matrix)
 
 > **Status:** Implementation-Ready Specification (Phase 0 Baseline)  
-> **Scope:** Direct verification against repository files as of 2026-12-23. No production code modified.  
+> **Scope:** Direct verification against repository files as of 2026-12-23 (historical Phase 0 baseline retained below for audit traceability).  
+> **Post-Baseline Update (2026-12-29):** Four hardening phases have since resolved the following P0/P1 items on the current runtime: fail-fast production `AMR_JWT_SECRET` (`backend/config.py`), dedicated 128-bit `AMR_PSEUDONYM_KEY` (`backend/security.py`), trusted-proxy `X-Forwarded-For` and strict CORS, forced `must_change_password` gate, pure-stdlib RFC 6238 TOTP MFA + recovery codes, audited 2-hour break-glass + 24-hour review queue, append-only `audit_events` DB triggers, soft-delete columns, strict WHONET/FHIR validation (`backend/services/interop.py`), SMTP retry + SSRF-guarded webhook failover, AES-GCM-256 encrypted IndexedDB offline queue + 15-min idle lock, optimistic concurrency (`409 CONFLICT_STALE_RECORD`), zero-pickle `amr_ncbi_preprocessor.json` (`9/9` SHA-256 verified NCBI artifacts), and optional runtime PostgreSQL 16 adapter (`backend/db_postgres.py` via `AMR_DATABASE_URL`, schema parity + backup restore drill verified across `32/32` backend tests). Broader target-architecture items (FastAPI/OIDC/normalized `ast_results` partitioning/async workers) remain future roadmap work.  
 > **Filename reconciliation:** The rules file on disk is `backend/services/clsi_rules.py` (duplicated at `src/lib/clsiRules.ts`), `predictor.py` lives at `backend/ml/predictor.py`, and `standards.py` lives at `backend/services/standards.py` (partially duplicated at `src/lib/standards.ts`).
 
 ## Authority Traceability Legend

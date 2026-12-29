@@ -124,7 +124,7 @@ export function AccessFaqPage() {
         <PublicSubpageHeader
           kicker="Onboarding"
           title="Getting started & FAQ"
-          description="Request authorized facility or county credentials, review encrypted offline PWA syncing and WHONET/FHIR interoperability, or download the Executive Technical Brief."
+          description="Request authorized facility or county credentials, review encrypted offline PWA syncing and WHONET/FHIR interoperability, or read common onboarding answers."
           accentTone="bg-[#F7ECE2]"
           imageSrc={accessImg}
           imageAlt="Kenyan health coordinator welcoming a colleague at a sunlit clinic desk with laptop and ID card."

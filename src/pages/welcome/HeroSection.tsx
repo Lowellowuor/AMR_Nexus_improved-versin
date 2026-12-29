@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { apiClient } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { useAuth } from '@/src/hooks/useAuth';
@@ -62,14 +62,12 @@ export function HeroSection() {
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Link>
 
-              <a
-                href="/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf"
-                download
+              <Link
+                to="/welcome/capabilities"
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[#CFC5BB] bg-white hover:bg-[#F4ECE4] text-[#241E1C] px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0"
               >
-                <Download className="h-4 w-4 shrink-0 text-[#4B413A]" aria-hidden="true" />
-                <span>Download brief (PDF)</span>
-              </a>
+                <span>Explore capabilities</span>
+              </Link>
             </div>
 
             <div className="pt-5 border-t border-[#EAE1D8] grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-xs">

@@ -592,14 +592,6 @@ export const WELCOME_CONTENT = {
         answer:
           'Yes. Bulk Import parses WHONET CSV/TSV exports and HL7 FHIR R4 Bundle/DiagnosticReport/Observation payloads with strict county and subject.reference validation. The backend runs on SQLite by default and switches cleanly to PostgreSQL 16 (psycopg v3) when AMR_DATABASE_URL is configured.',
       },
-      {
-        id: 'brief',
-        question: 'Where can my team download the ML and backend technical brief?',
-        answer:
-          'You can download the formatted 5-page Executive Technical Brief PDF covering verified model metrics, zero-pickle integrity checks, dual-database architecture, Phases 1 to 4 security controls, and the live pilot roadmap.',
-        linkLabel: 'Download Executive Brief (PDF)',
-        linkHref: '/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf',
-      },
     ] satisfies FaqItem[],
   },
 

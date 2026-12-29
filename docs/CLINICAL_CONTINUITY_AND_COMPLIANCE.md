@@ -75,7 +75,7 @@ No live identifiable patient data (PHI) may be transmitted to any external vendo
 ## 6. Pre-Pilot Release Gate Checklist
 
 Before moving any facility beyond shadow mode:
-- Replace default SQLite deployment with managed PostgreSQL with automated encrypted daily backups and tested point-in-time restore.
-- Export and commit `ml/artifacts/ncbi_v1/amr_ncbi_preprocessor.json` via `ml/scripts/export_safe_preprocessor.py` so runtime inference uses the zero-pickle JSON encoder.
+- Enable managed PostgreSQL (`AMR_DATABASE_URL` via `backend/db_postgres.py` + `docker-compose.postgres.yml`) with automated encrypted daily backups and tested point-in-time restore, and smoke-test live PostgreSQL and XGBoost shadow inference inside the target Docker environment.
+- *(Completed)* Exported and committed `ml/artifacts/ncbi_v1/amr_ncbi_preprocessor.json` (SHA-256 verified, `9/9`) so runtime inference uses the zero-pickle JSON encoder.
 - Enforce MFA for all `admin` and `clinician` accounts and verify every shared ward tablet triggers the 15-minute auto-lock.
 - Complete local Kenyan hospital validation and recalibration (minimum prospective paired evaluation against local culture results) and obtain institutional ethics / regulatory clearance.

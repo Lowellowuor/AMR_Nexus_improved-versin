@@ -2,7 +2,7 @@
 
 **Status:** Shadow-mode baseline only (`clinical_ready: false`)  
 **Deployment Mode:** `shadow_only_requires_local_clinical_recalibration`  
-**Trained At:** `2026-12-27T19:25:51.278647+00:00`  
+**Trained At:** `2026-12-27T19:55:41.644035+00:00`  
 **Data Source:** Google BigQuery `ncbi-pathogen-detect.pdbrowser.isolates` (`AST_phenotypes`)  
 **Primary Artifact:** `amr_ncbi_mdr_portable.ubj`  
 **Primary Artifact SHA-256:** `76cf71fe15fdf901ffdc6932cf82c05029c59829ff6282d4a66cdb6b2e6a0bd0`  
@@ -145,12 +145,12 @@ Six binary XGBoost classifiers estimate susceptibility probability (`P(S)`) for 
 
 | Antibiotic | `n` | % Susceptible | Pooled CV AUROC | Brier | ECE | Artifact |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Ceftriaxone | 9,579 | 74.4% | 0.877 | 0.1036 | 0.0128 | `wisca_ceftriaxone.ubj` |
-| Ciprofloxacin | 11,232 | 75.7% | 0.903 | 0.1015 | 0.0221 | `wisca_ciprofloxacin.ubj` |
-| Gentamicin | 11,640 | 78.1% | 0.779 | 0.1299 | 0.0109 | `wisca_gentamicin.ubj` |
-| Amikacin | 5,033 | 87.4% | 0.916 | 0.0736 | 0.0090 | `wisca_amikacin.ubj` |
-| Meropenem | 7,192 | 87.7% | 0.967 | 0.0472 | 0.0125 | `wisca_meropenem.ubj` |
-| Piperacillin-Tazobactam | 2,541 | 65.7% | 0.912 | 0.1077 | 0.0198 | `wisca_piperacillin_tazobactam.ubj` |
+| Ceftriaxone | 9,579 | 74.4% | 0.875 | 0.1041 | 0.0169 | `wisca_ceftriaxone.ubj` |
+| Ciprofloxacin | 11,232 | 75.7% | 0.903 | 0.1014 | 0.0192 | `wisca_ciprofloxacin.ubj` |
+| Gentamicin | 11,640 | 78.1% | 0.781 | 0.1298 | 0.0111 | `wisca_gentamicin.ubj` |
+| Amikacin | 5,033 | 87.4% | 0.916 | 0.0734 | 0.0079 | `wisca_amikacin.ubj` |
+| Meropenem | 7,192 | 87.7% | 0.968 | 0.0467 | 0.0114 | `wisca_meropenem.ubj` |
+| Piperacillin-Tazobactam | 2,541 | 65.7% | 0.910 | 0.1075 | 0.0161 | `wisca_piperacillin_tazobactam.ubj` |
 
 ### Clean 9-Cell Rerun: Pooled vs. Within-Species AUROC
 
@@ -169,7 +169,7 @@ Six binary XGBoost classifiers estimate susceptibility probability (`P(S)`) for 
 
 ## 7. End-to-End Inference Smoke Test
 
-Reloading the exported `.ubj` and `.joblib` artifacts from disk verified inference integrity on a synthetic clinical query (`taxgroup = "Klebsiella pneumoniae"`, `sector = "human_clinical"`, `epi_type = "clinical"`, `spec_grp = "blood"`, `host_grp = "human"`, `collection_year = 2025`):
+Reloading the exported `.ubj` and `.joblib` artifacts from disk verified inference integrity on a synthetic clinical query (`taxgroup = "Klebsiella pneumoniae"`, `sector = "human_clinical"`, `epi_type = "clinical"`, `spec_grp = "blood"`, `host_grp = "human"`, `collection_year = 2025`). Runtime shadow inference in `backend/ml/ncbi_shadow.py` now uses the zero-pickle `amr_ncbi_preprocessor.json` export (`27` columns, SHA-256 `df1cce4554021db5...`):
 
 ```json
 {
@@ -199,7 +199,7 @@ The smoke test confirms pipeline serialization and execution consistency, **not*
 3. **Temporal drift:** Holdout AUROC (`0.705`) and ECE (`0.1881`) demonstrate that static metadata models lose calibration over time and require rolling recalibration.
 4. **Provisional MDR labeling:** Needs formal alignment with Magiorakos et al. intrinsic resistance rules per organism.
 5. **Within-species WISCA weaknesses:** Pooled metrics overstate discrimination; species-drug pairs below threshold (e.g., *A. baumannii* Piperacillin-Tazobactam `0.457`, *K. pneumoniae* Ceftriaxone `0.559`) must be gated out.
-6. **Public artifact provenance:** Binary `.ubj` and `.joblib` weights are stored outside git in local Colab downloads; integrity checks should verify `artifact_sha256` before loading.
+6. **Artifact integrity and provenance:** All 9 artifacts (7 `.ubj` XGBoost models, zero-pickle `amr_ncbi_preprocessor.json`, and retained reference `amr_ncbi_preprocessors.joblib`) are committed under `ml/artifacts/ncbi_v1/` and SHA-256 verified against `amr_ncbi_model_card.json` at load time and via `ml/scripts/update_metrics_summary.py`.
 
 ---
 

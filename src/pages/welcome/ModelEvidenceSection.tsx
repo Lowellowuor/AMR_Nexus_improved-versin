@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 type EvidenceTab = 'mdr' | 'wisca' | 'limits';
 
@@ -277,14 +277,6 @@ export function ModelEvidenceSection() {
             Post-AST fields excluded.
           </p>
           <div className="flex flex-wrap items-center gap-5 text-sm">
-            <a
-              href="/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf"
-              download
-              className="inline-flex items-center gap-1.5 font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Executive Brief (PDF)</span>
-            </a>
             <Link
               to="/welcome/safety"
               className="inline-flex items-center gap-1.5 font-medium text-[#4B413A] hover:text-[#CF572E] hover:underline whitespace-nowrap shrink-0 transition-colors"

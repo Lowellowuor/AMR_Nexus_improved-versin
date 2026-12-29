@@ -179,7 +179,7 @@ npm start
 | `AMR_BACKEND_PORT` | `8001` | Standalone Python API port |
 | `AMR_DB_PATH` | `backend/data/amr_nexus.db` | SQLite database file path |
 | `AMR_BACKUP_DIR` | `backend/data/backups` | Online SQLite backup directory |
-| `AMR_DATABASE_URL` | `""` | Optional PostgreSQL 16 connection string for `docker-compose.postgres.yml` |
+| `AMR_DATABASE_URL` | `""` | Optional PostgreSQL 16 connection URL (`postgres://` or `postgresql://`); switches `create_database_manager()` onto `backend/db_postgres.py` (`psycopg` v3) |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | `amr_nexus` / `amr_app` / `""` | Credentials for optional PostgreSQL 16 override compose profile |
 | `AMR_DB_BACKUP_KEEP` | `7` | Number of recent backups retained on disk |
 | `AMR_JWT_SECRET` | Ephemeral CSPRNG in dev; required in prod | HMAC-SHA256 signing secret (`>= 16` chars required; `64` hex chars recommended) |
@@ -199,8 +199,8 @@ npm start
 | `AMR_SMTP_FROM` | `noreply@amrnexus.health.go.ke` | Sender address for outbound alert emails |
 | `AMR_SMTP_TLS` | `true` | Enable SMTP `STARTTLS` |
 | `AMR_ALERT_WEBHOOK_URL` | `""` | Optional SSRF-guarded HTTPS failover webhook used when SMTP delivery fails |
-| `AMR_NCBI_SHADOW_MODE` | `false` | Optional read-only shadow evaluation of `amr-ncbi-xgb-portable-v1` (prefers zero-pickle `amr_ncbi_preprocessor.json` when present) |
-| `AMR_NCBI_ARTIFACTS_DIR` | `ml/artifacts/ncbi_v1` | Override directory for the 8 SHA-256-verified NCBI shadow-mode artifacts |
+| `AMR_NCBI_SHADOW_MODE` | `false` | Optional read-only shadow evaluation of `amr-ncbi-xgb-portable-v1` (loads zero-pickle `amr_ncbi_preprocessor.json` by default) |
+| `AMR_NCBI_ARTIFACTS_DIR` | `ml/artifacts/ncbi_v1` | Override directory for the 9 SHA-256-verified NCBI shadow-mode artifacts |
 
 ---
 
@@ -208,15 +208,16 @@ npm start
 
 AMR Nexus ships with **zero-external-dependency automated tests** for both tiers:
 
-- **Backend Integration, Security & Migration Suites (26 tests across 6 isolated `unittest` modules):**
-  - `backend/tests/test_api_and_clinical.py`: `/health`, `/ready`, `/auth/bootstrap-admin` lock, RBAC, CORS, CLSI M100 rules, idempotent `/predict`, antibiograms, guidance, WHONET dry-run, and ML DCA.
-  - `backend/tests/test_ncbi_shadow.py`: real binary SHA-256 verification, WISCA safety gates, and Colab vocabulary guards.
-  - `backend/tests/test_security_phase1.py`: production JWT fail-fast, trusted-proxy XFF handling, `must_change_password` enforcement, 128-bit pseudonymization, strict WHONET/FHIR validation, soft-delete, and append-only audit triggers.
-  - `backend/tests/test_security_phase2.py`: RFC 6238 TOTP MFA + single-use recovery codes, 2-hour break-glass access + admin review, and webhook SSRF guard.
-  - `backend/tests/test_security_phase3.py`: zero-pickle `safe_json` 27-column feature encoding and `409 CONFLICT_STALE_RECORD` optimistic concurrency checks.
-  - `backend/tests/test_phase4_migration.py`: live SQLite vs PostgreSQL schema parity, SQLite-to-PostgreSQL export manifest & escaping, and isolated backup restore drill + trigger survival.
+- **Backend Integration, Security & Migration Suites (32 tests across 7 isolated `unittest` modules):**
+  - `backend/tests/test_api_and_clinical.py` (6): `/health`, `/ready`, `/auth/bootstrap-admin` lock, RBAC, CORS, CLSI M100 rules, idempotent `/predict`, antibiograms, guidance, WHONET dry-run, and ML DCA.
+  - `backend/tests/test_ncbi_shadow.py` (6): real 9/9 SHA-256 verification, `safe_json_encoder`, disabled default, WISCA safety gates, and Colab vocabulary guards.
+  - `backend/tests/test_security_phase1.py` (6): production JWT fail-fast, trusted-proxy XFF handling, `must_change_password` enforcement, 128-bit pseudonymization, strict WHONET/FHIR validation, soft-delete, and append-only audit triggers.
+  - `backend/tests/test_security_phase2.py` (3): RFC 6238 TOTP MFA + single-use recovery codes, 2-hour break-glass access + admin review, and webhook SSRF guard.
+  - `backend/tests/test_security_phase3.py` (2): zero-pickle `safe_json` 27-column feature encoding and `409 CONFLICT_STALE_RECORD` optimistic concurrency checks.
+  - `backend/tests/test_phase4_migration.py` (3): live SQLite vs PostgreSQL schema parity, SQLite-to-PostgreSQL export manifest & escaping, and isolated backup restore drill + trigger survival.
+  - `backend/tests/test_postgres_adapter.py` (6): quote-aware `?` to `%s` query translation, `PostgresRow` JSONB/timestamptz normalization, transaction rollback, `PG*` env-safe `pg_dump`, and `create_database_manager()` factory routing.
   - Note: run each Python test file in its own `python3 -m unittest <file> -v` invocation so `backend.config.SETTINGS` stays isolated per suite.
-- **Frontend Unit Tests (`tests/frontend/clinicalRules.test.ts`):** Validates client-side CLSI M100 rules, specimen-agent mismatches, Magiorakos MDR panel classification, and decoupled REST endpoint definitions.
+- **Frontend Unit Tests (`7` tests in `tests/frontend/`):** `clinicalRules.test.ts` (CLSI M100 rules, specimen-agent mismatches, Magiorakos MDR panel classification, decoupled REST endpoint definitions) and `rbacMatrix.test.ts` (8 role-permission rows, nav visibility, and route guard enforcement).
 
 | Script | Mode / Scope | Purpose |
 | --- | --- | --- |
@@ -243,8 +244,8 @@ npm run lint
 npm run build
 
 # Python syntax verification across all backend modules
-python3 -m py_compile backend/config.py backend/security.py backend/db.py backend/main.py \
-  backend/ml/xgboost_engine.py backend/ml/predictor.py backend/ml/train_model.py \
+python3 -m py_compile backend/config.py backend/security.py backend/db.py backend/db_postgres.py backend/main.py \
+  backend/ml/xgboost_engine.py backend/ml/predictor.py backend/ml/train_model.py backend/ml/ncbi_shadow.py \
   backend/services/analytics.py backend/services/antibiogram.py backend/services/clsi_rules.py \
   backend/services/clusters.py backend/services/interop.py backend/services/notifications.py \
   backend/services/standards.py backend/services/validation.py
@@ -257,9 +258,11 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 ```text
 .
 ├── backend/
-│   ├── Dockerfile                # Standalone Python 3.13-slim API container (:8001) + /ready healthcheck
+│   ├── Dockerfile                # Standalone Python 3.13-slim API container (:8001) + INSTALL_POSTGRES build arg
 │   ├── config.py                 # Immutable Settings dataclass, prod fail-fast & proxy/env validation
-│   ├── db.py                     # Thread-local WAL SQLite manager, migrations, audit triggers, soft-delete, MFA & break-glass
+│   ├── db.py                     # Thread-local WAL SQLite manager, migrations, audit triggers & create_database_manager()
+│   ├── db_postgres.py            # Optional runtime PostgreSQL 16 adapter (psycopg v3, row normalization & env-safe pg_dump)
+│   ├── requirements-postgres.txt # Optional psycopg[binary]>=3.2,<4.0 installed when INSTALL_POSTGRES=true
 │   ├── main.py                   # ThreadingHTTPServer API, RBAC, MFA, break-glass, optimistic concurrency & CORS
 │   ├── security.py               # scrypt hashing, HS256 JWT, RFC 6238 TOTP, recovery codes & 128-bit pseudonymization
 │   ├── migrations/
@@ -290,9 +293,10 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │       ├── test_security_phase1.py   # Phase 1 hardening tests
 │       ├── test_security_phase2.py   # Phase 2 MFA, break-glass & SSRF guard tests
 │       ├── test_security_phase3.py   # Phase 3 safe_json encoder & optimistic concurrency tests
-│       └── test_phase4_migration.py  # Phase 4 Postgres parity, export & restore drill tests
+│       ├── test_phase4_migration.py  # Phase 4 Postgres parity, export & restore drill tests
+│       └── test_postgres_adapter.py  # Runtime PostgreSQL adapter & factory routing tests
 ├── ml/
-│   ├── artifacts/ncbi_v1/        # Verified NCBI model card, LATEST_METRICS.md & 8 binary artifacts
+│   ├── artifacts/ncbi_v1/        # Verified NCBI model card, LATEST_METRICS.md & 9 SHA-256 verified artifacts (incl. safe JSON)
 │   └── scripts/
 │       ├── export_safe_preprocessor.py # Converts joblib preprocessor into zero-pickle JSON
 │       └── update_metrics_summary.py   # Verifies checksums and regenerates LATEST_METRICS.md
@@ -302,20 +306,24 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 │   ├── DEPLOYMENT_AND_SECURITY.md# Multi-service deployment, Postgres migration, backups & security runbook
 │   ├── CLINICAL_CONTINUITY_AND_COMPLIANCE.md # Downtime SOP, retention matrix, 72h ODPC playbook & DPA tracker
 │   ├── PILOT_VALIDATION_AND_RECALIBRATION.md # Local Kenyan hospital validation gates & stop-rules
+│   ├── EXECUTIVE_ML_AND_BACKEND_BRIEF.md     # Executive technical brief (ML baseline & backend architecture)
 │   ├── ASSUMED_API_CONTRACT.md   # Public unauthenticated routes & bootstrap handshake contract
-│   └── IMAGE_CREDITS.md          # Self-hosted media provenance & replacement guide
-├── public/images/                # Self-hosted WebP/JPEG responsive photography
+│   └── IMAGE_CREDITS.md          # Self-hosted media & GeoJSON provenance guide
+├── public/
+│   ├── assets/kenya_counties.geojson # Bundled 47-county Kenya choropleth boundary (geoBoundaries CC BY 4.0)
+│   └── images/                   # Self-hosted WebP/JPEG responsive photography
 ├── src/
 │   ├── api/                      # Typed API client (VITE_API_BASE_URL) & endpoint registry
-│   ├── components/               # AppShell (with RouteErrorBoundary), auth guards, charts, maps
+│   ├── components/               # AppShell (with RouteErrorBoundary), auth guards, charts, NLM-style Leaflet maps
 │   ├── config/                   # Role metadata (roles.ts) & RBAC navigation (navigation.ts)
 │   ├── contexts/                 # AuthContext, in-memory JWT & 15-min idle screen lock
 │   ├── design-system/            # ThemeProvider, tokens & UI primitives
 │   ├── lib/                      # AES-GCM-256 encrypted offline queue, CLSI preview, PDF export, stats helpers
-│   └── pages/                    # Public (/welcome, /login, /privacy) & protected modules
+│   └── pages/                    # Public warm-editorial (/welcome, /login, /privacy) & protected modules
 ├── tests/
 │   └── frontend/
-│       └── clinicalRules.test.ts # Client CLSI M100, Magiorakos MDR & endpoint contract tests
+│       ├── clinicalRules.test.ts # Client CLSI M100, Magiorakos MDR & endpoint contract tests
+│       └── rbacMatrix.test.ts    # Role-permission matrix, navigation & route guard tests
 ├── Dockerfile.frontend           # Multi-stage Vite build -> Nginx static SPA + API proxy container
 ├── nginx.frontend.conf           # Standalone Nginx SPA & /api reverse-proxy server block
 ├── docker-compose.yml            # Internal-only backend (:8001) + frontend (:3000) service composition
@@ -337,9 +345,10 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 - [**Clinical Continuity, Retention & Compliance Runbook (`docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md`)**](docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md)
 - [**Kenyan Hospital Pilot Validation & Recalibration Protocol (`docs/PILOT_VALIDATION_AND_RECALIBRATION.md`)**](docs/PILOT_VALIDATION_AND_RECALIBRATION.md)
 - [**Public Unauthenticated Contract (`docs/ASSUMED_API_CONTRACT.md`)**](docs/ASSUMED_API_CONTRACT.md)
+- [**Executive Technical Brief: ML & Backend (`docs/EXECUTIVE_ML_AND_BACKEND_BRIEF.md`)**](docs/EXECUTIVE_ML_AND_BACKEND_BRIEF.md)
 - [**NCBI Portable ML Baseline Report (`docs/reports/ML_BASELINE_REPORT_NCBI_V1.md`)**](docs/reports/ML_BASELINE_REPORT_NCBI_V1.md)
 - [**Image Credits & Asset Guide (`docs/IMAGE_CREDITS.md`)**](docs/IMAGE_CREDITS.md)
 
 ---
 
-**Republic of Kenya, Ministry of Health.** Built for self-hosted national antimicrobial resistance surveillance and clinical decision support.
+**AMR Nexus.** Built for self-hosted One Health antimicrobial resistance surveillance and clinical decision support.

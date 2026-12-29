@@ -17,6 +17,6 @@ When a user navigates to `/login`, the frontend communicates with the standalone
 
 ## 3. Infrastructure Health & Standards Endpoints
 
-- **`GET /health`**: Liveness check (`200 OK`, `{ "status": "ok", "service": "amr-nexus-python-api", "env": "...", "model_id": "...", "database": "sqlite3" }`).
-- **`GET /ready`**: Readiness check (`200 OK`, `{ "status": "ready", "db": "ok", "model_id": "..." }`) verifying active SQLite WAL query execution and ML artifact load.
+- **`GET /health`**: Liveness check (`200 OK`, `{ "status": "ok", "service": "amr-nexus-python-api", "env": "...", "model_id": "...", "database": "sqlite3" | "postgresql" }`).
+- **`GET /ready`**: Readiness check (`200 OK`, `{ "status": "ready", "db": "ok", "model_id": "..." }`) verifying active database query execution (SQLite WAL default or PostgreSQL via `AMR_DATABASE_URL`) and ML artifact load.
 - **`GET /api/standards`**: Unauthenticated standards metadata registry (`clsi_m100`, `eucast`, `clsi_m39`, `who_aware`, `who_bppl`, `who_glass`, `ai_reporting`, `legal_framework`).

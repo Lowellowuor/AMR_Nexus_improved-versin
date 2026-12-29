@@ -132,24 +132,13 @@ export function OnboardingFaqSection({ externalFaqId }: OnboardingFaqSectionProp
                     >
                       <p>{item.answer}</p>
                       {item.linkLabel && item.linkHref && (
-                        item.linkHref.endsWith('.pdf') ? (
-                          <a
-                            href={item.linkHref}
-                            download
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
-                          >
-                            <span>{item.linkLabel}</span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        ) : (
-                          <Link
-                            to={item.linkHref}
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
-                          >
-                            <span>{item.linkLabel}</span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Link>
-                        )
+                        <Link
+                          to={item.linkHref}
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#4E693F] hover:text-[#CF572E] hover:underline whitespace-nowrap"
+                        >
+                          <span>{item.linkLabel}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
                       )}
                     </div>
                   )}
