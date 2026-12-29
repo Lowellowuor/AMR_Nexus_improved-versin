@@ -89,10 +89,10 @@ export const WELCOME_CONTENT = {
 
   brand: {
     name: 'AMR Nexus',
-    supervisionLine: 'Republic of Kenya · Ministry of Health Supervision',
+    supervisionLine: 'Aligned with CLSI M100 · EUCAST · WHO GLASS · Kenya DPA 2019',
     shortDescription:
-      'Pre-AST clinical decision-support and One Health AMR surveillance platform for Kenya across human clinical, veterinary, and environmental sentinel sites.',
-    copyrightLine: 'Republic of Kenya, Ministry of Health. All rights reserved.',
+      'One Health AMR surveillance, laboratory quality, and pre-AST decision-support platform for Kenya across human clinical, veterinary, and environmental sentinel sites.',
+    copyrightLine: '© 2026 AMR Nexus. Surveillance and decision-support software.',
   },
 
   header: {
@@ -264,19 +264,19 @@ export const WELCOME_CONTENT = {
       {
         id: 'interop-readiness',
         index: '05',
-        title: 'WHONET, HL7 FHIR & Reagent Stockout Readiness',
-        meta: 'SNOMED CT · LOINC · WHO ATC · WHO GLASS 2025',
+        title: 'WHONET, HL7 FHIR, Stockouts & 47-County Choropleth',
+        meta: 'SNOMED CT · LOINC · geoBoundaries CC BY 4.0 · Offline map',
         description:
-          'Ingests WHONET exports and HL7 FHIR DiagnosticReport payloads mapped through governed GLASS terminology tables, while tracking monthly facility disk and VITEK reagent stockouts so untested gaps are never misread as 0% resistance.',
+          'Ingests WHONET exports and HL7 FHIR DiagnosticReport payloads with strict county and subject.reference validation, tracks monthly reagent stockouts so untested gaps are never misread as 0% resistance, and visualizes county MDR, isolate volume, and EB-shrunk rates in an NLM/MicroBIGG-E style 47-county choropleth with an offline vector mode.',
         spanWide: true,
       },
       {
         id: 'governance',
         index: '06',
-        title: 'Case Timelines & Statutory Data Governance',
-        meta: 'Kenya DPA 2019 · Digital Health Act 2023 (2025 Regs)',
+        title: 'Security, Auditability & Dual-Database Architecture',
+        meta: 'TOTP MFA · Break-glass · PostgreSQL 16 · Zero-pickle ML',
         description:
-          'Records time-stamped case confirmations and alert precision KPIs alongside keyed HMAC-SHA256 pseudonymisation, free-text PII guards, 0.05° geomasking, and an immutable privileged-action audit log.',
+          'Enforces 128-bit keyed pseudonymisation, soft deletes, append-only audit_events DB triggers, optimistic concurrency (409 CONFLICT_STALE_RECORD), RFC 6238 TOTP MFA with 8 single-use recovery codes, 2-hour break-glass access with 24-hour admin review, AES-GCM encrypted offline queuing, and a dual SQLite / PostgreSQL 16 (psycopg v3) runtime.',
         spanWide: false,
       },
     ] satisfies CapabilityItem[],
@@ -362,14 +362,14 @@ export const WELCOME_CONTENT = {
       {
         id: 'tripod-ai',
         tabLabel: 'TRIPOD+AI Model',
-        title: 'Pre-AST Empiric Risk Model Governance',
-        edition: 'TRIPOD+AI (BMJ 2024) · PROBAST+AI',
+        title: 'Pre-AST Shadow Baseline & Zero-Pickle Governance',
+        edition: 'amr-ncbi-xgb-portable-v1 · TRIPOD+AI (BMJ 2024)',
         summary:
-          'Designed strictly for pre-AST clinical triage without target leakage from susceptibility results, audited continuously across subgroups and calibration metrics.',
+          'Surveillance metadata baseline run strictly in shadow mode (clinical_ready: false) with post-AST leakage isolation, SHA-256 artifact verification (9/9), and a zero-pickle JSON encoder (amr_ncbi_preprocessor.json).',
         criteria: [
-          'Validation performance (n = 480): AUROC 0.796 (95% CI 0.757–0.835), calibration slope 1.008, Brier score 0.1834, and decision-curve net benefit 0.2792.',
-          '5-dimension Population Stability Index (PSI) drift checks and subgroup AUROC/Brier stratification by county, sector, and specimen type.',
-          'Challenger retraining requires passing calibration slope (0.85–1.15), AUROC non-inferiority, and Brier acceptability gates before promotion.',
+          'Verified NCBI cohort (n = 13,345, 30.7% MDR): portable 5-fold CV AUROC 0.842 ± 0.007 (ECE 0.0243) vs. temporal holdout AUROC 0.705 (n = 2,671, ECE 0.1881).',
+          '90% split-conformal prediction sets (q_90 = 0.759, 22.8% out-of-fold abstention) flag uncertain isolates instead of forcing binary guesses.',
+          'Documents Africa subset selection bias (n = 369, 90.0% MDR) and 6 WISCA per-drug models with both pooled and within-species AUROC.',
         ],
       },
       {
@@ -391,7 +391,7 @@ export const WELCOME_CONTENT = {
   oneHealth: {
     heading: 'One Health & WHO Tricycle surveillance',
     sharedStatement:
-      'Aligned with the WHO ESBL E. coli Tricycle Protocol across human hospitals, veterinary sentinels, and environmental waterways, keeping human clinical breakpoints strictly separate from veterinary and ecological cut-offs.',
+      'Aligned with the WHO ESBL E. coli Tricycle Protocol across human hospitals, veterinary sentinels, and environmental waterways, keeping human clinical breakpoints strictly separate from veterinary and ecological cut-offs. County-level spatial layers use 47-county geoBoundaries (CC BY 4.0) polygons with an air-gapped Offline grid mode.',
     pillars: [
       {
         id: 'human',
@@ -461,7 +461,7 @@ export const WELCOME_CONTENT = {
         guardrails: [
           'Clinical disclaimer banner enforces culture confirmation prior to definitive therapy change.',
           'Client-side PII detector warns before submitting phone numbers, national IDs, or patient names in notes.',
-          'Offline submissions attach idempotency keys to prevent duplicate records on unstable clinic links.',
+          'AES-GCM-256 encrypted IndexedDB offline queue attaches idempotency keys, and 15-minute idle lock protects unattended ward tablets.',
         ],
       },
       {
@@ -471,9 +471,9 @@ export const WELCOME_CONTENT = {
         description:
           'Resolves flagged intrinsic-resistance or rare phenotypes in Lab Queue, confirms MIC/disk susceptibility outcomes, and logs monthly antimicrobial disk and card stockouts.',
         guardrails: [
-          'Impossible phenotypes remain quarantined from official surveillance denominators until verified.',
-          'Tracks EQA proficiency status and reagent availability per facility and sampling site.',
-          'Supports WHONET and HL7 FHIR DiagnosticReport / Observation ingestion.',
+          'Optimistic concurrency (HTTP 409 CONFLICT_STALE_RECORD) prevents silent overwrites when two users review the same outcome.',
+          'Strict WHONET and HL7 FHIR ingestion enforces county and subject.reference identity before accepting records.',
+          'Monthly stockout tracking distinguishes confirmed 0% resistance from untested reagent gaps.',
         ],
       },
       {
@@ -481,23 +481,23 @@ export const WELCOME_CONTENT = {
         title: 'Epidemiologist & analyst',
         scope: 'CLSI M39 · Hotspots · WHO GLASS',
         description:
-          'Audits deduplicated facility antibiograms, AWaRe stewardship scorecards, Empirical-Bayes hotspots, Spearman AMU-resistance correlations, and EWS backtested forecasts.',
+          'Audits deduplicated facility antibiograms, AWaRe stewardship scorecards, Empirical-Bayes hotspots, NLM/MicroBIGG-E style 47-county choropleth maps, and EWS backtested forecasts.',
         guardrails: [
           'Newcombe 95% difference intervals and Mantel-Haenszel adjusted OR prevent spurious trend conclusions.',
           'Small-cell (< 5) counts and sub-threshold (< 30) antibiogram strata are automatically flagged or suppressed.',
-          'Exports WHO GLASS 2025 and DHIS2/KHIS-aligned county summaries.',
+          'Exports WHO GLASS 2025 and DHIS2/KHIS-aligned county summaries with zero third-party trackers.',
         ],
       },
       {
         id: 'admin',
         title: 'County & national admin',
-        scope: 'RBAC · Terminology · DPA compliance',
+        scope: 'RBAC · MFA · Break-glass · Backups',
         description:
-          'Administers role-based permissions, alert escalation routing, SNOMED CT / LOINC / ATC terminology versions, model challenger promotion gates, and DPA data-subject requests.',
+          'Administers role-based permissions, TOTP MFA enforcement, the 24-hour emergency break-glass review queue, terminology versions, PostgreSQL 16 migrations, and DPA data-subject requests.',
         guardrails: [
-          'Immutable audit trail captures privileged exports, account changes, and alert closures with reason codes.',
-          'Bootstrap admin provisioning requires explicit verification token safeguards in production.',
-          'Self-hosted Kenyan deployment model preserves national data residency.',
+          'Immutable append-only audit_events DB triggers capture privileged exports, break-glass sessions, account changes, and soft deletes.',
+          'Fail-fast production secrets (AMR_JWT_SECRET, 128-bit AMR_PSEUDONYM_KEY), SSRF-guarded webhook alerts, and isolated backup restore verification.',
+          'Self-hosted Kenyan deployment supports SQLite default or PostgreSQL 16 (psycopg v3) with full national data residency.',
         ],
       },
     ] satisfies RoleSummary[],
@@ -512,22 +512,22 @@ export const WELCOME_CONTENT = {
     governanceCards: [
       {
         id: 'clinical-ai',
-        title: 'Clinical & AI Governance (TRIPOD+AI / PROBAST+AI)',
+        title: 'Clinical & AI Governance (TRIPOD+AI / DECIDE-AI)',
         points: [
-          'Strict separation between deterministic AST rules (CLSI M100 Ed36, EUCAST v16.1, Magiorakos MDR/XDR/PDR, WHO BPPL 2024) and pre-AST statistical risk scoring.',
-          'Published validation benchmarks (n = 480): AUROC 0.796 (95% CI 0.757–0.835), calibration slope 1.008, Brier score 0.1834, and subgroup equity stratification.',
-          'Verification-bias disclosure: model calibration reflects tested clinical cultures; untested or stockout facilities require monthly Lab Readiness review.',
-          'Continuous 5-dimension PSI drift monitoring and mandatory calibration/AUROC promotion gates before any retrained challenger model replaces production.',
+          'Strict separation between deterministic AST rules (CLSI M100 Ed36, EUCAST v16.1, WHO BPPL 2024) and the shadow-mode baseline (clinical_ready: false).',
+          'Verified NCBI baseline (n = 13,345): portable 5-fold CV AUROC 0.842 ± 0.007 vs. temporal holdout 0.705 (ECE 0.1881) and Africa subset selection bias (n = 369, 90.0% MDR).',
+          '90% split-conformal abstention (q_90 = 0.759, 22.8% abstention rate) bounds uncertainty rather than forcing binary dosing guesses.',
+          'Zero-pickle JSON encoder (amr_ncbi_preprocessor.json) and 9/9 SHA-256 checksum checks prevent unsafe deserialization or tampered model loading.',
         ],
       },
       {
         id: 'legal-privacy',
-        title: 'Privacy & Statutory Compliance (Kenya DPA 2019 & Digital Health Act 2023)',
+        title: 'Privacy, Security & Statutory Controls (Kenya DPA 2019)',
         points: [
-          'Zero direct patient identifiers stored: names and National IDs are excluded, patient references use keyed HMAC-SHA256 pseudonyms, and free-text fields run live PII detection.',
-          'Statistical disclosure controls enforce < 5 small-cell suppression in hotspot tables and ~5.5 km (0.05°) geomasking on sentinel site coordinates.',
-          'Full audit trail of privileged actions, alert closure reasons, laboratory verifications, and WHO GLASS exports, alongside data-subject export and erasure workflows.',
-          'Self-hosted national deployment profile with zero third-party advertising trackers, behavioral cookies, or external telemetry beacons.',
+          'Zero direct patient identifiers stored: dedicated 128-bit keyed HMAC-SHA256 pseudonymisation, free-text PII detection, < 5 small-cell suppression, and 0.05° geomasking.',
+          'RFC 6238 TOTP MFA with 8 single-use hashed recovery codes, 15-minute idle screen lock, and mandatory first-login password rotation.',
+          'Audited 2-hour emergency break-glass access with mandatory 24-hour administrator review queue and append-only DB triggers on audit_events.',
+          'Soft deletes, optimistic concurrency (409), AES-GCM-256 encrypted offline queue, SSRF-guarded webhook failover, and tested PostgreSQL 16 backup/restore drills.',
         ],
       },
     ],
@@ -537,10 +537,10 @@ export const WELCOME_CONTENT = {
   onboardingFaq: {
     heading: 'Getting started & frequently asked questions',
     subheading:
-      'Guidance for first-time Ministry of Health, county, hospital, and laboratory personnel requesting authorized access.',
+      'Guidance for first-time county, hospital, laboratory, and research personnel requesting authorized access.',
     accessTitle: 'How to request authorized access',
     accessDescription:
-      'AMR Nexus uses role-separated accounts provisioned by the Ministry of Health or your designated county administrator.',
+      'AMR Nexus uses role-separated accounts provisioned by your designated institutional or county administrator.',
     accessSteps: [
       {
         step: '01',
@@ -550,12 +550,12 @@ export const WELCOME_CONTENT = {
       {
         step: '02',
         title: 'Submit a facility authorization request',
-        detail: 'Email amr@health.go.ke with your work email, facility or county unit, and requested role scope.',
+        detail: 'Email tech@amrnexus.org with your institutional email, facility or county unit, and requested role scope.',
       },
       {
         step: '03',
-        title: 'Activate with mandatory rotation',
-        detail: 'Sign in with your one-time temporary password and set a personal 12+ character passphrase before accessing records.',
+        title: 'Activate password rotation & TOTP MFA',
+        detail: 'Replace your temporary password on first sign-in (enforced server-side), then enable TOTP MFA and save your 8 recovery codes in Settings.',
       },
     ],
     roleInspectorLabel: 'Inspect role permissions',
@@ -564,35 +564,49 @@ export const WELCOME_CONTENT = {
         id: 'credentials',
         question: 'How do I obtain credentials or change my assigned county scope?',
         answer:
-          'Authorized Ministry of Health administrators create accounts in User Management. There is no public sign-up. Contact your county AMR focal person or amr@health.go.ke for a new account, password reset, or county scope change.',
+          'Designated administrators create accounts in User Management. There is no public sign-up. Contact your county AMR focal person or tech@amrnexus.org for a new account, password reset, or county scope change.',
+      },
+      {
+        id: 'mfa',
+        question: 'How do MFA, idle lock, and emergency break-glass access work?',
+        answer:
+          'Accounts support RFC 6238 TOTP MFA with 8 single-use hashed recovery codes (configurable in Settings). Unattended sessions lock after 15 minutes of inactivity. For urgent clinical incidents, authorized staff can trigger audited 2-hour break-glass access, which enters the Admin 24-hour review queue.',
       },
       {
         id: 'offline',
         question: 'Can clinicians and laboratories submit isolates when clinic internet drops?',
         answer:
-          'Yes. AMR Nexus is an installable Progressive Web App (PWA) with an IndexedDB offline queue. Submitted isolates and site readiness updates attach idempotency keys so they synchronize safely once connectivity returns without creating duplicates.',
+          'Yes. AMR Nexus is an installable PWA with an AES-GCM-256 encrypted IndexedDB offline queue. Submissions attach idempotency keys, and outcome updates check expected_lab_status with HTTP 409 conflict alerts so stale records are never silently overwritten.',
       },
       {
         id: 'pii',
         question: 'What patient data can and cannot be entered into the system?',
         answer:
-          'Never enter patient names, phone numbers, or National ID numbers. Use only pseudonymous patient_id_hash tokens generated via keyed HMAC-SHA256. Free-text clinical notes run a live Kenya DPA 2019 PII detector, and exported maps apply ~5.5 km (0.05°) geomasking plus n < 5 suppression.',
+          'Never enter patient names, phone numbers, or National ID numbers. Use only pseudonymous patient_id_hash tokens generated via 128-bit keyed HMAC-SHA256. Free-text clinical notes run a live Kenya DPA 2019 PII detector, and public maps apply ~5.5 km (0.05°) geomasking plus n < 5 suppression.',
         linkLabel: 'Read Privacy & DPIA Notice',
         linkHref: '/privacy',
       },
       {
         id: 'interop',
-        question: 'Does AMR Nexus work with WHONET, HL7 FHIR, and Kenya KHIS / DHIS2?',
+        question: 'Does AMR Nexus work with WHONET, HL7 FHIR, and PostgreSQL 16?',
         answer:
-          'Yes. The Bulk Import module parses native WHONET CSV/TSV exports, ingests HL7 FHIR R4 Bundle/DiagnosticReport/Observation payloads with dry-run CLSI pre-flight checks, and generates KE_MOH_AMR_GLASS_MONTHLY indicator payloads for KHIS / DHIS2.',
+          'Yes. Bulk Import parses WHONET CSV/TSV exports and HL7 FHIR R4 Bundle/DiagnosticReport/Observation payloads with strict county and subject.reference validation. The backend runs on SQLite by default and switches cleanly to PostgreSQL 16 (psycopg v3) when AMR_DATABASE_URL is configured.',
+      },
+      {
+        id: 'brief',
+        question: 'Where can my team download the ML and backend technical brief?',
+        answer:
+          'You can download the formatted 5-page Executive Technical Brief PDF covering verified model metrics, zero-pickle integrity checks, dual-database architecture, Phases 1 to 4 security controls, and the live pilot roadmap.',
+        linkLabel: 'Download Executive Brief (PDF)',
+        linkHref: '/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf',
       },
     ] satisfies FaqItem[],
   },
 
   finalCta: {
-    heading: 'Access the Kenya AMR Nexus workspace',
+    heading: 'Access the AMR Nexus workspace',
     subhead:
-      'Sign in with your Ministry of Health, county surveillance, hospital clinician, or accredited microbiology laboratory credentials.',
+      'Sign in with your authorized hospital clinician, microbiology laboratory, county surveillance, or administrator credentials.',
     buttonLabel: 'Sign in',
     signedInButtonLabel: 'Go to dashboard',
   },
@@ -602,7 +616,7 @@ export const WELCOME_CONTENT = {
     contacts: [
       { label: 'Technical support', email: 'tech@amrnexus.org' },
       { label: 'Data Protection Officer', email: 'dpo@amrnexus.org' },
-      { label: 'Ministry of Health AMR Unit', email: 'amr@health.go.ke' },
+      { label: 'AMR Program Coordination', email: 'amr@amrnexus.org' },
     ] satisfies ContactEntry[],
     links: [
       { label: 'Capabilities & Standards', to: '/welcome/capabilities', external: false },

@@ -219,7 +219,7 @@ export function EditorialBentoSection() {
             </div>
             <div className="space-y-0.5">
               <h3 className="font-editorial text-lg font-bold text-[#241E1C]">
-                Need an authorized MoH account or answers?
+                Need an authorized account or answers?
               </h3>
               <p className="font-editorial-body text-xs sm:text-sm text-[#544A43]">
                 Follow the 3-step onboarding guide, inspect role permissions, or browse common FAQs.

@@ -100,7 +100,7 @@ export function buildWelcomeSearchIndex(): WelcomeSearchItem[] {
     {
       id: 'res-login',
       title: 'Authorized Sign In & Role Inspector',
-      summary: 'Sign in with Ministry of Health, county, hospital, or laboratory credentials.',
+      summary: 'Sign in with authorized facility, county, hospital, or laboratory credentials.',
       category: 'Resource',
       route: '/login',
       keywords: 'login sign in access credentials role permissions account'.toLowerCase(),

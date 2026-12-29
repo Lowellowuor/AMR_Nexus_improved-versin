@@ -1,11 +1,10 @@
 import React, { useEffect } from 'react';
 import { WELCOME_CONTENT } from '@/src/pages/welcome/content';
-import { EditorialBentoSection } from '@/src/pages/welcome/EditorialBentoSection';
-import { FinalCtaSection } from '@/src/pages/welcome/FinalCtaSection';
 import { HeroSection } from '@/src/pages/welcome/HeroSection';
-import { TrustStripSection } from '@/src/pages/welcome/TrustStripSection';
+import { ModelEvidenceSection } from '@/src/pages/welcome/ModelEvidenceSection';
 import { WelcomeFooter } from '@/src/pages/welcome/WelcomeFooter';
 import { WelcomeHeader } from '@/src/pages/welcome/WelcomeHeader';
+import { WorkflowStripSection } from '@/src/pages/welcome/WorkflowStripSection';
 
 function setMetaTag(selector: string, attrs: Record<string, string>, content: string) {
   let el = document.querySelector<HTMLMetaElement>(selector);
@@ -78,10 +77,6 @@ export function WelcomePage() {
       applicationCategory: 'HealthApplication',
       operatingSystem: 'All',
       description: WELCOME_CONTENT.seo.description,
-      publisher: {
-        '@type': 'GovernmentOrganization',
-        name: 'Ministry of Health, Republic of Kenya',
-      },
     });
   }, []);
 
@@ -91,9 +86,8 @@ export function WelcomePage() {
 
       <main id="main-content" className="flex-1">
         <HeroSection />
-        <EditorialBentoSection />
-        <TrustStripSection />
-        <FinalCtaSection />
+        <WorkflowStripSection />
+        <ModelEvidenceSection />
       </main>
 
       <WelcomeFooter />
