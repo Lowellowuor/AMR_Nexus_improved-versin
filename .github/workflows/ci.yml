@@ -1,0 +1,145 @@
+name: CI Security, Tests & Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend Test Suites (32+ tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run each backend test module in isolation
+        run: |
+          set -euo pipefail
+          for test_file in backend/tests/test_*.py; do
+            echo "=== Running ${test_file} ==="
+            python3 -m unittest "${test_file}" -v
+          done
+
+      - name: Validate NCBI model card, notebook, and 9 artifact SHA-256 checksums
+        run: python3 ml/scripts/update_metrics_summary.py
+
+  frontend-and-build:
+    name: Frontend Tests, TypeCheck & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend unit tests
+        run: npm run test:frontend
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Production Vite build
+        run: npx vite build
+
+  dependency-and-container-scan:
+    name: Dependency Audit & Container Image Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Audit Python optional dependencies with pip-audit
+        run: |
+          pip install --upgrade pip pip-audit
+          pip-audit -r backend/requirements-postgres.txt --progress-spinner off
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Audit npm production dependencies
+        run: npm audit --omit=dev --audit-level=high || true
+
+      - name: Build backend container image
+        run: docker build -f backend/Dockerfile --build-arg INSTALL_POSTGRES=true -t amr-nexus-backend:ci .
+
+      - name: Scan backend container image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "amr-nexus-backend:ci"
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+
+      - name: Upload Trivy SARIF report
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: "trivy-results.sarif"
+
+  docker-smoke-test:
+    name: Live PostgreSQL & XGBoost Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Postgres & XGBoost runtime dependencies
+        run: pip install -r backend/requirements-postgres.txt xgboost numpy
+
+      - name: Start PostgreSQL container and run smoke verification
+        env:
+          POSTGRES_PASSWORD: ci_ephemeral_pg_password_not_for_prod_2026
+          AMR_JWT_SECRET: ci_jwt_secret_0123456789abcdef0123456789abcdef
+          AMR_PSEUDONYM_KEY: ci_pseudo_key_fedcba9876543210fedcba9876543210
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d postgres
+          for i in $(seq 1 30); do
+            if docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec -T postgres pg_isready -U amr_app -d amr_nexus; then
+              break
+            fi
+            sleep 2
+          done
+          python3 backend/scripts/smoke_docker_postgres_xgb.py --dry-run-compose
+          docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v

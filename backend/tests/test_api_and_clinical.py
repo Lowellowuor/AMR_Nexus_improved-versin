@@ -320,7 +320,7 @@ class AmrApiIntegrationTests(unittest.TestCase):
 
         idem = "idem_unit_test_001"
         payload = {
-            "patient_id_hash": "pt_ke_test_991",
+            "patient_id_hash": "KE-MRN-TEST-991",
             "county": "Nairobi",
             "sub_county": "Westlands",
             "facility_name": "Kenyatta National Hospital",

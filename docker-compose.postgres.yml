@@ -6,12 +6,25 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: amr-nexus-postgres
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - archive_command=test ! -f /var/lib/postgresql/wal_archive/%f && cp %p /var/lib/postgresql/wal_archive/%f
+      - -c
+      - max_connections=100
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-amr_nexus}
       POSTGRES_USER: ${POSTGRES_USER:-amr_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD before starting}
     volumes:
       - amr_postgres_data:/var/lib/postgresql/data
+      - amr_pg_wal_archive:/var/lib/postgresql/wal_archive
       - ./backend/migrations/postgres/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
     expose:
       - "5432"
@@ -31,6 +44,42 @@ services:
         condition: service_healthy
     environment:
       AMR_DATABASE_URL: postgresql://${POSTGRES_USER:-amr_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-amr_nexus}
+      # Thread-to-connection ratio: AMR_MAX_CONCURRENT_REQUESTS=64 -> pool max 16 (4:1 multiplexing).
+      AMR_MAX_CONCURRENT_REQUESTS: ${AMR_MAX_CONCURRENT_REQUESTS:-64}
+      AMR_PG_POOL_MIN_SIZE: ${AMR_PG_POOL_MIN_SIZE:-2}
+      AMR_PG_POOL_MAX_SIZE: ${AMR_PG_POOL_MAX_SIZE:-16}
+      AMR_PG_POOL_TIMEOUT: ${AMR_PG_POOL_TIMEOUT:-10}
+
+  backup-scheduler:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        INSTALL_POSTGRES: "true"
+    container_name: amr-nexus-backup-scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          sh /app/backend/scripts/scheduled_backup.sh || echo '{"level":"error","event":"scheduled_backup_failed"}' >&2
+          sleep "${AMR_BACKUP_INTERVAL_SECONDS:-21600}"
+        done
+    environment:
+      AMR_DATABASE_URL: postgresql://${POSTGRES_USER:-amr_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-amr_nexus}
+      AMR_BACKUP_DIR: /var/lib/amr-nexus/backups
+      AMR_BACKUP_KEEP: ${AMR_BACKUP_KEEP:-14}
+      AMR_BACKUP_INTERVAL_SECONDS: ${AMR_BACKUP_INTERVAL_SECONDS:-21600}
+      AMR_BACKUP_PASSPHRASE: ${AMR_BACKUP_PASSPHRASE:-}
+      AMR_BACKUP_OFFSITE_TARGET: ${AMR_BACKUP_OFFSITE_TARGET:-}
+    volumes:
+      - amr_pg_backups:/var/lib/amr-nexus/backups
+      - amr_pg_wal_archive:/var/lib/postgresql/wal_archive:ro
+    restart: unless-stopped
 
 volumes:
   amr_postgres_data:
+  amr_pg_wal_archive:
+  amr_pg_backups:

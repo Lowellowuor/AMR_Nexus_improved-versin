@@ -1,0 +1,125 @@
+openapi: 3.1.0
+info:
+  title: AMR Nexus Surveillance API
+  version: "1.0.0"
+  description: >
+    Kenya One Health Antimicrobial Resistance surveillance API.
+    Note: Routes are served under `/api/*` (and unversioned mirrors for health/readiness).
+    Planned versioning migration path: mount `/api/v1/*` alias before breaking changes.
+servers:
+  - url: https://localhost:3443/api
+    description: Local TLS reverse proxy
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Service healthy
+        "503":
+          description: Model artifact unavailable (`MODEL_UNAVAILABLE`)
+  /ready:
+    get:
+      summary: Readiness probe (database + model artifact)
+      security: []
+      responses:
+        "200":
+          description: Ready
+        "503":
+          description: Unavailable
+  /auth/login:
+    post:
+      summary: Authenticate with email/password and optional TOTP/recovery code
+      security: []
+      responses:
+        "200":
+          description: Access token issued or `mfa_required`
+        "401":
+          description: Invalid credentials
+        "429":
+          description: Rate limited (`Retry-After`)
+  /auth/break-glass:
+    post:
+      summary: Activate audited 2-hour emergency cross-county access
+      responses:
+        "201":
+          description: Break-glass session activated
+        "429":
+          description: Rate limited (`RATE_LIMITED`)
+  /user/delete-request:
+    post:
+      summary: Kenya DPA 2019 irreversible account anonymization and session revocation
+      responses:
+        "200":
+          description: Account anonymized (`erased`) with `erasure_id`
+  /predict:
+    post:
+      summary: Submit isolate for deterministic CLSI rule check and pre-AST risk score
+      responses:
+        "201":
+          description: Prediction persisted
+        "400":
+          description: Restricted pre-pseudonymized prefix (`INVALID_PSEUDONYM`)
+        "429":
+          description: Rate limited (`RATE_LIMITED`)
+        "503":
+          description: Model unavailable (`MODEL_UNAVAILABLE`)
+  /predictions:
+    get:
+      summary: Paginated prediction list
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Paginated predictions (`items`, `limit`, `offset`, `total`, `has_more`)
+  /predictions/{id}/outcome:
+    post:
+      summary: Record confirmed laboratory AST outcome with optimistic concurrency
+      responses:
+        "200":
+          description: Outcome confirmed
+        "409":
+          description: Stale record (`CONFLICT_STALE_RECORD`)
+        "429":
+          description: Rate limited (`RATE_LIMITED`)
+  /cases:
+    get:
+      summary: Paginated clinical/IPC case list
+      responses:
+        "200":
+          description: Paginated cases (`items`, `limit`, `offset`, `total`, `has_more`)
+  /audit/events:
+    get:
+      summary: Paginated append-only audit log
+      responses:
+        "200":
+          description: Paginated audit events (`items`, `limit`, `offset`, `total`, `has_more`)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+        code:
+          type: string
+          enum:
+            - INVALID_PSEUDONYM
+            - MODEL_UNAVAILABLE
+            - RATE_LIMITED
+            - CONFLICT_STALE_RECORD
+            - PASSWORD_CHANGE_REQUIRED
+            - BACKEND_UNAVAILABLE

@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from backend.config import SETTINGS
 from backend.db import db_manager
 from backend.ml.predictor import (
+    ModelUnavailableError,
     compute_psi_drift,
     get_challenger_comparison,
     get_model_artifact,
@@ -34,7 +35,6 @@ from backend.ml.predictor import (
 from backend.ml.ncbi_shadow import get_ncbi_shadow_status
 from backend.ml.train_model import (
     promote_challenger_model,
-    train_and_save_model,
     train_challenger_model,
 )
 from backend.security import (
@@ -100,10 +100,14 @@ CLINICAL_DISCLAIMER = (
     "susceptibility results before changing treatment."
 )
 
-VALID_ROLES = {"admin", "analyst", "clinician", "viewer"}
+VALID_ROLES = {"admin", "analyst", "clinician", "viewer", "interop_admin"}
 VALID_SECTORS = {"Human", "Animal", "Environment"}
 VALID_SIR = {"S", "I", "R"}
 VALID_SOURCES = {"pathogen", "antibiotic", "specimen"}
+
+
+class InvalidPseudonymError(ValueError):
+    """Raised when a non-privileged caller attempts to bypass server-side HMAC pseudonymization."""
 
 COUNTY_COORDS: dict[str, tuple[float, float]] = {
     "Nairobi": (-1.2921, 36.8219),
@@ -136,6 +140,26 @@ _LOGIN_LIMITER = LoginRateLimiter(
 _ACCOUNT_LIMITER = LoginRateLimiter(
     max_attempts=max(12, SETTINGS.login_rate_limit_max * 2),
     window_seconds=SETTINGS.login_rate_limit_window_sec,
+)
+_MFA_LIMITER = LoginRateLimiter(
+    max_attempts=max(3, int(os.environ.get("AMR_MFA_RATE_LIMIT") or "10")),
+    window_seconds=SETTINGS.login_rate_limit_window_sec,
+)
+_PASSWORD_LIMITER = LoginRateLimiter(
+    max_attempts=max(3, int(os.environ.get("AMR_PASSWORD_RATE_LIMIT") or "8")),
+    window_seconds=SETTINGS.login_rate_limit_window_sec,
+)
+_BREAK_GLASS_LIMITER = LoginRateLimiter(
+    max_attempts=max(2, int(os.environ.get("AMR_BREAK_GLASS_RATE_LIMIT") or "6")),
+    window_seconds=SETTINGS.login_rate_limit_window_sec,
+)
+_PREDICT_LIMITER = LoginRateLimiter(
+    max_attempts=max(5, int(os.environ.get("AMR_PREDICT_RATE_LIMIT") or "60")),
+    window_seconds=max(10, int(os.environ.get("AMR_PREDICT_WINDOW_SECONDS") or "60")),
+)
+_OUTCOME_LIMITER = LoginRateLimiter(
+    max_attempts=max(5, int(os.environ.get("AMR_OUTCOME_RATE_LIMIT") or "30")),
+    window_seconds=max(10, int(os.environ.get("AMR_OUTCOME_WINDOW_SECONDS") or "60")),
 )
 
 
@@ -662,12 +686,27 @@ def _persist_prediction_tx(
             return _hydrate_prediction(existing_idem)
 
     raw_patient_key = require_str(payload, "patient_id_hash", min_len=4, max_len=96)
-    # Keyed HMAC pseudonymisation unless already pre-pseudonymised or synthetic demo hash
-    patient_id_hash = (
-        raw_patient_key
-        if raw_patient_key.startswith(("pt_hmac_", "pt_ke_"))
-        else pseudonymize_patient_id(raw_patient_key)
-    )
+    # P0-2: Always HMAC-hash raw identifiers server-side. Caller-supplied pre-pseudonymized
+    # prefixes are rejected (400 INVALID_PSEUDONYM) unless the caller holds the privileged
+    # interop_admin role, in which case acceptance is audit-logged every time.
+    if raw_patient_key.startswith(("pt_hmac_", "pt_ke_")):
+        if actor_role != "interop_admin":
+            raise InvalidPseudonymError(
+                "Pre-pseudonymized identifiers (pt_ke_/pt_hmac_) are restricted to the interop_admin role."
+            )
+        patient_id_hash = raw_patient_key
+        _log_audit(
+            conn,
+            actor_email,
+            actor_role,
+            ip_address,
+            "PRE_PSEUDONYMIZED_ID_ACCEPTED",
+            "prediction/import",
+            "success",
+            {"prefix": "pt_hmac_" if raw_patient_key.startswith("pt_hmac_") else "pt_ke_"},
+        )
+    else:
+        patient_id_hash = pseudonymize_patient_id(raw_patient_key)
     submission_mode = (
         optional_str(payload, "submission_mode", default="post_ast", max_len=24) or "post_ast"
     ).lower()
@@ -1073,6 +1112,38 @@ def _persist_prediction_tx(
 
 class AmrRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # P0-4: Socket read/write timeout (seconds) to mitigate slow-loris / stalled connections.
+    timeout = max(5, int(os.environ.get("AMR_HANDLER_TIMEOUT_SECONDS") or "15"))
+
+    def _enforce_rate_limit(
+        self,
+        limiter: LoginRateLimiter,
+        user: dict[str, Any] | None,
+        label: str,
+        *,
+        record_hit: bool = True,
+    ) -> bool:
+        ip = self._client_ip()
+        ip_key = f"ip:{label}:{ip}"
+        user_id = str(user["id"]) if user else "anon"
+        user_key = f"user:{label}:{user_id}"
+        ip_ok, ip_retry = limiter.check(ip_key)
+        usr_ok, usr_retry = limiter.check(user_key)
+        if not ip_ok or not usr_ok:
+            wait_sec = max(ip_retry, usr_retry)
+            self._send_json(
+                429,
+                {
+                    "detail": f"Rate limit exceeded for {label}. Try again in {wait_sec} seconds.",
+                    "code": "RATE_LIMITED",
+                },
+                extra_headers={"Retry-After": str(wait_sec)},
+            )
+            return False
+        if record_hit:
+            limiter.record_failure(ip_key)
+            limiter.record_failure(user_key)
+        return True
 
     def log_message(self, format: str, *args: Any) -> None:
         pass
@@ -1501,10 +1572,32 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                     return
 
             self._send_json(404, {"detail": "Endpoint not found."})
+        except InvalidPseudonymError as exc:
+            self._send_json(400, {"detail": str(exc), "code": "INVALID_PSEUDONYM"})
+        except ModelUnavailableError as exc:
+            _emit_log(
+                "error",
+                "model_unavailable",
+                request_id=self._request_id(),
+                method=method,
+                path=path,
+                error=str(exc),
+            )
+            self._send_json(503, {"detail": str(exc), "code": "MODEL_UNAVAILABLE"})
         except InputValidationError as exc:
             self._send_json(422, {"detail": str(exc)})
         except ValueError as exc:
             self._send_json(422, {"detail": str(exc)})
+        except (TimeoutError, OSError) as exc:
+            _emit_log(
+                "warning",
+                "socket_io_error",
+                request_id=self._request_id(),
+                method=method,
+                path=path,
+                error=f"{type(exc).__name__}: {exc}",
+            )
+            self.close_connection = True
         except Exception as exc:
             _emit_log(
                 "error",
@@ -1525,6 +1618,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/user/change-password":
+            if not self._enforce_rate_limit(_PASSWORD_LIMITER, user, "password_change"):
+                return True
             body = self._read_json()
             cur_pw = require_str(body, "current_password", min_len=1, max_len=128)
             new_pw = require_str(body, "new_password", min_len=12, max_len=128)
@@ -1546,6 +1641,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/user/force-change-password":
+            if not self._enforce_rate_limit(_PASSWORD_LIMITER, user, "password_change"):
+                return True
             body = self._read_json()
             new_pw = require_str(body, "new_password", min_len=12, max_len=128)
             pw_err = validate_password_strength(new_pw, user["email"])
@@ -1584,13 +1681,56 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/user/delete-request":
+            # P1-9: Kenya DPA 2019 erasure path — irreversibly anonymizes personal identifiers
+            # on the user account, revokes all active sessions, disables sign-in, and records
+            # a traceable completion event in the append-only audit log while preserving
+            # de-identified surveillance aggregates.
+            erasure_id = _new_id("dpa_erase")
+            now = _now_iso()
+            anon_email = f"erased+{erasure_id}@anonymized.invalid"
             with db_manager.transaction() as tx:
-                _log_audit(tx, user["email"], user["role"], self._client_ip(), "DPA_DELETE_REQUESTED", f"user/{user['id']}", "success")
-            self._send_json(200, {"status": "submitted", "message": "Request forwarded to MoH DPO."})
+                tx.execute(
+                    """
+                    UPDATE users
+                    SET email = ?,
+                        full_name = 'Erased User',
+                        password_hash = ?,
+                        mfa_enabled = 0,
+                        mfa_secret = NULL,
+                        mfa_recovery_hashes_json = '[]',
+                        is_active = 0,
+                        must_change_password = 1,
+                        token_version = token_version + 1
+                    WHERE id = ?
+                    """,
+                    (anon_email, hash_password(uuid.uuid4().hex + uuid.uuid4().hex), user["id"]),
+                )
+                _log_audit(
+                    tx,
+                    anon_email,
+                    user["role"],
+                    self._client_ip(),
+                    "DPA_ERASURE_COMPLETED",
+                    f"user/{user['id']}",
+                    "success",
+                    {"erasure_id": erasure_id, "completed_at": now, "method": "irreversible_anonymization"},
+                )
+            self._send_json(
+                200,
+                {
+                    "status": "erased",
+                    "erasure_id": erasure_id,
+                    "completed_at": now,
+                    "method": "irreversible_anonymization",
+                    "message": "Personal account identifiers have been irreversibly anonymized and all active sessions revoked.",
+                },
+            )
             return True
 
         # ---------------- TOTP MFA MANAGEMENT ----------------
         if method == "POST" and path == "/user/mfa/setup":
+            if not self._enforce_rate_limit(_MFA_LIMITER, user, "mfa"):
+                return True
             secret = generate_totp_secret()
             with db_manager.transaction() as tx:
                 tx.execute(
@@ -1609,6 +1749,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/user/mfa/verify":
+            if not self._enforce_rate_limit(_MFA_LIMITER, user, "mfa"):
+                return True
             body = self._read_json()
             code = require_str(body, "totp_code", min_len=6, max_len=12)
             with db_manager.transaction() as tx:
@@ -1628,6 +1770,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/user/mfa/disable":
+            if not self._enforce_rate_limit(_MFA_LIMITER, user, "mfa"):
+                return True
             body = self._read_json()
             cur_pw = require_str(body, "current_password", min_len=1, max_len=128)
             code = optional_str(body, "totp_code", default="", max_len=12) or ""
@@ -1649,6 +1793,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
 
         # ---------------- AUDITED EMERGENCY BREAK-GLASS ----------------
         if method == "POST" and path == "/auth/break-glass":
+            if not self._enforce_rate_limit(_BREAK_GLASS_LIMITER, user, "break_glass"):
+                return True
             if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
                 return True
             body = self._read_json()
@@ -1747,7 +1893,9 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         self, conn: sqlite3.Connection, user: dict[str, Any], method: str, path: str, query: dict[str, str]
     ) -> bool:
         if method == "POST" and path == "/predict":
-            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+            if not self._enforce_rate_limit(_PREDICT_LIMITER, user, "predictions"):
+                return True
+            if not self._require_roles(conn, user, {"admin", "analyst", "clinician", "interop_admin"}, path):
                 return True
             body = self._read_json()
             if user.get("county"):
@@ -1758,7 +1906,9 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "POST" and path == "/predictions/bulk":
-            if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
+            if not self._enforce_rate_limit(_PREDICT_LIMITER, user, "predictions"):
+                return True
+            if not self._require_roles(conn, user, {"admin", "analyst", "clinician", "interop_admin"}, path):
                 return True
             body = self._read_json()
             rows = body.get("rows", [])
@@ -1856,6 +2006,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "GET" and path == "/predictions":
+            if not self._enforce_rate_limit(_PREDICT_LIMITER, user, "predictions"):
+                return True
             county_f = self._effective_county(user, query.get("county"))
             sector_f = query.get("sector")
             mdr_f = query.get("mdr")
@@ -1895,9 +2047,28 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 )
                 params.extend([like, like, like, like, like])
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-            rows = conn.execute(f"SELECT * FROM predictions {where} ORDER BY created_at DESC", params).fetchall()
+            try:
+                limit = max(1, min(200, int(query.get("limit") or "100")))
+                offset = max(0, int(query.get("offset") or "0"))
+            except ValueError as exc:
+                raise InputValidationError("limit and offset must be integers.") from exc
+            total_row = conn.execute(f"SELECT COUNT(*) AS cnt FROM predictions {where}", params).fetchone()
+            total = int(total_row["cnt"]) if total_row else 0
+            rows = conn.execute(
+                f"SELECT * FROM predictions {where} ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                [*params, limit, offset],
+            ).fetchall()
             viewer_mask = user["role"] == "viewer"
-            self._send_json(200, {"items": [_hydrate_prediction(r, viewer_mask=viewer_mask) for r in rows]})
+            self._send_json(
+                200,
+                {
+                    "items": [_hydrate_prediction(r, viewer_mask=viewer_mask) for r in rows],
+                    "limit": limit,
+                    "offset": offset,
+                    "total": total,
+                    "has_more": (offset + len(rows)) < total,
+                },
+            )
             return True
 
         if method == "GET" and path == "/predictions/stats":
@@ -1974,6 +2145,8 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 return True
 
             if len(parts) == 3 and parts[2] == "outcome" and method == "POST":
+                if not self._enforce_rate_limit(_OUTCOME_LIMITER, user, "outcome"):
+                    return True
                 if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
                     return True
                 body = self._read_json()
@@ -3393,11 +3566,33 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             if not self._require_roles(conn, user, {"admin", "analyst", "clinician"}, path):
                 return True
             c_scope = self._effective_county(user, query.get("county"))
+            try:
+                limit = max(1, min(200, int(query.get("limit") or "100")))
+                offset = max(0, int(query.get("offset") or "0"))
+            except ValueError as exc:
+                raise InputValidationError("limit and offset must be integers.") from exc
             if c_scope:
-                rows = conn.execute("SELECT * FROM cases WHERE deleted_at IS NULL AND county = ? ORDER BY updated_at DESC", (c_scope,)).fetchall()
+                total = int(conn.execute("SELECT COUNT(*) FROM cases WHERE deleted_at IS NULL AND county = ?", (c_scope,)).fetchone()[0])
+                rows = conn.execute(
+                    "SELECT * FROM cases WHERE deleted_at IS NULL AND county = ? ORDER BY updated_at DESC LIMIT ? OFFSET ?",
+                    (c_scope, limit, offset),
+                ).fetchall()
             else:
-                rows = conn.execute("SELECT * FROM cases WHERE deleted_at IS NULL ORDER BY updated_at DESC").fetchall()
-            self._send_json(200, {"items": [_hydrate_case(conn, r) for r in rows]})
+                total = int(conn.execute("SELECT COUNT(*) FROM cases WHERE deleted_at IS NULL").fetchone()[0])
+                rows = conn.execute(
+                    "SELECT * FROM cases WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT ? OFFSET ?",
+                    (limit, offset),
+                ).fetchall()
+            self._send_json(
+                200,
+                {
+                    "items": [_hydrate_case(conn, r) for r in rows],
+                    "limit": limit,
+                    "offset": offset,
+                    "total": total,
+                    "has_more": (offset + len(rows)) < total,
+                },
+            )
             return True
 
         if method == "POST" and path == "/cases/merge":
@@ -4423,12 +4618,25 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
             return True
 
         if method == "GET" and path == "/audit/events":
+            max_cap = 200 if user["role"] == "admin" else 50
+            try:
+                limit = max(1, min(max_cap, int(query.get("limit") or str(max_cap))))
+                offset = max(0, int(query.get("offset") or "0"))
+            except ValueError as exc:
+                raise InputValidationError("limit and offset must be integers.") from exc
             if user["role"] == "admin":
-                rows = conn.execute("SELECT * FROM audit_events ORDER BY timestamp DESC LIMIT 200").fetchall()
-            else:
+                total = int(conn.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0])
                 rows = conn.execute(
-                    "SELECT * FROM audit_events WHERE actor_email = ? ORDER BY timestamp DESC LIMIT 50",
-                    (user["email"],),
+                    "SELECT * FROM audit_events ORDER BY timestamp DESC LIMIT ? OFFSET ?",
+                    (limit, offset),
+                ).fetchall()
+            else:
+                total = int(
+                    conn.execute("SELECT COUNT(*) FROM audit_events WHERE actor_email = ?", (user["email"],)).fetchone()[0]
+                )
+                rows = conn.execute(
+                    "SELECT * FROM audit_events WHERE actor_email = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?",
+                    (user["email"], limit, offset),
                 ).fetchall()
             items = [
                 {
@@ -4443,7 +4651,16 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
                 }
                 for r in rows
             ]
-            self._send_json(200, {"items": items})
+            self._send_json(
+                200,
+                {
+                    "items": items,
+                    "limit": limit,
+                    "offset": offset,
+                    "total": total,
+                    "has_more": (offset + len(items)) < total,
+                },
+            )
             return True
 
         if method == "GET" and path == "/audit/stats":
@@ -4635,11 +4852,38 @@ class AmrRequestHandler(BaseHTTPRequestHandler):
         return False
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with bounded concurrency and daemon worker threads (P0-4)."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 64
+
+    def __init__(self, server_address: tuple[str, int], handler_cls: type[BaseHTTPRequestHandler], max_threads: int = 64) -> None:
+        self._thread_slots = threading.BoundedSemaphore(max(4, max_threads))
+        super().__init__(server_address, handler_cls)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        acquired = self._thread_slots.acquire(timeout=5.0)
+        if not acquired:
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._thread_slots.release()
+
+
 def main() -> None:
     db_manager.initialize()
     conn = db_manager.get_connection()
     artifact = get_model_artifact()
-    server = ThreadingHTTPServer((SETTINGS.host, SETTINGS.port), AmrRequestHandler)
+    max_threads = max(8, int(os.environ.get("AMR_MAX_CONCURRENT_REQUESTS") or "64"))
+    server = BoundedThreadingHTTPServer((SETTINGS.host, SETTINGS.port), AmrRequestHandler, max_threads=max_threads)
     user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
     _emit_log(

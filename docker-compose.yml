@@ -10,11 +10,16 @@ services:
       AMR_ENV: production
       AMR_BACKEND_HOST: 0.0.0.0
       AMR_BACKEND_PORT: 8001
+      # Must be distinct from AMR_PSEUDONYM_KEY (enforced at startup).
       AMR_JWT_SECRET: ${AMR_JWT_SECRET:?Set a 64-char hex AMR_JWT_SECRET before starting}
+      # Must be >= 16 chars (64 hex recommended) and strictly distinct from AMR_JWT_SECRET.
       AMR_PSEUDONYM_KEY: ${AMR_PSEUDONYM_KEY:?Set a dedicated 64-char hex AMR_PSEUDONYM_KEY before starting}
-      AMR_TRUSTED_PROXIES: ${AMR_TRUSTED_PROXIES:-}
-      AMR_ALLOWED_ORIGINS: ${AMR_ALLOWED_ORIGINS:-http://localhost:3000}
+      # Explicit CIDR allowlist for reverse proxies authorized to supply X-Forwarded-For.
+      # Override with your exact Nginx/ingress subnet in production deployments.
+      AMR_TRUSTED_PROXIES: ${AMR_TRUSTED_PROXIES:-172.16.0.0/12,127.0.0.1/32}
+      AMR_ALLOWED_ORIGINS: ${AMR_ALLOWED_ORIGINS:-https://localhost:3443}
       AMR_SEED_DEMO_DATA: ${AMR_SEED_DEMO_DATA:-false}
+      AMR_ALLOW_NODE_FALLBACK: "false"
       AMR_DB_PATH: /var/lib/amr-nexus/amr_nexus.db
       AMR_BACKUP_DIR: /var/lib/amr-nexus/backups
     volumes:
@@ -33,6 +38,10 @@ services:
         condition: service_healthy
     ports:
       - "3000:3000"
+      - "3443:3443"
+    volumes:
+      # Mount hospital TLS certificate and key in production:
+      - ${AMR_TLS_CERTS_DIR:-./certs}:/etc/nginx/certs:ro
     restart: unless-stopped
 
 volumes:

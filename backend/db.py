@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
     full_name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('admin', 'analyst', 'clinician', 'viewer')),
+    role TEXT NOT NULL CHECK(role IN ('admin', 'analyst', 'clinician', 'viewer', 'interop_admin')),
     county TEXT,
     password_hash TEXT NOT NULL,
     must_change_password INTEGER NOT NULL DEFAULT 0,

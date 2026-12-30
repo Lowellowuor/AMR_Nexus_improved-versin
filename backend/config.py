@@ -144,12 +144,28 @@ def load_settings() -> Settings:
     jwt_secret = env_secret if not jwt_ephemeral else secrets.token_hex(32)
 
     env_pseudo_key = (os.environ.get("AMR_PSEUDONYM_KEY") or "").strip()
-    if len(env_pseudo_key) >= 16:
-        pseudonym_key = env_pseudo_key
-        pseudo_ephemeral = False
+    if env_pseudo_key and env_pseudo_key == jwt_secret:
+        raise RuntimeError(
+            "AMR_PSEUDONYM_KEY must be distinct from AMR_JWT_SECRET."
+        )
+    pseudo_ephemeral = len(env_pseudo_key) < 16
+    if is_production and pseudo_ephemeral:
+        raise RuntimeError(
+            "AMR_PSEUDONYM_KEY must be set (>= 16 chars, 64 hex chars recommended) "
+            "and distinct from AMR_JWT_SECRET when AMR_ENV=production."
+        )
+    if pseudo_ephemeral:
+        import sys as _sys
+
+        print(
+            '{"level":"warning","event":"ephemeral_pseudonym_key",'
+            '"detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}',
+            file=_sys.stderr,
+            flush=True,
+        )
+        pseudonym_key = secrets.token_hex(32)
     else:
-        pseudonym_key = jwt_secret
-        pseudo_ephemeral = jwt_ephemeral
+        pseudonym_key = env_pseudo_key
 
     bootstrap_pw = (os.environ.get("AMR_BOOTSTRAP_ADMIN_PASSWORD") or "").strip()
     bootstrap_email = (

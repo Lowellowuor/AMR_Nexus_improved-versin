@@ -242,7 +242,12 @@ class _EmptyCursor:
 
 
 class PostgresDatabaseManager:
-    """Thread-local PostgreSQL manager implementing the exact `DatabaseManager` interface."""
+    """Pooled PostgreSQL manager implementing the exact `DatabaseManager` interface (P0-9).
+
+    Connection sizing (documented 4:1 HTTP-thread-to-connection ratio):
+    - BoundedThreadingHTTPServer defaults to AMR_MAX_CONCURRENT_REQUESTS=64.
+    - ConnectionPool defaults to min_size=2, max_size=16, timeout=10.0s.
+    """
 
     backend_name = "postgres"
 
@@ -251,39 +256,82 @@ class PostgresDatabaseManager:
         database_url: str | None = None,
         backup_dir: Path | None = None,
         connector: Any | None = None,
+        pool: Any | None = None,
+        pool_min_size: int | None = None,
+        pool_max_size: int | None = None,
+        pool_timeout: float | None = None,
     ) -> None:
         self.database_url = (database_url or SETTINGS.database_url).strip()
         self.backup_dir = backup_dir or SETTINGS.backup_dir
         self._connector = connector
+        self._pool = pool
+        self.pool_min_size = max(1, int(pool_min_size if pool_min_size is not None else (os.environ.get("AMR_PG_POOL_MIN_SIZE") or "2")))
+        self.pool_max_size = max(self.pool_min_size, int(pool_max_size if pool_max_size is not None else (os.environ.get("AMR_PG_POOL_MAX_SIZE") or "16")))
+        self.pool_timeout = max(1.0, float(pool_timeout if pool_timeout is not None else (os.environ.get("AMR_PG_POOL_TIMEOUT") or "10.0")))
         self._local = threading.local()
         self._init_lock = threading.RLock()
         self._connections: list[PostgresConnectionWrapper] = []
         self._initialized = False
 
+    def _ensure_pool(self) -> Any:
+        if self._pool is not None:
+            return self._pool
+        try:
+            from psycopg_pool import ConnectionPool  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise RuntimeError(
+                "AMR_DATABASE_URL is configured for PostgreSQL, but 'psycopg_pool' is not installed. "
+                "Install optional dependencies with: pip install -r backend/requirements-postgres.txt"
+            ) from exc
+        with self._init_lock:
+            if self._pool is None:
+                self._pool = ConnectionPool(
+                    conninfo=self.database_url,
+                    min_size=self.pool_min_size,
+                    max_size=self.pool_max_size,
+                    timeout=self.pool_timeout,
+                    kwargs={"autocommit": True},
+                    open=True,
+                )
+        return self._pool
+
     def _open_connection(self) -> PostgresConnectionWrapper:
         if self._connector is not None:
             raw_conn = self._connector(self.database_url)
-        else:
-            try:
-                import psycopg  # type: ignore[import-not-found]
-            except ImportError as exc:
-                raise RuntimeError(
-                    "AMR_DATABASE_URL is configured for PostgreSQL, but 'psycopg' is not installed. "
-                    "Install optional dependencies with: pip install -r backend/requirements-postgres.txt"
-                ) from exc
-            raw_conn = psycopg.connect(self.database_url, autocommit=True)
-        wrapped = PostgresConnectionWrapper(raw_conn)
-        with self._init_lock:
-            self._connections.append(wrapped)
-        return wrapped
+            wrapped = PostgresConnectionWrapper(raw_conn)
+            with self._init_lock:
+                self._connections.append(wrapped)
+            return wrapped
+        pool = self._ensure_pool()
+        raw_conn = pool.getconn(timeout=self.pool_timeout)
+        return PostgresConnectionWrapper(raw_conn)
+
+    def _release_connection(self, conn: PostgresConnectionWrapper) -> None:
+        if self._pool is not None and self._connector is None:
+            self._pool.putconn(conn._conn)
 
     def get_connection(self) -> PostgresConnectionWrapper:
-        conn = getattr(self._local, "conn", None)
-        if conn is None:
-            conn = self._open_connection()
-            self._local.conn = conn
+        if self._connector is not None:
+            conn = getattr(self._local, "conn", None)
+            if conn is None:
+                conn = self._open_connection()
+                self._local.conn = conn
+            if not self._initialized:
+                self.initialize()
+            return conn
+
         if not self._initialized:
             self.initialize()
+        pool = self._ensure_pool()
+        # Borrow/return semantics happen inside transaction() or caller context; for read
+        # convenience keep a pool-backed wrapper checked out per-thread until released/closed.
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            raw_conn = pool.getconn(timeout=self.pool_timeout)
+            conn = PostgresConnectionWrapper(raw_conn)
+            self._local.conn = conn
+            with self._init_lock:
+                self._connections.append(conn)
         return conn
 
     def initialize(self) -> None:
@@ -292,20 +340,48 @@ class PostgresDatabaseManager:
         with self._init_lock:
             if self._initialized:
                 return
-            conn = getattr(self._local, "conn", None)
-            if conn is None:
-                conn = self._open_connection()
-                self._local.conn = conn
-            schema_sql = PG_SCHEMA_PATH.read_text(encoding="utf-8")
-            conn.execute_script(schema_sql)
-            seed_reference_data(conn)  # type: ignore[arg-type]
-            bootstrap_admin_from_env(conn)  # type: ignore[arg-type]
-            if SETTINGS.seed_demo_data:
-                seed_demo_surveillance(conn)  # type: ignore[arg-type]
-            self._initialized = True
+            pooled_temp = self._connector is None
+            if pooled_temp:
+                pool = self._ensure_pool()
+                raw_conn = pool.getconn(timeout=self.pool_timeout)
+                conn = PostgresConnectionWrapper(raw_conn)
+            else:
+                conn = getattr(self._local, "conn", None)
+                if conn is None:
+                    conn = self._open_connection()
+                    self._local.conn = conn
+            try:
+                schema_sql = PG_SCHEMA_PATH.read_text(encoding="utf-8")
+                conn.execute_script(schema_sql)
+                seed_reference_data(conn)  # type: ignore[arg-type]
+                bootstrap_admin_from_env(conn)  # type: ignore[arg-type]
+                if SETTINGS.seed_demo_data:
+                    seed_demo_surveillance(conn)  # type: ignore[arg-type]
+                self._initialized = True
+            finally:
+                if pooled_temp:
+                    pool.putconn(raw_conn)
 
     @contextmanager
     def transaction(self) -> Iterator[PostgresConnectionWrapper]:
+        if self._pool is not None and self._connector is None:
+            pool = self._ensure_pool()
+            raw_conn = pool.getconn(timeout=self.pool_timeout)
+            conn = PostgresConnectionWrapper(raw_conn)
+            conn.execute("BEGIN")
+            try:
+                yield conn
+                conn.execute("COMMIT")
+            except Exception:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+                raise
+            finally:
+                pool.putconn(raw_conn)
+            return
+
         conn = self.get_connection()
         conn.execute("BEGIN")
         try:
@@ -407,12 +483,25 @@ class PostgresDatabaseManager:
 
     def close_all(self) -> None:
         with self._init_lock:
-            for conn in self._connections:
+            if self._pool is not None and self._connector is None:
+                for conn in self._connections:
+                    try:
+                        self._pool.putconn(conn._conn)
+                    except Exception:
+                        pass
+                self._connections.clear()
                 try:
-                    conn.close()
+                    self._pool.close()
                 except Exception:
                     pass
-            self._connections.clear()
+                self._pool = None
+            else:
+                for conn in self._connections:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                self._connections.clear()
             self._initialized = False
         if hasattr(self._local, "conn"):
             delattr(self._local, "conn")

@@ -23,20 +23,25 @@ Before exposing AMR Nexus to users in production:
    export AMR_PSEUDONYM_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
    ```
    - `AMR_JWT_SECRET` must be at least 16 characters (`64` hex characters recommended). When `AMR_ENV=production`, startup fails fast (`RuntimeError`) if it is missing or too short.
-   - `AMR_PSEUDONYM_KEY` isolates 128-bit `patient_id_hash` derivation from session token signing so rotating JWT keys never breaks longitudinal patient linkage.
+   - `AMR_PSEUDONYM_KEY` **must** also be set (`>= 16` chars) and strictly distinct from `AMR_JWT_SECRET` when `AMR_ENV=production` (startup fails fast if missing, weak, or identical in any environment). In non-production dev environments, omitting `AMR_PSEUDONYM_KEY` generates a random ephemeral key distinct from `AMR_JWT_SECRET` and logs a warning.
+   - Caller-supplied `pt_ke_`/`pt_hmac_` pre-pseudonymized patient IDs are **rejected with `HTTP 400 INVALID_PSEUDONYM`** for all standard roles (including `admin`), and are accepted only for the dedicated privileged `interop_admin` role with an immutable `PRE_PSEUDONYMIZED_ID_ACCEPTED` audit log entry on every use.
 3. **Lock Down CORS Origins & Trusted Proxies (`AMR_ALLOWED_ORIGINS`, `AMR_TRUSTED_PROXIES`):**
    ```bash
    export AMR_ALLOWED_ORIGINS="https://amr.health.go.ke"
-   export AMR_TRUSTED_PROXIES="10.0.0.0/8,172.16.0.0/12"
+   export AMR_TRUSTED_PROXIES="172.16.0.0/12,127.0.0.1/32"
    ```
    - Wildcard `*` entries are automatically stripped and rejected by `backend/config.py`, and the same-host CORS fallback is disabled in production.
    - `X-Forwarded-For` is honored only when the immediate peer IP matches `AMR_TRUSTED_PROXIES`.
 4. **Configure Persistent Storage Paths (or PostgreSQL 16 Override):**
    - Mount durable storage for `AMR_DB_PATH` (default `backend/data/amr_nexus.db`) and `AMR_BACKUP_DIR` (default `backend/data/backups`).
-   - Do **not** place SQLite databases on network file shares (NFS/SMB) where POSIX locking semantics may corrupt WAL mode. Use local block storage or SSD volumes, or migrate to PostgreSQL 16 using `docker-compose.postgres.yml`.
+   - Do **not** place SQLite databases on network file shares (NFS/SMB) where POSIX locking semantics may corrupt WAL mode. Use local block storage or SSD volumes, or migrate to PostgreSQL 16 using `docker-compose.postgres.yml` (pooled via `psycopg_pool.ConnectionPool`, default `min=2`, `max=16` against `AMR_MAX_CONCURRENT_REQUESTS=64` for a 4:1 ratio).
 5. **Configure Outbound SMTP Alerts & Failover Webhook (Optional):**
    - Set `AMR_SMTP_HOST`, `AMR_SMTP_PORT` (`587`), `AMR_SMTP_USER`, `AMR_SMTP_PASSWORD`, `AMR_SMTP_FROM`, and `AMR_SMTP_TLS=true`.
-   - SMTP delivery retries transient failures twice with backoff. Optionally set `AMR_ALERT_WEBHOOK_URL` (HTTPS only, SSRF-guarded to reject private/loopback/link-local targets) as failover when SMTP cannot deliver; unresolved failures record `failed_needs_escalation`.
+   - SMTP delivery is queued off the HTTP request thread via a bounded background worker (`maxsize=256`, `AMR_ASYNC_NOTIFICATIONS=true` default) with exponential backoff + jitter and optional SSRF-guarded `AMR_ALERT_WEBHOOK_URL` failover.
+6. **Production Node.js Fallback Policy (`AMR_ALLOW_NODE_FALLBACK`):**
+   - `server.ts` defaults `AMR_ALLOW_NODE_FALLBACK` to **`false`** in production. If the primary Python backend fails to start or exits unexpectedly, the gateway exits non-zero rather than silently substituting `serverFallback.ts`.
+7. **Live Container Smoke Verification Status:**
+   - Offline unit/adapter tests pass in pure stdlib Python. Full live PostgreSQL + `xgboost` `.ubj` container verification is scripted in `backend/scripts/smoke_docker_postgres_xgb.py` and wired into `.github/workflows/ci.yml`; it requires a Docker host with `psycopg_pool` and `xgboost` installed and has **not** yet been verified against live hospital infrastructure.
 
 ---
 
@@ -72,9 +77,9 @@ AMR Nexus supports independent deployment of the Frontend SPA and the Python API
 
 ### Topology A: Isolated Two-Service Stack (`docker-compose.yml` or Kubernetes)
 
-- **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` (`python:3.13-slim`) on internal-only port `8001` (`expose: ["8001"]`, never bound directly to the host) as non-root `amruser` with persistent SQLite WAL storage mounted at `/var/lib/amr-nexus` and an automated `HEALTHCHECK` against `GET /ready`.
-- **Optional PostgreSQL 16 Profile (`docker-compose.postgres.yml`):** Starts `postgres:16-alpine` on internal-only port `5432` with `backend/migrations/postgres/001_initial_schema.sql` mounted into `/docker-entrypoint-initdb.d/`, builds the backend with `ARG INSTALL_POSTGRES=true` (`backend/requirements-postgres.txt`, `psycopg[binary]>=3.2,<4.0`), and routes `create_database_manager()` onto `backend/db_postgres.py` via `AMR_DATABASE_URL`.
-- **Frontend Container (`Dockerfile.frontend` + `nginx.frontend.conf`):** Serves pre-built static assets (`dist/`) via Nginx on port `3000` (`try_files $uri $uri/ /index.html`), forwarding `/api/`, `/health`, and `/ready` to `http://backend:8001` with `X-Forwarded-For` preserved.
+- **Backend Container (`backend/Dockerfile`):** Runs `python3 -m backend.main` (`python:3.13-slim`) on internal-only port `8001` (`expose: ["8001"]`, never bound directly to the host) as non-root `amruser` with `BoundedThreadingHTTPServer` (`AMR_MAX_CONCURRENT_REQUESTS=64`, `15s` handler socket timeout), persistent SQLite WAL storage mounted at `/var/lib/amr-nexus`, and an automated `HEALTHCHECK` against `GET /ready`.
+- **Optional PostgreSQL 16 Profile (`docker-compose.postgres.yml`):** Starts `postgres:16-alpine` on internal-only port `5432` with `wal_level=replica`, `archive_mode=on`, WAL archive volume, `backup-scheduler` sidecar invoking `backend/scripts/scheduled_backup.sh` (AES-256 OpenSSL encryption + optional `s3://`/`rclone` offsite sync), `backend/migrations/postgres/001_initial_schema.sql` mounted into `/docker-entrypoint-initdb.d/`, builds the backend with `ARG INSTALL_POSTGRES=true` (`psycopg[binary]`, `psycopg_pool`), and routes `create_database_manager()` onto `backend/db_postgres.py` via `AMR_DATABASE_URL`.
+- **Frontend Container (`Dockerfile.frontend` + `nginx.frontend.conf`):** Serves pre-built static assets (`dist/`) via Nginx with HTTP (`:3000`) -> HTTPS (`:3443`) redirect, TLS 1.2/1.3 termination, `limit_req_zone` rate limiting, slow-loris timeouts (`15s`), HSTS, CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
 - **Startup Ordering:** `docker-compose.yml` gates frontend startup on `backend` passing `service_healthy`.
 
 ### Topology B: Static CDN Frontend + Standalone API Host (Cross-Origin)
@@ -92,12 +97,12 @@ AMR Nexus supports independent deployment of the Frontend SPA and the Python API
 
 ### Topology C: Express Reverse Proxy Gateway (`server.ts`)
 
-Run `server.ts` behind a TLS-terminating reverse proxy (Nginx, Caddy, or Cloud Load Balancer). Set `AMR_EXTERNAL_BACKEND_URL="https://internal-api:8001"` to forward requests strictly over HTTP without spawning a local Python subprocess, or omit it for single-container hosting.
+Run `server.ts` behind a TLS-terminating reverse proxy (Nginx, Caddy, or Cloud Load Balancer). Set `AMR_EXTERNAL_BACKEND_URL="https://internal-api:8001"` to forward requests strictly over HTTP without spawning a local Python subprocess, or omit it for single-container hosting. Always keep `AMR_ALLOW_NODE_FALLBACK=false` in production.
 
 ### Health & Readiness Probes
 
-- **TLS:** Terminate HTTPS at the edge/proxy and forward `X-Forwarded-For` so `LoginRateLimiter` tracks distinct client IPs accurately.
-- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}`).
+- **TLS:** Terminate HTTPS at the edge/proxy and forward `X-Forwarded-For` so rate limiters track distinct client IPs accurately.
+- **Liveness Probe:** `GET /health` -> `200 OK` (`{"status":"ok","service":"amr-nexus-python-api",...}`) or `503 MODEL_UNAVAILABLE` if `model_artifact.json` is missing/corrupt.
 - **Readiness Probe:** `GET /ready` -> `200 OK` (`{"status":"ready","db":"ok","model_id":"amr-xgb-empiric-ke-v4.1"}`) after SQLite WAL connectivity and ML artifact verification succeed.
 - **Public Landing Endpoint:** `/welcome` and `/privacy` require zero authentication and render statically even with an offline API or `0` isolates.
 

@@ -175,6 +175,49 @@ class PostgresAdapterTests(unittest.TestCase):
             cfg = load_settings()
             self.assertEqual(cfg.db_backend, "postgres")
 
+    def test_pool_reuse_and_lifecycle(self) -> None:
+        class _FakePool:
+            def __init__(self) -> None:
+                self.available = [_FakeConn()]
+                self.get_calls = 0
+                self.put_calls = 0
+                self.closed = False
+
+            def getconn(self, timeout: float | None = None) -> _FakeConn:
+                self.get_calls += 1
+                return self.available.pop()
+
+            def putconn(self, conn: _FakeConn) -> None:
+                self.put_calls += 1
+                self.available.append(conn)
+
+            def close(self) -> None:
+                self.closed = True
+
+        fake_pool = _FakePool()
+        mgr = PostgresDatabaseManager(
+            database_url="postgresql://amr_app:s3cr3t@db.internal:5432/amr_nexus",
+            backup_dir=Path(_TMP_DIR.name) / "pg_pool_backups",
+            pool=fake_pool,
+            pool_min_size=2,
+            pool_max_size=16,
+        )
+        self.assertEqual(mgr.pool_min_size, 2)
+        self.assertEqual(mgr.pool_max_size, 16)
+        mgr.initialize()
+        self.assertGreaterEqual(fake_pool.get_calls, 1)
+        self.assertGreaterEqual(fake_pool.put_calls, 0)
+        # Transactions borrow from and return to the pool, reusing the same connection.
+        with mgr.transaction() as tx:
+            tx.execute("SELECT 1")
+        with mgr.transaction() as tx:
+            tx.execute("SELECT 1")
+        self.assertEqual(fake_pool.get_calls, 3)
+        self.assertEqual(fake_pool.put_calls, 3)
+        mgr.close_all()
+        self.assertTrue(fake_pool.closed)
+        self.assertEqual(len(fake_pool.available), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,9 @@ import json
 import smtplib
 import socket
 import sqlite3
+import queue
+import random
+import threading
 import time
 import urllib.request
 import uuid
@@ -20,6 +23,10 @@ from typing import Any
 from urllib.parse import urlparse
 
 from backend.config import SETTINGS
+
+_SMTP_QUEUE: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=256)
+_WORKER_LOCK = threading.Lock()
+_WORKER_STARTED = False
 
 
 def _is_safe_webhook_url(raw_url: str) -> bool:
@@ -59,19 +66,16 @@ def _send_webhook_failover(payload: dict[str, Any]) -> bool:
         return False
 
 
-def dispatch_notification(
-    conn: sqlite3.Connection,
-    *,
-    channel: str,
-    recipient_role: str,
-    subject: str,
-    message: str,
-    recipient_emails: list[str] | None = None,
-) -> dict[str, Any]:
-    nid = f"nlog_{uuid.uuid4().hex[:8]}"
-    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    status = "logged_only"
+def _deliver_email_or_webhook(job: dict[str, Any]) -> tuple[str, int]:
+    nid = job["id"]
+    channel = job["channel"]
+    recipient_role = job["recipient_role"]
+    subject = job["subject"]
+    message = job["message"]
+    recipient_emails = job.get("recipient_emails") or []
+    now = job["now"]
     attempts = 0
+    status = "logged_only"
 
     if channel.lower() == "email" and SETTINGS.smtp_host and recipient_emails:
         email_msg = EmailMessage()
@@ -81,7 +85,7 @@ def dispatch_notification(
         email_msg.set_content(message)
 
         delivered = False
-        for attempt in range(2):
+        for attempt in range(3):
             attempts += 1
             try:
                 with smtplib.SMTP(SETTINGS.smtp_host, SETTINGS.smtp_port, timeout=8) as smtp:
@@ -94,8 +98,10 @@ def dispatch_notification(
                 status = "delivered_smtp"
                 break
             except Exception:
-                if attempt == 0:
-                    time.sleep(0.25)
+                if attempt < 2:
+                    # Exponential backoff with jitter (off HTTP request thread when async).
+                    backoff = (0.25 * (2 ** attempt)) + random.uniform(0.0, 0.15)
+                    time.sleep(backoff)
 
         if not delivered:
             if _send_webhook_failover(
@@ -129,6 +135,73 @@ def dispatch_notification(
             status = "failed_needs_escalation"
     elif channel.lower() in {"in-app", "in_app"}:
         status = "delivered"
+    return status, attempts
+
+
+def _notification_worker() -> None:
+    while True:
+        job = _SMTP_QUEUE.get()
+        try:
+            _deliver_email_or_webhook(job)
+        except Exception:
+            pass
+        finally:
+            _SMTP_QUEUE.task_done()
+
+
+def _ensure_worker_started() -> None:
+    global _WORKER_STARTED
+    with _WORKER_LOCK:
+        if not _WORKER_STARTED:
+            t = threading.Thread(target=_notification_worker, daemon=True, name="amr-notify-worker")
+            t.start()
+            _WORKER_STARTED = True
+
+
+def dispatch_notification(
+    conn: sqlite3.Connection,
+    *,
+    channel: str,
+    recipient_role: str,
+    subject: str,
+    message: str,
+    recipient_emails: list[str] | None = None,
+    async_delivery: bool | None = None,
+) -> dict[str, Any]:
+    import os
+
+    nid = f"nlog_{uuid.uuid4().hex[:8]}"
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    use_async = (
+        async_delivery
+        if async_delivery is not None
+        else (os.environ.get("AMR_ASYNC_NOTIFICATIONS", "true").strip().lower() not in {"0", "false", "no"})
+    )
+
+    job = {
+        "id": nid,
+        "channel": channel,
+        "recipient_role": recipient_role,
+        "subject": subject,
+        "message": message,
+        "recipient_emails": recipient_emails or [],
+        "now": now,
+    }
+    needs_network = (
+        channel.lower() == "email"
+        and ((SETTINGS.smtp_host and bool(recipient_emails)) or bool(SETTINGS.alert_webhook_url))
+    )
+
+    attempts = 0
+    if needs_network and use_async:
+        _ensure_worker_started()
+        try:
+            _SMTP_QUEUE.put_nowait(job)
+            status = "queued_async"
+        except queue.Full:
+            status = "queue_full_dropped"
+    else:
+        status, attempts = _deliver_email_or_webhook(job)
 
     conn.execute(
         """

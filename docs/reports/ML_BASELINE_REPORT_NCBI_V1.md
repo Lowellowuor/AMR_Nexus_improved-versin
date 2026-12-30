@@ -210,3 +210,32 @@ The smoke test confirms pipeline serialization and execution consistency, **not*
 3. **Rolling recalibration and drift monitoring:** Apply temperature/Platt/isotonic recalibration on recent local windows and trigger alerts when rolling prevalence or ECE crosses governance thresholds (`OQ-6`).
 4. **Per-species WISCA gating:** Surface WISCA estimates only for species-drug cells meeting validated local AUROC and calibration floors; suppress weak pairs and require explicit abstention outside conformal certainty.
 5. **Prospective silent-mode trial and clinical sign-off:** Run shadow-mode evaluation alongside infectious disease and microbiology leads with audited clinician override workflows before approving any patient-facing guidance (`OQ-7`).
+
+---
+
+## 10. Relationship to Built-In Pre-AST Engine (`amr-xgb-empiric-ke-v4.1`)
+
+Alongside this frozen NCBI real-data shadow baseline (`amr-ncbi-xgb-portable-v1`), the backend includes a separate pure-Python pre-AST engine (`amr-xgb-empiric-ke-v4.1`) implemented in `backend/ml/xgboost_engine.py`, `backend/ml/predictor.py`, and `backend/ml/train_model.py`.
+
+**Recorded repository artifact metadata (`backend/ml/model_artifact.json`):**
+
+| Field | Value |
+| --- | --- |
+| `model_id` | `amr-xgb-empiric-ke-v4.1` |
+| `model_scope` | `empiric_pre_ast` |
+| `cohort_size` | `2,400` (`train_size: 1,920`, `validation_size: 480`) |
+| `local_confirmed_used` | `0` |
+| `curation_meta.real_confirmed_used` | `0` |
+| `curation_meta.synthetic_prior_weight` | `1.0` |
+| `split_strategy` | `patient_grouped_forward_temporal` |
+| Holdout `AUROC` (95% CI) | `0.810` (`0.773 - 0.848`) |
+| Holdout `AUPRC` | `0.868` |
+| Holdout `Brier` / `ECE` | `0.1738` / `0.0415` |
+| `ipw_auroc` / `ipw_brier_score` | `0.776` / `0.1919` |
+| `spatial_cv_auroc` | `0.837` |
+| `calibration_slope` / `calibration_intercept` | `1.064` / `-0.012` |
+| `net_benefit` | `0.3125` |
+| `conformal_calibration` (`alpha=0.10`, target `0.90`) | `q_complete: 0.6696`, `q_incomplete: 0.6944`, empirical coverage `0.902`, abstention `41.9%` |
+
+**Validation status & intended use:** Because `real_confirmed_used: 0` (`synthetic_prior_weight: 1.0`), `amr-xgb-empiric-ke-v4.1` is strictly a **synthetic-prior demonstration / workflow-readiness engine**, not a clinically validated hospital model. Missing or incompatible `model_artifact.json` now fails closed with `HTTP 503 MODEL_UNAVAILABLE` (no auto-training on the serving path). Prospective local validation against confirmed laboratory AST outcomes must run via `backend/scripts/validate_shadow_vs_lab.py` before any clinical decision-support transition.
+

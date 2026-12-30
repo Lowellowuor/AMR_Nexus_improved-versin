@@ -21,6 +21,11 @@ const DISABLE_HMR =
   (process.env.DISABLE_HMR === 'true' ||
     Boolean(process.env.CONTROL_PLANE_PORT) ||
     Boolean(process.env.K_SERVICE));
+// P0-6: Node.js fallback runtime is strictly opt-in in production deployments.
+const ALLOW_NODE_FALLBACK =
+  process.env.AMR_ALLOW_NODE_FALLBACK !== undefined
+    ? process.env.AMR_ALLOW_NODE_FALLBACK.trim().toLowerCase() === 'true'
+    : !IS_PROD;
 
 type BackendMode = 'starting' | 'python' | 'external' | 'fallback';
 
@@ -63,20 +68,36 @@ function startPythonBackend(): Promise<void> {
       });
       pythonProc = child;
 
-      child.on('error', (err) => {
+      const handleFallbackOrExit = (reason: string) => {
+        if (!ALLOW_NODE_FALLBACK) {
+          console.error(
+            `[FATAL] ${reason} AMR_ALLOW_NODE_FALLBACK is false; refusing to start Node.js fallback runtime.`,
+          );
+          process.exit(1);
+        }
         console.warn(
-          `Python backend unavailable (${err.message}); switching to built-in Node.js API runtime.`,
+          `[SECURITY WARNING] ${reason} AMR_ALLOW_NODE_FALLBACK=true; activating built-in Node.js API fallback runtime.`,
         );
-        pythonProc = null;
         finish('fallback');
+      };
+
+      child.on('error', (err) => {
+        pythonProc = null;
+        handleFallbackOrExit(`Python backend unavailable (${err.message}).`);
       });
 
       child.on('exit', (code, signal) => {
         if (!isShuttingDown) {
-          console.warn(
-            `Python backend exited (code=${code}, signal=${signal}); using built-in Node.js API runtime.`,
-          );
           pythonProc = null;
+          if (!ALLOW_NODE_FALLBACK) {
+            console.error(
+              `[FATAL] Python backend exited (code=${code}, signal=${signal}). AMR_ALLOW_NODE_FALLBACK is false; exiting.`,
+            );
+            process.exit(code && code !== 0 ? code : 1);
+          }
+          console.warn(
+            `[SECURITY WARNING] Python backend exited (code=${code}, signal=${signal}); AMR_ALLOW_NODE_FALLBACK=true, switching to Node.js fallback runtime.`,
+          );
           if (!settled) {
             finish('fallback');
           } else {
@@ -89,7 +110,7 @@ function startPythonBackend(): Promise<void> {
         const startedAt = Date.now();
         while (!settled && Date.now() - startedAt < 12000) {
           if (!pythonProc) {
-            finish('fallback');
+            handleFallbackOrExit('Python backend process terminated during startup.');
             return;
           }
           try {
@@ -109,13 +130,20 @@ function startPythonBackend(): Promise<void> {
           await new Promise((r) => setTimeout(r, 200));
         }
         if (!settled) {
-          console.warn('Python backend readiness timed out; switching to built-in Node.js API runtime.');
-          finish('fallback');
+          handleFallbackOrExit('Python backend readiness timed out.');
         }
       })();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`Could not spawn Python backend (${msg}); using built-in Node.js API runtime.`);
+      if (!ALLOW_NODE_FALLBACK) {
+        console.error(
+          `[FATAL] Could not spawn Python backend (${msg}). AMR_ALLOW_NODE_FALLBACK is false; exiting.`,
+        );
+        process.exit(1);
+      }
+      console.warn(
+        `[SECURITY WARNING] Could not spawn Python backend (${msg}); AMR_ALLOW_NODE_FALLBACK=true, using Node.js fallback runtime.`,
+      );
       finish('fallback');
     }
   });
@@ -167,6 +195,13 @@ async function handleApiRequest(
   }
 
   if (backendMode === 'fallback' || (backendMode !== 'external' && !pythonProc)) {
+    if (!ALLOW_NODE_FALLBACK) {
+      res.status(503).json({
+        detail: 'Primary Python surveillance backend is unavailable and Node.js fallback is disabled.',
+        code: 'BACKEND_UNAVAILABLE',
+      });
+      return;
+    }
     try {
       const bodyBuffer = await readRawBody(req);
       if (bodyBuffer && bodyBuffer.byteLength > 0) {

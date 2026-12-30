@@ -7,6 +7,7 @@ Empirical-Bayes facility recalibration, Isolation Forest OOD detector, and PSI d
 from __future__ import annotations
 
 import json
+import logging
 import math
 from typing import Any
 
@@ -15,7 +16,6 @@ from backend.ml.train_model import (
     SYNDROME_COST_PROFILES,
     extract_feature_vector,
     resolve_syndrome_profile,
-    train_and_save_model,
 )
 from backend.ml.xgboost_engine import (
     compute_exact_treeshap,
@@ -26,6 +26,12 @@ from backend.ml.xgboost_engine import (
 from backend.ml.ncbi_shadow import predict_ncbi_shadow
 from backend.services.standards import classify_resistance_phenotype
 
+logger = logging.getLogger("amr_nexus.ml")
+
+
+class ModelUnavailableError(RuntimeError):
+    """Raised when the trained ML artifact is missing, unreadable, or incompatible."""
+
 _CACHED_ARTIFACT: dict[str, Any] | None = None
 
 
@@ -35,11 +41,17 @@ def get_model_artifact(force_reload: bool = False) -> dict[str, Any]:
         return _CACHED_ARTIFACT
 
     if not MODEL_ARTIFACT_PATH.exists():
-        _CACHED_ARTIFACT = train_and_save_model(MODEL_ARTIFACT_PATH)
-        return _CACHED_ARTIFACT
+        logger.error("Model artifact missing at %s; failing closed (no auto-training on serving path).", MODEL_ARTIFACT_PATH)
+        raise ModelUnavailableError(
+            "ML model artifact is unavailable. Run offline training CLI (python3 -m backend.ml.train_model) before serving."
+        )
 
-    loaded = json.loads(MODEL_ARTIFACT_PATH.read_text(encoding="utf-8"))
-    # Auto-upgrade any legacy or pre-v4.1 artifact missing WISCA / Conformal / Isolation Forest
+    try:
+        loaded = json.loads(MODEL_ARTIFACT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.error("Model artifact unreadable at %s: %s", MODEL_ARTIFACT_PATH, exc)
+        raise ModelUnavailableError("ML model artifact could not be loaded.") from exc
+
     if (
         loaded.get("model_scope") != "empiric_pre_ast"
         or not loaded.get("trees")
@@ -47,8 +59,13 @@ def get_model_artifact(force_reload: bool = False) -> dict[str, Any]:
         or not loaded.get("isolation_forest")
         or not loaded.get("conformal_calibration")
     ):
-        _CACHED_ARTIFACT = train_and_save_model(MODEL_ARTIFACT_PATH)
-        return _CACHED_ARTIFACT
+        logger.error(
+            "Model artifact at %s is legacy or incomplete (missing required v4.1 keys); failing closed.",
+            MODEL_ARTIFACT_PATH,
+        )
+        raise ModelUnavailableError(
+            "ML model artifact is incompatible or incomplete. Run offline training CLI before serving."
+        )
 
     _CACHED_ARTIFACT = loaded
     return _CACHED_ARTIFACT
@@ -209,6 +226,8 @@ def predict_isolate(payload: dict[str, Any], simulate_fallback: bool = False) ->
 
     try:
         artifact = get_model_artifact()
+    except ModelUnavailableError:
+        raise
     except Exception:
         return _rule_based_fallback(payload)
 
