@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "format": "safe_json_ohe",
+  "cat_cols": [
+    "taxgroup",
+    "sector",
+    "epi_type",
+    "spec_grp",
+    "host_grp"
+  ],
+  "feature_names": [
+    "taxgroup_Acinetobacter baumannii",
+    "taxgroup_E.coli and Shigella",
+    "taxgroup_Klebsiella pneumoniae",
+    "taxgroup_Pseudomonas aeruginosa",
+    "taxgroup_Salmonella enterica",
+    "taxgroup_Staphylococcus aureus",
+    "sector_Animal",
+    "sector_Environment",
+    "sector_Human",
+    "epi_type_clinical",
+    "epi_type_environmental/other",
+    "epi_type_unknown",
+    "spec_grp_blood",
+    "spec_grp_dairy",
+    "spec_grp_environment",
+    "spec_grp_meat_poultry",
+    "spec_grp_other",
+    "spec_grp_respiratory",
+    "spec_grp_stool_gut",
+    "spec_grp_urine",
+    "spec_grp_wound_swab",
+    "host_grp_cattle",
+    "host_grp_human",
+    "host_grp_other_or_unknown",
+    "host_grp_poultry",
+    "host_grp_swine"
+  ],
+  "collection_year_excluded": true,
+  "mondrian_conformal_q90": {
+    "Acinetobacter baumannii": {
+      "q_90": 0.8531,
+      "empirical_coverage": 0.9048,
+      "abstention_pct": 23.81,
+      "below_target_flag": false
+    },
+    "E.coli and Shigella": {
+      "q_90": 0.6893,
+      "empirical_coverage": 0.9068,
+      "abstention_pct": 36.05,
+      "below_target_flag": false
+    },
+    "Klebsiella pneumoniae": {
+      "q_90": 0.7434,
+      "empirical_coverage": 0.9064,
+      "abstention_pct": 27.87,
+      "below_target_flag": false
+    },
+    "Pseudomonas aeruginosa": {
+      "q_90": 0.7438,
+      "empirical_coverage": 0.9028,
+      "abstention_pct": 45.37,
+      "below_target_flag": false
+    },
+    "Salmonella enterica": {
+      "q_90": 0.7727,
+      "empirical_coverage": 0.9086,
+      "abstention_pct": 42.03,
+      "below_target_flag": false
+    },
+    "Staphylococcus aureus": {
+      "q_90": 0.4454,
+      "empirical_coverage": 0.9041,
+      "abstention_pct": 0.0,
+      "below_target_flag": false
+    }
+  }
+}

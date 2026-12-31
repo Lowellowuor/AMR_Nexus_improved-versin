@@ -1,0 +1,202 @@
+{
+  "model_id": "amr-ncbi-xgb-portable-v2",
+  "clinical_ready": false,
+  "trained_at": "2026-12-31T16:12:45.789853+00:00",
+  "forbidden_post_ast_fields_used": false,
+  "dedup_rule": "drop_duplicates(subset=['biosample_acc'])",
+  "raw_rows": 13343,
+  "cohort_size": 13343,
+  "exact_feature_duplicates_noted": 13154,
+  "features_used": [
+    "taxgroup",
+    "sector",
+    "epi_type",
+    "spec_grp",
+    "host_grp"
+  ],
+  "cv_groupkfold_portable_no_year": {
+    "auroc": 0.815,
+    "auroc_ci95": [
+      0.8067,
+      0.8232
+    ],
+    "auprc": 0.6996,
+    "auprc_ci95": [
+      0.6855,
+      0.7142
+    ],
+    "brier": 0.1454,
+    "ece": 0.0094
+  },
+  "temporal_holdout_raw": {
+    "n_test": 2671,
+    "auroc": 0.7539,
+    "auprc": 0.6244,
+    "brier": 0.2119,
+    "ece": 0.1277
+  },
+  "temporal_holdout_isotonic": {
+    "auroc": 0.7449,
+    "auprc": 0.6012,
+    "brier": 0.2367,
+    "ece": 0.1985
+  },
+  "per_pathogen": [
+    {
+      "taxgroup": "Acinetobacter baumannii",
+      "n": 567,
+      "auroc": 0.5656,
+      "auroc_ci95": [
+        0.4885,
+        0.6395
+      ],
+      "auprc": 0.8763,
+      "ece_raw": 0.0169,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.8289,
+        "0.3": 0.8068,
+        "0.4": 0.7778,
+        "0.5": 0.7372,
+        "0.6": 0.6764
+      }
+    },
+    {
+      "taxgroup": "E.coli and Shigella",
+      "n": 5362,
+      "auroc": 0.7883,
+      "auroc_ci95": [
+        0.7759,
+        0.8016
+      ],
+      "auprc": 0.6192,
+      "ece_raw": 0.0168,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.1682,
+        "0.3": 0.1174,
+        "0.4": 0.0814,
+        "0.5": 0.0584,
+        "0.6": 0.0427
+      }
+    },
+    {
+      "taxgroup": "Klebsiella pneumoniae",
+      "n": 940,
+      "auroc": 0.7374,
+      "auroc_ci95": [
+        0.6964,
+        0.7774
+      ],
+      "auprc": 0.8702,
+      "ece_raw": 0.029,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.721,
+        "0.3": 0.6922,
+        "0.4": 0.6539,
+        "0.5": 0.6032,
+        "0.6": 0.5144
+      }
+    },
+    {
+      "taxgroup": "Pseudomonas aeruginosa",
+      "n": 432,
+      "auroc": 0.7071,
+      "auroc_ci95": [
+        0.6535,
+        0.7562
+      ],
+      "auprc": 0.7908,
+      "ece_raw": 0.0309,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.5891,
+        "0.3": 0.5304,
+        "0.4": 0.4583,
+        "0.5": 0.3958,
+        "0.6": 0.3461
+      }
+    },
+    {
+      "taxgroup": "Salmonella enterica",
+      "n": 4968,
+      "auroc": 0.5808,
+      "auroc_ci95": [
+        0.563,
+        0.5991
+      ],
+      "auprc": 0.2304,
+      "ece_raw": 0.0027,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.0229,
+        "0.3": 0.0014,
+        "0.4": -0.0001,
+        "0.5": 0.0,
+        "0.6": 0.0
+      }
+    },
+    {
+      "taxgroup": "Staphylococcus aureus",
+      "n": 1074,
+      "auroc": 0.6651,
+      "auroc_ci95": [
+        0.6022,
+        0.7224
+      ],
+      "auprc": 0.2012,
+      "ece_raw": 0.0047,
+      "ece_isotonic": 0.0,
+      "dca_net_benefit": {
+        "0.2": 0.0161,
+        "0.3": 0.0102,
+        "0.4": 0.0025,
+        "0.5": 0.0,
+        "0.6": 0.0
+      }
+    }
+  ],
+  "mondrian_conformal_q90": {
+    "Acinetobacter baumannii": {
+      "q_90": 0.8531,
+      "empirical_coverage": 0.9048,
+      "abstention_pct": 23.81,
+      "below_target_flag": false
+    },
+    "E.coli and Shigella": {
+      "q_90": 0.6893,
+      "empirical_coverage": 0.9068,
+      "abstention_pct": 36.05,
+      "below_target_flag": false
+    },
+    "Klebsiella pneumoniae": {
+      "q_90": 0.7434,
+      "empirical_coverage": 0.9064,
+      "abstention_pct": 27.87,
+      "below_target_flag": false
+    },
+    "Pseudomonas aeruginosa": {
+      "q_90": 0.7438,
+      "empirical_coverage": 0.9028,
+      "abstention_pct": 45.37,
+      "below_target_flag": false
+    },
+    "Salmonella enterica": {
+      "q_90": 0.7727,
+      "empirical_coverage": 0.9086,
+      "abstention_pct": 42.03,
+      "below_target_flag": false
+    },
+    "Staphylococcus aureus": {
+      "q_90": 0.4454,
+      "empirical_coverage": 0.9041,
+      "abstention_pct": 0.0,
+      "below_target_flag": false
+    }
+  },
+  "checksums_sha256": {
+    "amr_ncbi_mdr_portable_v2.ubj": "271aeaa1aa96fcbd8d90c9d04e6b91ff624dfa162d764fdbc2ab88dd7ce12292",
+    "amr_ncbi_preprocessor_v2.json": "98e994516e02916d347bddbd0a0d42e24c4deadf5b62d72b74b645c84e9b128f"
+  }
+}
