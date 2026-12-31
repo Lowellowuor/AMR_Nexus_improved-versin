@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
 import { CLINICAL_DISCLAIMER_TEXT } from '@/src/design-system/primitives';
 
 export interface PdfExportOptions {
@@ -13,6 +11,7 @@ export interface PdfExportOptions {
 }
 
 export async function exportClinicalPdf(options: PdfExportOptions): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -89,6 +88,7 @@ export async function exportClinicalPdf(options: PdfExportOptions): Promise<void
 
   if (options.elementToCapture) {
     try {
+      const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(options.elementToCapture, {
         scale: 1.5,
         backgroundColor: '#ffffff',
