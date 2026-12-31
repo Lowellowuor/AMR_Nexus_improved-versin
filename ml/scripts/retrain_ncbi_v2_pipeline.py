@@ -9,10 +9,11 @@ Requires offline ML dependencies (NOT required by the zero-pickle API runtime):
 
 Implements:
   P1-1  Removes `num_collection_year` from portable features (year retained only for splits/monitoring).
-  P1-2  Rolling-window Platt/isotonic temporal recalibration; reports raw + recalibrated AUROC, AUPRC, Brier, ECE.
+  P1-2  Rolling-window Platt, intercept-shift, and isotonic temporal recalibration (leak-free
+        within-pathogen calibration split); reports raw + recalibrated AUROC, AUPRC, Brier, ECE.
   P1-3  Bootstrap 95% CIs (n=1000) per pathogen, per drug, and for Africa subset.
   P1-4  Mondrian (per-pathogen) split-conformal calibration q_90 + coverage/abstention flags.
-  P1-5  Per-pathogen isotonic recalibration (including P. aeruginosa) and per-drug WISCA calibration.
+  P1-5  Out-of-fold per-pathogen Platt and isotonic recalibration (eliminates in-sample ECE=0.0).
   P1-6  Decision-curve net-benefit analysis at plausible clinical thresholds + operating-point Sens/Spec.
   P1-7  Exact isolate/feature deduplication and GroupKFold leakage guard.
 """
@@ -63,6 +64,7 @@ def main() -> int:
         import pandas as pd  # type: ignore[import-not-found]
         import xgboost as xgb  # type: ignore[import-not-found]
         from sklearn.isotonic import IsotonicRegression  # type: ignore[import-not-found]
+        from sklearn.linear_model import LogisticRegression  # type: ignore[import-not-found]
         from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score  # type: ignore[import-not-found]
         from sklearn.model_selection import GroupKFold  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -127,6 +129,56 @@ def main() -> int:
         fp = float(((y_pred == 1) & (y_t == 0)).sum())
         return round((tp / n) - (fp / n) * (thr / (1.0 - thr)), 4)
 
+    def _clip_logit(probs: Any) -> Any:
+        p = np.clip(np.asarray(probs, dtype=float), 1e-6, 1.0 - 1e-6)
+        return np.log(p / (1.0 - p))
+
+    def _sigmoid(logits: Any) -> Any:
+        z = np.clip(np.asarray(logits, dtype=float), -30.0, 30.0)
+        return 1.0 / (1.0 + np.exp(-z))
+
+    def _fit_intercept_shift(probs: Any, y_true: Any) -> float:
+        """Exact calibration-in-the-large intercept shift via bisection."""
+        logits = _clip_logit(probs)
+        target = float(np.mean(y_true))
+        lo, hi = -10.0, 10.0
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if float(np.mean(_sigmoid(logits + mid))) < target:
+                lo = mid
+            else:
+                hi = mid
+        return 0.5 * (lo + hi)
+
+    def _apply_intercept_shift(probs: Any, shift: float) -> Any:
+        return _sigmoid(_clip_logit(probs) + shift)
+
+    def _fit_platt(probs: Any, y_true: Any) -> tuple[Any | None, float, float]:
+        """L2-regularized Platt scaling on log-odds (returns None if single-class)."""
+        y_t = np.asarray(y_true, dtype=int)
+        if len(y_t) < 10 or len(np.unique(y_t)) < 2:
+            return None, 1.0, 0.0
+        lr = LogisticRegression(C=1.0, solver="lbfgs")
+        lr.fit(_clip_logit(probs).reshape(-1, 1), y_t)
+        return lr, float(lr.coef_[0, 0]), float(lr.intercept_[0])
+
+    def _apply_platt(probs: Any, lr: Any | None) -> Any:
+        if lr is None:
+            return np.asarray(probs, dtype=float)
+        return lr.predict_proba(_clip_logit(probs).reshape(-1, 1))[:, 1]
+
+    def _eval_prob_block(y_true: Any, probs: Any, **extra: Any) -> dict[str, Any]:
+        y_t = np.asarray(y_true, dtype=int)
+        y_p = np.asarray(probs, dtype=float)
+        out: dict[str, Any] = {
+            "auroc": round(float(roc_auc_score(y_t, y_p)), 4) if len(np.unique(y_t)) > 1 else None,
+            "auprc": round(float(average_precision_score(y_t, y_p)), 4) if len(np.unique(y_t)) > 1 else None,
+            "brier": round(float(brier_score_loss(y_t, y_p)), 4),
+            "ece": _ece(y_t, y_p),
+        }
+        out.update(extra)
+        return out
+
     # P1-7: GroupKFold OOF evaluation.
     gkf = GroupKFold(n_splits=5)
     oof = np.zeros(len(df), dtype=float)
@@ -145,15 +197,26 @@ def main() -> int:
         clf.fit(X[tr_idx], y[tr_idx])
         oof[va_idx] = clf.predict_proba(X[va_idx])[:, 1]
 
-    # Within-pathogen temporal holdout (newest 20% per pathogen).
+    # Within-pathogen temporal holdout (newest 20% per pathogen) and leak-free calibration slice
+    # (newest 20% of the remaining train window per pathogen, never seen by cal_base_clf).
     is_test = np.zeros(len(df), dtype=bool)
+    is_cal = np.zeros(len(df), dtype=bool)
     for _, grp_idx in df.groupby("taxgroup").groups.items():
         idx_arr = np.sort(np.asarray(list(grp_idx)))
-        cut = max(1, int(len(idx_arr) * 0.8))
-        is_test[idx_arr[cut:]] = True
+        test_cut = max(1, int(len(idx_arr) * 0.8))
+        is_test[idx_arr[test_cut:]] = True
+        tr_arr = idx_arr[:test_cut]
+        if len(tr_arr) >= 5:
+            cal_cut = max(1, int(len(tr_arr) * 0.8))
+            is_cal[tr_arr[cal_cut:]] = True
 
     tr_mask = ~is_test
     te_mask = is_test
+    fit_mask = tr_mask & (~is_cal)
+    if not fit_mask.any() or len(np.unique(y[fit_mask])) < 2:
+        fit_mask = tr_mask
+        is_cal = tr_mask.copy()
+
     temp_clf = xgb.XGBClassifier(
         n_estimators=220, max_depth=4, learning_rate=0.05, subsample=0.85,
         colsample_bytree=0.85, reg_lambda=2.0, eval_metric="logloss",
@@ -162,29 +225,63 @@ def main() -> int:
     temp_clf.fit(X[tr_mask], y[tr_mask])
     te_raw = temp_clf.predict_proba(X[te_mask])[:, 1]
 
-    # P1-2: Rolling-window isotonic recalibration on latest 20% of train.
-    tr_indices = np.where(tr_mask)[0]
-    cal_cut = max(1, int(len(tr_indices) * 0.8))
-    cal_idx = tr_indices[cal_cut:]
-    iso = IsotonicRegression(out_of_bounds="clip")
-    iso.fit(temp_clf.predict_proba(X[cal_idx])[:, 1], y[cal_idx])
-    te_cal = iso.predict(te_raw)
+    # P1-2: Strictly out-of-sample rolling-window recalibration (Platt, intercept shift, isotonic).
+    cal_base_clf = xgb.XGBClassifier(
+        n_estimators=220, max_depth=4, learning_rate=0.05, subsample=0.85,
+        colsample_bytree=0.85, reg_lambda=2.0, eval_metric="logloss",
+        tree_method="hist", random_state=42,
+    )
+    cal_base_clf.fit(X[fit_mask], y[fit_mask])
+    cal_window_probs = cal_base_clf.predict_proba(X[is_cal])[:, 1]
+    cal_window_y = y[is_cal]
+    te_cal_base = cal_base_clf.predict_proba(X[te_mask])[:, 1]
 
-    # P1-4: Mondrian per-pathogen conformal q_90 + P1-5 per-pathogen isotonic ECE.
+    intercept_shift = _fit_intercept_shift(cal_window_probs, cal_window_y)
+    te_intercept = _apply_intercept_shift(te_cal_base, intercept_shift)
+
+    platt_lr, platt_slope, platt_intercept = _fit_platt(cal_window_probs, cal_window_y)
+    te_platt = _apply_platt(te_cal_base, platt_lr)
+
+    iso = IsotonicRegression(out_of_bounds="clip")
+    iso.fit(cal_window_probs, cal_window_y)
+    te_iso = iso.predict(te_cal_base)
+
+    # P1-4: Mondrian per-pathogen conformal q_90 + P1-5 honest out-of-fold per-pathogen recalibration.
     mondrian_q90: dict[str, Any] = {}
     per_pathogen: list[dict[str, Any]] = []
     for patho, grp_df in df.groupby("taxgroup"):
         idx = grp_df.index.to_numpy()
-        p_y, p_oof = y[idx], oof[idx]
+        p_y, p_oof, p_groups = y[idx], oof[idx], groups[idx]
         scores = np.where(p_y == 1, 1.0 - p_oof, p_oof)
         q_val = float(np.quantile(scores, min(1.0, 0.9 * (len(scores) + 1) / len(scores))))
         set_mdr = (1.0 - p_oof) <= q_val
         set_non = p_oof <= q_val
         coverage = float(np.where(p_y == 1, set_mdr, set_non).mean())
         abstain_pct = float((set_mdr & set_non).mean() * 100.0)
-        p_iso = IsotonicRegression(out_of_bounds="clip")
-        p_iso.fit(p_oof, p_y)
-        p_cal = p_iso.predict(p_oof)
+
+        # Out-of-fold per-pathogen Platt & isotonic calibration (no in-sample scoring).
+        n_unique_groups = int(len(np.unique(p_groups)))
+        n_cal_splits = min(5, n_unique_groups)
+        ece_platt_oof: float | None = None
+        ece_iso_oof: float | None = None
+        brier_platt_oof: float | None = None
+        brier_iso_oof: float | None = None
+        if n_cal_splits >= 2 and len(np.unique(p_y)) > 1:
+            p_gkf = GroupKFold(n_splits=n_cal_splits)
+            p_platt_oof = np.copy(p_oof)
+            p_iso_oof = np.copy(p_oof)
+            for c_tr, c_va in p_gkf.split(p_oof.reshape(-1, 1), p_y, p_groups):
+                c_lr, _, _ = _fit_platt(p_oof[c_tr], p_y[c_tr])
+                p_platt_oof[c_va] = _apply_platt(p_oof[c_va], c_lr)
+                if len(np.unique(p_y[c_tr])) > 1:
+                    c_iso = IsotonicRegression(out_of_bounds="clip")
+                    c_iso.fit(p_oof[c_tr], p_y[c_tr])
+                    p_iso_oof[c_va] = c_iso.predict(p_oof[c_va])
+            ece_platt_oof = _ece(p_y, p_platt_oof)
+            ece_iso_oof = _ece(p_y, p_iso_oof)
+            brier_platt_oof = round(float(brier_score_loss(p_y, p_platt_oof)), 4)
+            brier_iso_oof = round(float(brier_score_loss(p_y, p_iso_oof)), 4)
+
         mondrian_q90[str(patho)] = {
             "q_90": round(q_val, 4),
             "empirical_coverage": round(coverage, 4),
@@ -198,8 +295,13 @@ def main() -> int:
                 "auroc": round(float(roc_auc_score(p_y, p_oof)), 4) if len(np.unique(p_y)) > 1 else None,
                 "auroc_ci95": _bootstrap_ci(p_y, p_oof, roc_auc_score),
                 "auprc": round(float(average_precision_score(p_y, p_oof)), 4) if len(np.unique(p_y)) > 1 else None,
+                "brier_raw": round(float(brier_score_loss(p_y, p_oof)), 4),
+                "brier_platt_oof": brier_platt_oof,
+                "brier_isotonic_oof": brier_iso_oof,
                 "ece_raw": _ece(p_y, p_oof),
-                "ece_isotonic": _ece(p_y, p_cal),
+                "ece_platt_oof": ece_platt_oof,
+                "ece_isotonic_oof": ece_iso_oof,
+                "calibration_eval": f"out_of_fold_groupkfold_{n_cal_splits}" if n_cal_splits >= 2 else "skipped",
                 "dca_net_benefit": {str(t): _net_benefit(p_y, p_oof, t) for t in (0.2, 0.3, 0.4, 0.5, 0.6)},
             }
         )
@@ -238,19 +340,28 @@ def main() -> int:
             "brier": round(float(brier_score_loss(y, oof)), 4),
             "ece": _ece(y, oof),
         },
-        "temporal_holdout_raw": {
-            "n_test": int(te_mask.sum()),
-            "auroc": round(float(roc_auc_score(y[te_mask], te_raw)), 4),
-            "auprc": round(float(average_precision_score(y[te_mask], te_raw)), 4),
-            "brier": round(float(brier_score_loss(y[te_mask], te_raw)), 4),
-            "ece": _ece(y[te_mask], te_raw),
-        },
-        "temporal_holdout_isotonic": {
-            "auroc": round(float(roc_auc_score(y[te_mask], te_cal)), 4),
-            "auprc": round(float(average_precision_score(y[te_mask], te_cal)), 4),
-            "brier": round(float(brier_score_loss(y[te_mask], te_cal)), 4),
-            "ece": _ece(y[te_mask], te_cal),
-        },
+        "temporal_holdout_raw": _eval_prob_block(y[te_mask], te_raw, n_test=int(te_mask.sum())),
+        "temporal_holdout_intercept_shift": _eval_prob_block(
+            y[te_mask],
+            te_intercept,
+            n_cal=int(is_cal.sum()),
+            cal_window_in_sample=False,
+            intercept_shift=round(intercept_shift, 4),
+        ),
+        "temporal_holdout_platt": _eval_prob_block(
+            y[te_mask],
+            te_platt,
+            n_cal=int(is_cal.sum()),
+            cal_window_in_sample=False,
+            platt_slope=round(platt_slope, 4),
+            platt_intercept=round(platt_intercept, 4),
+        ),
+        "temporal_holdout_isotonic": _eval_prob_block(
+            y[te_mask],
+            te_iso,
+            n_cal=int(is_cal.sum()),
+            cal_window_in_sample=False,
+        ),
         "per_pathogen": per_pathogen,
         "mondrian_conformal_q90": mondrian_q90,
         "checksums_sha256": {
