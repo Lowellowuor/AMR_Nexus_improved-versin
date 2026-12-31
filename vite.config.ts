@@ -6,10 +6,48 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(({mode}) => {
+  const hmrDisabled =
+    process.env.DISABLE_HMR !== 'false' &&
+    (process.env.DISABLE_HMR === 'true' ||
+      Boolean(process.env.CONTROL_PLANE_PORT) ||
+      Boolean(process.env.K_SERVICE));
+
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // When HMR/WebSockets are disabled in AI Studio / Cloud Run preview mode,
+      // Vite 8 still injects /@vite/client which attempts a WebSocket connection
+      // (and throws on close or undefined ws.send). Keep updateStyle/removeStyle
+      // intact while neutering the dead WebSocket connect/send calls.
+      ...(mode === 'development' && hmrDisabled
+        ? [
+            {
+              name: 'disable-hmr-client-ws',
+              apply: 'serve' as const,
+              enforce: 'post' as const,
+              transform(code: string, id: string) {
+                if (!id.includes('vite/dist/client/client.mjs')) {
+                  return null;
+                }
+                const next = code
+                  .replace(
+                    'else throw new SendBeforeConnectError("send was called before connect");',
+                    'else return;',
+                  )
+                  .replace(
+                    'ws.send(JSON.stringify(data));',
+                    'if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(data));',
+                  )
+                  .replace(
+                    'transport.connect(createHMRHandler(handleMessage));',
+                    '/* WebSocket disabled when HMR is off */',
+                  );
+                return next === code ? null : {code: next, map: null};
+              },
+            },
+          ]
+        : []),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
@@ -66,7 +104,7 @@ export default defineConfig(({mode}) => {
           ],
         },
         devOptions: {
-          enabled: mode === 'development',
+          enabled: mode === 'development' && !hmrDisabled,
           type: 'module',
         },
       }),

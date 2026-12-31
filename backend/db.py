@@ -543,6 +543,8 @@ def run_migrations(conn: sqlite3.Connection) -> None:
             ("deleted_at", "TEXT"),
             ("deleted_by", "TEXT"),
             ("delete_reason", "TEXT"),
+            ("prior_otc_exposure", "TEXT NOT NULL DEFAULT 'unknown'"),
+            ("prior_abx_source", "TEXT"),
         ]
         for col_name, col_def in additive_pred_cols:
             if col_name not in pred_cols:

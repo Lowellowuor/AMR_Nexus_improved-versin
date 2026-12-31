@@ -47,3 +47,15 @@ python3 ml/scripts/validate_kenyan_pilot_csv.py \
 ```
 
 If any forbidden PII column, email address, or Kenyan phone number is detected, the validator exits non-zero and refuses to write `--write-clean-csv`.
+
+## 6. Veterinary & Agricultural-Lab Intake (One Health)
+
+For livestock, poultry, dairy, and WHO Tricycle environmental surveillance partners (DVS, ILRI, veterinary teaching labs, abattoir effluent sites):
+
+- `kenyan_vet_ag_ast_intake_template.csv` — One Health schema with `sector` (`Animal` / `Environment`), `host_grp`, `farm_type`, `production_purpose`, `sample_matrix`, `prior_vet_abx_90d`, `vet_abx_class`, `abx_source` (`agrovet`, `vet_clinic`, `feed_additive`, `self_sourced`), `withdrawal_period_respected`, plus `TET`/`AMP` alongside the 6 core drugs.
+- `../scripts/validate_kenyan_vet_ag_csv.py` — Rejects both human PII and farmer-identifying columns (`farmer_name`, `owner_phone`, `owner_email`, `gps_exact`), skips `EXAMPLE_SYNTH_*` placeholder rows, reports sector/host/source breakdowns, and exports a clean CSV compatible with `retrain_ncbi_v2_pipeline.py`.
+
+```bash
+python3 ml/scripts/validate_kenyan_vet_ag_csv.py --input-csv ml/templates/kenyan_vet_ag_ast_intake_template.csv
+```
+

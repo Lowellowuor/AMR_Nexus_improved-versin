@@ -50,6 +50,8 @@ export interface PredictionRecord {
   prior_antibiotic_exposure?: 'yes' | 'no' | 'unknown';
   prior_antibiotic_drug?: string | null;
   prior_antibiotic_days?: number | null;
+  prior_otc_exposure?: 'yes' | 'no' | 'unknown';
+  prior_abx_source?: string | null;
   mdr_probability: number;
   mdr_flag: boolean;
   confidence_tier: ConfidenceTier;
@@ -139,6 +141,10 @@ export interface CountyMetric {
   readiness_status?: 'operational' | 'low_stock' | 'stockout';
   missing_agents?: string[];
   diagnostic_blind_spot?: boolean;
+  testing_gap_reason?: 'reagent_stockout' | 'no_cultures_submitted' | null;
+  otc_exposure_n?: number;
+  otc_exposure_known_n?: number;
+  otc_exposure_pct?: number | null;
   top_pathogens: Array<{ pathogen: string; n: number; mdr_count: number }>;
   sector_split: Array<{ sector: SectorType; n: number; mdr_count: number }>;
   specimen_split: Array<{ specimen: string; n: number }>;
@@ -634,6 +640,14 @@ export interface DashboardSummaryResponse {
     n: number;
     targetAccessPct?: number;
     metricBasis?: string;
+  };
+  otc_exposure_summary?: {
+    otc_yes_n: number;
+    known_n: number;
+    unknown_n: number;
+    otc_pct: number | null;
+    by_source: Record<string, number>;
+    top_counties: Array<{ county: string; otc_n: number; known_n: number; otc_pct: number }>;
   };
   testing_intensity?: {
     cultures_per_1000_admissions: number;

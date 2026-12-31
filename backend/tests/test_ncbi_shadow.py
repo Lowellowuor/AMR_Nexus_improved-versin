@@ -176,6 +176,30 @@ class NcbiShadowModeTests(unittest.TestCase):
         self.assertAlmostEqual(_predict_positive_proba(_FakeXgb, _FakeNp, _BinaryBooster(), [[0.0] * 27]), 0.779)
         self.assertAlmostEqual(_predict_positive_proba(_FakeXgb, _FakeNp, _SoftprobBooster(), [[0.0] * 27]), 0.779)
 
+    def test_pathogen_mdr_auto_suppression_gates(self) -> None:
+        from backend.ml.ncbi_shadow import apply_pathogen_mdr_gate
+
+        ab_prob, ab_gate = apply_pathogen_mdr_gate("Acinetobacter baumannii", 0.812)
+        self.assertIsNone(ab_prob)
+        self.assertIsNotNone(ab_gate)
+        self.assertEqual(ab_gate["status"], "suppressed_low_auroc")
+        self.assertIn("antibiogram", ab_gate["fallback_guidance"].lower())
+
+        sal_prob, sal_gate = apply_pathogen_mdr_gate("Salmonella enterica", 0.345)
+        self.assertIsNone(sal_prob)
+        self.assertIsNotNone(sal_gate)
+        self.assertEqual(sal_gate["status"], "suppressed_low_auroc")
+
+        sa_prob, sa_gate = apply_pathogen_mdr_gate("Staphylococcus aureus", 0.192)
+        self.assertEqual(sa_prob, 0.192)
+        self.assertIsNotNone(sa_gate)
+        self.assertEqual(sa_gate["status"], "caution_borderline_auroc")
+
+        for strong in ("Klebsiella pneumoniae", "E.coli and Shigella", "Pseudomonas aeruginosa"):
+            prob, gate = apply_pathogen_mdr_gate(strong, 0.779)
+            self.assertEqual(prob, 0.779)
+            self.assertIsNone(gate)
+
 
 if __name__ == "__main__":
     unittest.main()

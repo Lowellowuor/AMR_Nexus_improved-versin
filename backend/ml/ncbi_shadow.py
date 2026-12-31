@@ -41,6 +41,33 @@ WISCA_SPECIES_GATES: dict[tuple[str, str], dict[str, Any]] = {
     },
 }
 
+MIN_PATHOGEN_MDR_AUROC = 0.65
+
+# Per-pathogen MDR auto-suppression gates from the verified portable NCBI v2 audit (no year).
+PATHOGEN_MDR_GATES: dict[str, dict[str, Any]] = {
+    "Acinetobacter baumannii": {
+        "status": "suppressed_low_auroc",
+        "auroc_v2": 0.5656,
+        "ci95_v2": [0.4885, 0.6395],
+        "reason": "Portable metadata AUROC 0.5656 (95% CI includes 0.5); insufficient signal without bedside covariates.",
+        "fallback_guidance": "Use deterministic CLSI/EUCAST rules and local unit antibiogram.",
+    },
+    "Salmonella enterica": {
+        "status": "suppressed_low_auroc",
+        "auroc_v2": 0.5808,
+        "ci95_v2": [0.563, 0.5991],
+        "reason": "Portable metadata AUROC 0.5808 (< 0.65 gate) with near-zero DCA net benefit; insufficient signal.",
+        "fallback_guidance": "Use deterministic CLSI/EUCAST rules and local unit antibiogram.",
+    },
+    "Staphylococcus aureus": {
+        "status": "caution_borderline_auroc",
+        "auroc_v2": 0.6651,
+        "ci95_v2": [0.6022, 0.7224],
+        "reason": "Borderline portable metadata AUROC 0.6651 (95% CI dips below 0.65); interpret with local MRSA rates.",
+        "fallback_guidance": "Verify against cefoxitin screen and local unit antibiogram.",
+    },
+}
+
 _SHADOW_CACHE: dict[str, Any] | None = None
 _SHADOW_CACHE_KEY: tuple[str, float] | None = None
 
@@ -196,6 +223,19 @@ def apply_wisca_safety_gates(
         else:
             filtered[drug] = pct_s
     return filtered, flags
+
+
+def apply_pathogen_mdr_gate(
+    taxgroup: str,
+    raw_prob: float,
+) -> tuple[float | None, dict[str, Any] | None]:
+    """Suppress noisy MDR probabilities when per-pathogen AUROC fails the >= 0.65 gate."""
+    gate = PATHOGEN_MDR_GATES.get(taxgroup)
+    if not gate:
+        return round(raw_prob, 3), None
+    if gate["status"] == "suppressed_low_auroc":
+        return None, dict(gate)
+    return round(raw_prob, 3), dict(gate)
 
 
 def get_ncbi_shadow_status(
@@ -475,6 +515,9 @@ def predict_ncbi_shadow(
             wisca_raw[drug] = round(p_s * 100.0, 1)
 
         wisca_safe, safety_flags = apply_wisca_safety_gates(features["taxgroup"], wisca_raw)
+        mdr_prob_safe, mdr_gate = apply_pathogen_mdr_gate(features["taxgroup"], p_mdr)
+        mdr_suppressed = mdr_prob_safe is None
+        final_conformal_set = ["Non-MDR", "MDR"] if mdr_suppressed else conformal_set
 
         return {
             "status": "ok",
@@ -486,9 +529,11 @@ def predict_ncbi_shadow(
             "sha256_verified": True,
             "safe_json_encoder": using_safe_json,
             "features_used": features,
-            "mdr_probability": round(p_mdr, 3),
-            "conformal_set_90": conformal_set,
-            "conformal_abstain": len(conformal_set) != 1,
+            "mdr_probability": mdr_prob_safe,
+            "mdr_suppressed": mdr_suppressed,
+            "mdr_gate": mdr_gate,
+            "conformal_set_90": final_conformal_set,
+            "conformal_abstain": True if mdr_suppressed else (len(final_conformal_set) != 1),
             "ood_warning": ood_warn,
             "wisca_pct_susceptible": wisca_safe,
             "wisca_safety_flags": safety_flags,

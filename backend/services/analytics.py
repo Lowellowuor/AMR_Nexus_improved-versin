@@ -275,15 +275,26 @@ def _attach_readiness(conn: sqlite3.Connection, counties: list[dict[str, Any]]) 
         lr = by_county.get(c["county"])
         status = lr["status"] if lr else "operational"
         missing = lr["missing_agents"] if lr else []
-        blind_spot = status == "stockout" or (int(c.get("isolates_n", 0)) == 0 and len(missing) > 0)
+        isolates_n = int(c.get("isolates_n", 0))
+        if status == "stockout":
+            blind_spot = True
+            gap_reason: str | None = "reagent_stockout"
+        elif isolates_n == 0:
+            blind_spot = True
+            gap_reason = "no_cultures_submitted"
+        else:
+            blind_spot = False
+            gap_reason = None
         c["readiness_status"] = status
         c["missing_agents"] = missing
         c["diagnostic_blind_spot"] = blind_spot
-        if status in {"stockout", "low_stock"}:
+        c["testing_gap_reason"] = gap_reason
+        if blind_spot or status == "low_stock":
             blind_spot_counties.append(
                 {
                     "county": c["county"],
-                    "status": status,
+                    "status": status if status in {"stockout", "low_stock"} else "no_data",
+                    "testing_gap_reason": gap_reason,
                     "missing_agents": missing,
                     "facility_name": lr["facility_name"] if lr else c["county"],
                 }
@@ -809,6 +820,47 @@ def build_dashboard_summary(
             "ci_high": sp_ci["high"],
         })
 
+    # Aggregate optional OTC / non-prescription exposure for PPB & county AMS briefs
+    otc_rows = conn.execute(
+        f"SELECT county, prior_otc_exposure, prior_abx_source FROM predictions {pred_where}",
+        pred_params,
+    ).fetchall()
+    otc_by_county: dict[str, dict[str, Any]] = {}
+    otc_total_yes = 0
+    otc_total_known = 0
+    otc_source_counts: dict[str, int] = {}
+    for pr in otc_rows:
+        pkeys = set(pr.keys()) if hasattr(pr, "keys") else set()
+        otc_val = str(pr["prior_otc_exposure"] if "prior_otc_exposure" in pkeys and pr["prior_otc_exposure"] else "unknown").lower()
+        src_val = str(pr["prior_abx_source"] if "prior_abx_source" in pkeys and pr["prior_abx_source"] else "unknown").lower()
+        cname = str(pr["county"]) if "county" in pkeys and pr["county"] else ""
+        bucket = otc_by_county.setdefault(cname, {"yes": 0, "known": 0})
+        if otc_val in {"yes", "no"}:
+            otc_total_known += 1
+            bucket["known"] += 1
+            if otc_val == "yes":
+                otc_total_yes += 1
+                bucket["yes"] += 1
+                otc_source_counts[src_val] = otc_source_counts.get(src_val, 0) + 1
+    for c in counties:
+        cb = otc_by_county.get(c["county"], {"yes": 0, "known": 0})
+        c["otc_exposure_n"] = cb["yes"]
+        c["otc_exposure_known_n"] = cb["known"]
+        c["otc_exposure_pct"] = round((cb["yes"] / cb["known"]) * 100.0, 1) if cb["known"] > 0 else None
+    otc_top_counties = sorted(
+        [
+            {
+                "county": c["county"],
+                "otc_n": int(c["otc_exposure_n"]),
+                "known_n": int(c["otc_exposure_known_n"]),
+                "otc_pct": float(c["otc_exposure_pct"]),
+            }
+            for c in counties
+            if c.get("otc_exposure_pct") is not None and int(c.get("otc_exposure_known_n", 0)) > 0
+        ],
+        key=lambda x: (-x["otc_pct"], -x["known_n"]),
+    )[:5]
+
     return {
         "national_baseline_rate": 40.7,
         "total_isolates": total_isolates,
@@ -876,6 +928,14 @@ def build_dashboard_summary(
             "n": total_isolates,
             "metricBasis": "Isolate AST agent mix proxy",
             "basis_note": "Isolate AST agent mix proxy; UNGA 2024 >= 70% Access target applies to antibiotic consumption (DDD) on AMU page.",
+        },
+        "otc_exposure_summary": {
+            "otc_yes_n": otc_total_yes,
+            "known_n": otc_total_known,
+            "unknown_n": max(0, len(pred_rows) - otc_total_known),
+            "otc_pct": round((otc_total_yes / otc_total_known) * 100.0, 1) if otc_total_known > 0 else None,
+            "by_source": otc_source_counts,
+            "top_counties": otc_top_counties,
         },
         "mdr_trend": mdr_trend,
         "by_sector": by_sector,

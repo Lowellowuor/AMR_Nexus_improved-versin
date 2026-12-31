@@ -52,6 +52,7 @@ import { enqueueIsolate, generateIdempotencyKey } from '@/src/lib/offlineQueue';
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
 import { detectPotentialPii } from '@/src/lib/standards';
+import { EmpiricSafetyChecklist } from '@/src/components/clinical/EmpiricSafetyChecklist';
 import type {
   AntibiogramResponse,
   AstPanelEntry,
@@ -96,6 +97,8 @@ const predictSchema = z.object({
   prior_antibiotic_exposure: z.enum(['yes', 'no', 'unknown']),
   prior_antibiotic_drug: z.string().optional(),
   prior_antibiotic_days: z.string().optional(),
+  prior_otc_exposure: z.enum(['yes', 'no', 'unknown']).optional(),
+  prior_abx_source: z.string().optional(),
   animal_species: z.string().optional(),
   herd_management: z.string().optional(),
   environmental_matrix: z.string().optional(),
@@ -182,6 +185,8 @@ export function PredictPage() {
       prior_antibiotic_exposure: 'yes',
       prior_antibiotic_drug: 'Ceftriaxone',
       prior_antibiotic_days: '6',
+      prior_otc_exposure: 'unknown',
+      prior_abx_source: 'unknown',
       simulate_fallback: false,
     },
   });
@@ -457,6 +462,8 @@ export function PredictPage() {
       prior_antibiotic_exposure: values.prior_antibiotic_exposure,
       prior_antibiotic_drug: values.prior_antibiotic_drug,
       prior_antibiotic_days: values.prior_antibiotic_days ? Number(values.prior_antibiotic_days) : null,
+      prior_otc_exposure: values.prior_otc_exposure || 'unknown',
+      prior_abx_source: values.prior_abx_source && values.prior_abx_source !== 'unknown' ? values.prior_abx_source : null,
       animal_species: values.animal_species || null,
       herd_management: values.herd_management || null,
       environmental_matrix: values.environmental_matrix || null,
@@ -1184,26 +1191,53 @@ export function PredictPage() {
                 </div>
 
                 {watchedPriorAbx === 'yes' && (
-                  <div>
-                    <label htmlFor="prior_antibiotic_drug" className="block text-xs font-medium text-[var(--text-secondary)]">
-                      Prior Drug &amp; Days
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        id="prior_antibiotic_drug"
-                        type="text"
-                        placeholder="Drug"
-                        {...register('prior_antibiotic_drug')}
-                        className={inputClass}
-                      />
-                      <input
-                        type="number"
-                        placeholder="Days"
-                        {...register('prior_antibiotic_days')}
-                        className={inputClass}
-                      />
+                  <>
+                    <div>
+                      <label htmlFor="prior_antibiotic_drug" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Prior Drug &amp; Days
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          id="prior_antibiotic_drug"
+                          type="text"
+                          placeholder="Drug"
+                          {...register('prior_antibiotic_drug')}
+                          className={inputClass}
+                        />
+                        <input
+                          type="number"
+                          placeholder="Days"
+                          {...register('prior_antibiotic_days')}
+                          className={inputClass}
+                        />
+                      </div>
                     </div>
-                  </div>
+
+                    <div>
+                      <label htmlFor="prior_otc_exposure" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Over-the-Counter / No Prescription?
+                      </label>
+                      <select id="prior_otc_exposure" {...register('prior_otc_exposure')} className={inputClass}>
+                        <option value="unknown">Unknown / not asked</option>
+                        <option value="yes">Yes — obtained without prescription</option>
+                        <option value="no">No — prescribed course</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="prior_abx_source" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Antibiotic Source (Optional, for PPB/AMS trends)
+                      </label>
+                      <select id="prior_abx_source" {...register('prior_abx_source')} className={inputClass}>
+                        <option value="unknown">Unknown</option>
+                        <option value="pharmacy_otc">Retail pharmacy (OTC)</option>
+                        <option value="clinic_rx">Outpatient clinic (Rx)</option>
+                        <option value="hospital_rx">Hospital / inpatient (Rx)</option>
+                        <option value="agrovet">Agrovet (One Health)</option>
+                        <option value="leftover_shared">Leftover / shared doses</option>
+                      </select>
+                    </div>
+                  </>
                 )}
 
                 {/* Prospective Patient Colonization & Ward Cluster Lookup */}
@@ -1377,6 +1411,11 @@ export function PredictPage() {
               )}
             </Card>
           )}
+
+          <EmpiricSafetyChecklist
+            storageKey={result?.id ? `pred-${result.id}` : `draft-${watchedCounty}-${watchedPathogen}`}
+            contextLabel={`${watchedCounty} · ${watchedPathogen}`}
+          />
 
           {result && (
             <>

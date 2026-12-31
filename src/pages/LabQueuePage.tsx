@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import {
@@ -168,6 +168,77 @@ export function LabQueuePage() {
     }
     return { pending, breachedOrEscalated, discrepancies, completed };
   }, [scopedItems]);
+
+  const timeOutCandidates = useMemo(() => {
+    const nowMs = Date.now();
+    const out: Array<{
+      item: LabQueueItem;
+      category: 'deescalate' | 'targeted_mdr' | 'overdue_48h';
+      label: string;
+      guidance: string;
+      hoursOpen: number;
+    }> = [];
+    for (const item of scopedItems) {
+      const submittedMs = Date.parse(item.submitted_at);
+      const hoursOpen = Number.isFinite(submittedMs) ? Math.max(0, (nowMs - submittedMs) / 3_600_000) : 0;
+      if (item.status === 'completed' && item.lab_confirmed_mdr === false) {
+        out.push({
+          item,
+          category: 'deescalate',
+          label: 'De-escalation candidate',
+          guidance: 'Confirmed Non-MDR — review for step-down from Watch/Reserve empiric therapy.',
+          hoursOpen,
+        });
+      } else if (item.status === 'completed' && item.lab_confirmed_mdr === true) {
+        out.push({
+          item,
+          category: 'targeted_mdr',
+          label: 'Targeted MDR & IPC review',
+          guidance: 'Confirmed MDR — confirm targeted susceptible agent and contact precautions.',
+          hoursOpen,
+        });
+      } else if ((item.status === 'queued' || item.status === 'acknowledged') && hoursOpen >= 48) {
+        out.push({
+          item,
+          category: 'overdue_48h',
+          label: '48h+ Time-Out due',
+          guidance: `Pending AST for ${Math.round(hoursOpen)}h — reassess empiric therapy and expedite bench readout.`,
+          hoursOpen,
+        });
+      }
+    }
+    return out.slice(0, 6);
+  }, [scopedItems]);
+
+  const launchTimeOutMutation = useMutation({
+    mutationFn: (entry: (typeof timeOutCandidates)[number]) =>
+      apiClient.post<{ id: string }>(API_ENDPOINTS.actions.create, {
+        title: `AMS Time-Out (${entry.label}): ${entry.item.pathogen} · ${entry.item.patient_id_hash}`,
+        alert_class: entry.category === 'targeted_mdr' ? 'Stewardship / IPC Response' : '48-72h Antibiotic Time-Out',
+        county: entry.item.county,
+        assignee: user?.full_name || user?.email || `${entry.item.county} AMS Lead`,
+        due_date: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+        playbook_steps: [
+          `Review ${entry.item.facility_name} AST panel (${(entry.item.drugs_tested ?? []).join(', ') || 'pending lab readout'})`,
+          entry.category === 'deescalate'
+            ? 'Step down empiric Watch/Reserve antibiotic to narrow Access option if susceptible'
+            : entry.category === 'targeted_mdr'
+              ? 'Switch to targeted susceptible therapy and verify IPC contact precautions'
+              : 'Follow up with microbiology bench on pending culture/AST and review empiric duration',
+          'Log clinician Accept / Modify / Override decision and reason for audit feedback',
+        ],
+      }),
+    onSuccess: (created) => {
+      void rqClient.invalidateQueries({ queryKey: queryKeys.actions.all });
+      pushToast({ title: `Stewardship time-out playbook ${created.id} created`, tone: 'success' });
+    },
+    onError: (err) => {
+      pushToast({
+        title: isApiError(err) ? err.message : 'Unable to launch antibiotic time-out review.',
+        tone: 'error',
+      });
+    },
+  });
 
   const queueItems = useMemo(() => {
     return scopedItems.filter((item) => {
@@ -502,6 +573,73 @@ export function LabQueuePage() {
           </p>
         </div>
       </div>
+
+      {/* 48-72h Antibiotic Time-Out & PAF Stewardship Queue */}
+      {timeOutCandidates.length > 0 && (
+        <section
+          aria-label="Antibiotic time-out and stewardship review queue"
+          className="rounded-[var(--radius-card)] border border-[var(--border-primary)] bg-[var(--bg-secondary)]/80 overflow-hidden"
+        >
+          <div className="px-4 py-3 border-b border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[var(--accent-teal-text)]" aria-hidden="true" />
+              <div>
+                <h2 className="font-display text-sm font-semibold">
+                  48–72h Antibiotic Time-Out &amp; PAF Queue
+                </h2>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Turns lab results into active audit-and-feedback reviews logged in Action Tracker.
+                </p>
+              </div>
+            </div>
+            <Badge tone="info" label={`${timeOutCandidates.length} ready`} />
+          </div>
+          <div className="divide-y divide-[var(--border-primary)]">
+            {timeOutCandidates.map((entry) => (
+              <div
+                key={`timeout-${entry.item.id}`}
+                className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      tone={
+                        entry.category === 'targeted_mdr'
+                          ? 'critical'
+                          : entry.category === 'overdue_48h'
+                            ? 'warning'
+                            : 'success'
+                      }
+                      label={entry.label}
+                    />
+                    <span className="font-medium italic">
+                      {entry.item.pathogen}{' '}
+                      <span className="not-italic font-mono text-[var(--text-muted)]">
+                        {entry.item.patient_id_hash}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {entry.item.facility_name} ({entry.item.county})
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{entry.guidance}</p>
+                </div>
+                {user?.role !== 'viewer' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={launchTimeOutMutation.isPending}
+                    leftIcon={<ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => launchTimeOutMutation.mutate(entry)}
+                  >
+                    Launch Time-Out
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <FilterBar
         searchValue={search}

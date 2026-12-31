@@ -288,6 +288,16 @@ def _hydrate_prediction(row: sqlite3.Row, *, viewer_mask: bool = False) -> dict[
         "prior_antibiotic_exposure": row["prior_antibiotic_exposure"],
         "prior_antibiotic_drug": row["prior_antibiotic_drug"],
         "prior_antibiotic_days": row["prior_antibiotic_days"],
+        "prior_otc_exposure": (
+            row["prior_otc_exposure"]
+            if "prior_otc_exposure" in keys and row["prior_otc_exposure"]
+            else "unknown"
+        ),
+        "prior_abx_source": (
+            row["prior_abx_source"]
+            if "prior_abx_source" in keys
+            else None
+        ),
         "mdr_probability": float(row["mdr_probability"]),
         "empiric_mdr_probability": float(row["mdr_probability"]),
         "model_scope": "empiric_pre_ast",
@@ -919,10 +929,11 @@ def _persist_prediction_tx(
             confirmed_mdr, outcome_notes, confirmed_at, confirmed_by, data_quality_score,
             ast_flags_json, breakpoint_standard, breakpoint_version, interpreted_at,
             admission_date, isolate_eligibility, resistance_profile, priority_phenotypes_json,
-            idempotency_key, ast_panel_json, ml_meta_json
+            idempotency_key, ast_panel_json, ml_meta_json,
+            prior_otc_exposure, prior_abx_source
         ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
         """,
         (
@@ -982,6 +993,12 @@ def _persist_prediction_tx(
             idempotency_key,
             json.dumps(ast_eval.get("panel_results") or clean_panel or []),
             json.dumps(ml_meta_payload),
+            (
+                optional_str(payload, "prior_otc_exposure", default="unknown", max_len=16)
+                if (optional_str(payload, "prior_otc_exposure", default="unknown", max_len=16) or "unknown").lower() in {"yes", "no", "unknown"}
+                else "unknown"
+            ).lower(),
+            optional_str(payload, "prior_abx_source", default=None, max_len=32),
         ),
     )
 

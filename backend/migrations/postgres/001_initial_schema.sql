@@ -90,7 +90,9 @@ CREATE TABLE IF NOT EXISTS predictions (
     ml_meta_json JSONB NOT NULL DEFAULT '{}'::jsonb,
     deleted_at TIMESTAMPTZ,
     deleted_by TEXT,
-    delete_reason TEXT
+    delete_reason TEXT,
+    prior_otc_exposure TEXT NOT NULL DEFAULT 'unknown',
+    prior_abx_source TEXT
 );
 
 CREATE TABLE IF NOT EXISTS cases (

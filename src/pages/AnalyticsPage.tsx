@@ -1102,6 +1102,48 @@ export function AnalyticsPage() {
               </div>
             </Card>
           </div>
+
+          <Card padding="lg" className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                  OTC / Non-Prescription Antibiotic Exposure
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Self-reported exposure prior to culture to inform Pharmacy and Poisons Board (PPB) and county AMS briefs.
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-display text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+                  {summary.otc_exposure_summary?.otc_pct !== null && summary.otc_exposure_summary?.otc_pct !== undefined
+                    ? `${summary.otc_exposure_summary.otc_pct.toFixed(1)}%`
+                    : 'Not yet recorded'}
+                </p>
+                <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                  {summary.otc_exposure_summary?.known_n
+                    ? `${summary.otc_exposure_summary.otc_yes_n}/${summary.otc_exposure_summary.known_n} known (${summary.otc_exposure_summary.unknown_n} unknown)`
+                    : `${summary.otc_exposure_summary?.unknown_n ?? 0} records marked unknown`}
+                </p>
+              </div>
+            </div>
+
+            {summary.otc_exposure_summary && summary.otc_exposure_summary.top_counties.length > 0 ? (
+              <div className="divide-y divide-[var(--border-primary)] border-t border-[var(--border-primary)]">
+                {summary.otc_exposure_summary.top_counties.map((row) => (
+                  <div key={row.county} className="py-2 flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--text-primary)]">{row.county}</span>
+                    <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                      {row.otc_pct.toFixed(1)}% ({row.otc_n}/{row.known_n})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="border-t border-[var(--border-primary)] pt-3 text-xs text-[var(--text-muted)]">
+                No cases have recorded OTC exposure yet. Capture it optionally during case entry under Prior Antibiotic Exposure (90d).
+              </p>
+            )}
+          </Card>
         </div>
       )}
 

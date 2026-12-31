@@ -60,6 +60,8 @@ interface PredictionRecord {
   prior_antibiotic_exposure: string;
   prior_antibiotic_drug: string | null;
   prior_antibiotic_days: number | null;
+  prior_otc_exposure?: string;
+  prior_abx_source?: string | null;
   mdr_probability: number;
   mdr_flag: boolean;
   confidence_tier: string;
@@ -1187,6 +1189,45 @@ export function createFallbackApiHandler() {
         n: total,
         metricBasis: 'Isolate AST agent mix proxy',
       },
+      otc_exposure_summary: (() => {
+        const bySource: Record<string, number> = {};
+        const byCounty = new Map<string, { yes: number; known: number }>();
+        let yesN = 0;
+        let knownN = 0;
+        for (const p of list) {
+          const otc = String(p.prior_otc_exposure || 'unknown').toLowerCase();
+          const src = String(p.prior_abx_source || 'unknown').toLowerCase();
+          if (otc === 'yes' || otc === 'no') {
+            knownN += 1;
+            const b = byCounty.get(p.county) ?? { yes: 0, known: 0 };
+            b.known += 1;
+            if (otc === 'yes') {
+              yesN += 1;
+              b.yes += 1;
+              bySource[src] = (bySource[src] || 0) + 1;
+            }
+            byCounty.set(p.county, b);
+          }
+        }
+        const topCounties = Array.from(byCounty.entries())
+          .filter(([, b]) => b.known > 0)
+          .map(([cName, b]) => ({
+            county: cName,
+            otc_n: b.yes,
+            known_n: b.known,
+            otc_pct: Number(((b.yes / b.known) * 100).toFixed(1)),
+          }))
+          .sort((a, b) => b.otc_pct - a.otc_pct || b.known_n - a.known_n)
+          .slice(0, 5);
+        return {
+          otc_yes_n: yesN,
+          known_n: knownN,
+          unknown_n: Math.max(0, list.length - knownN),
+          otc_pct: knownN > 0 ? Number(((yesN / knownN) * 100).toFixed(1)) : null,
+          by_source: bySource,
+          top_counties: topCounties,
+        };
+      })(),
       mdr_trend: months.map((month) => ({
         month,
         mdr_rate: mdrCi.rate,
@@ -1502,6 +1543,10 @@ export function createFallbackApiHandler() {
         prior_antibiotic_exposure: String(body.prior_antibiotic_exposure || 'unknown'),
         prior_antibiotic_drug: body.prior_antibiotic_drug ? String(body.prior_antibiotic_drug) : null,
         prior_antibiotic_days: body.prior_antibiotic_days != null ? Number(body.prior_antibiotic_days) : null,
+        prior_otc_exposure: ['yes', 'no', 'unknown'].includes(String(body.prior_otc_exposure || 'unknown').toLowerCase())
+          ? String(body.prior_otc_exposure || 'unknown').toLowerCase()
+          : 'unknown',
+        prior_abx_source: body.prior_abx_source ? String(body.prior_abx_source).slice(0, 32) : null,
         ...scored,
         lab_status: astEval.requires_lab_verification || scored.mdr_flag || scored.confidence_tier === 'Borderline' ? 'in_queue' : 'pending',
         confirmed_mdr: null,

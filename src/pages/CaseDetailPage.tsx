@@ -18,6 +18,7 @@ import {
 import { exportClinicalPdf } from '@/src/lib/pdfExport';
 import { queryKeys, STALE_TIMES } from '@/src/lib/queryClient';
 import { detectPotentialPii } from '@/src/lib/standards';
+import { EmpiricSafetyChecklist } from '@/src/components/clinical/EmpiricSafetyChecklist';
 import type { CaseRecord, IpcBundleChecklist } from '@/src/types/amr';
 
 const IPC_BUNDLE_STEPS: Array<{ key: keyof IpcBundleChecklist; label: string; detail: string }> = [
@@ -439,8 +440,12 @@ export function CaseDetailPage() {
           </Card>
         </div>
 
-        {/* Right Column: Append-only Notes & Links */}
+        {/* Right Column: Safety Checklist, Append-only Notes & Links */}
         <div className="space-y-4">
+          <EmpiricSafetyChecklist
+            storageKey={`case-${caseRecord.id}`}
+            contextLabel={`${caseRecord.county} · ${caseRecord.primary_pathogen}`}
+          />
           <Card padding="md" className="space-y-3">
             <h2 className="font-display text-base font-semibold">Linked Isolates &amp; Modules</h2>
             <div className="space-y-1.5 text-xs">

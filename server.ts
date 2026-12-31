@@ -283,8 +283,7 @@ async function mountFrontend(app: express.Express, httpServer: http.Server): Pro
         server: {
           middlewareMode: true,
           hmr: !DISABLE_HMR,
-          ws: { server: httpServer },
-          ...(DISABLE_HMR ? { watch: null } : {}),
+          ...(DISABLE_HMR ? { ws: false, watch: null } : { ws: { server: httpServer } }),
         },
         appType: 'spa',
       });

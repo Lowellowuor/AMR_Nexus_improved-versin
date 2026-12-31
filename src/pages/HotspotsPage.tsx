@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HelpCircle, PlayCircle } from 'lucide-react';
+import { AlertTriangle, HelpCircle, PlayCircle } from 'lucide-react';
 import { apiClient, isApiError } from '@/src/api/client';
 import { API_ENDPOINTS } from '@/src/api/endpoints';
 import { RegionDetailDrawer } from '@/src/components/geo/RegionDetailDrawer';
@@ -100,6 +100,13 @@ export function HotspotsPage() {
     Episodic: 'Single-month spike above +5 pp baseline without multi-month persistence.',
     Baseline: 'Within expected Empirical Bayes confidence envelope.',
   };
+  const blindSpotCount = counties.filter((c) => c.diagnostic_blind_spot).length;
+  const noDataCount = counties.filter(
+    (c) => c.testing_gap_reason === 'no_cultures_submitted' || c.isolates_n === 0
+  ).length;
+  const stockoutCount = counties.filter(
+    (c) => c.testing_gap_reason === 'reagent_stockout' || c.readiness_status === 'stockout'
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -186,6 +193,19 @@ export function HotspotsPage() {
         ))}
       </Card>
 
+      {blindSpotCount > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-[var(--radius-card)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] text-xs"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>{blindSpotCount} diagnostic blind spot(s) flagged</strong> ({stockoutCount} reagent stockout,{' '}
+            {noDataCount} with zero AST isolates submitted). Do <strong>not</strong> interpret missing or zero-isolate counties as 0% resistance.
+          </span>
+        </div>
+      )}
+
       <Card padding="md">
         <KenyaSurveillanceMap
           counties={counties}
@@ -235,8 +255,12 @@ export function HotspotsPage() {
                   {c.diagnostic_blind_spot ? (
                     <Badge
                       tone="warning"
-                      label="Diagnostic Blind Spot"
-                      title="Zero reported MDR or reagent stockout may mask underlying resistance."
+                      label={
+                        c.testing_gap_reason === 'no_cultures_submitted' || c.isolates_n === 0
+                          ? 'No AST data (testing gap)'
+                          : 'Diagnostic Blind Spot'
+                      }
+                      title="Zero submitted isolates or reagent stockout may mask underlying resistance — never interpret as 0% resistance."
                     />
                   ) : (
                     <Badge
@@ -249,7 +273,9 @@ export function HotspotsPage() {
                       Out: {c.missing_agents.join(', ')}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-[var(--text-muted)]">Verify testing coverage</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {c.isolates_n === 0 ? 'Not 0% resistance' : 'Verify testing coverage'}
+                    </span>
                   )}
                 </div>
               )}
