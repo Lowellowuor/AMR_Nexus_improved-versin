@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 const ROOT = process.cwd();
 const SRC_MD = path.join(ROOT, 'docs', 'EXECUTIVE_ML_AND_BACKEND_BRIEF.md');
 const OUT_DOCS = path.join(ROOT, 'docs', 'AMR_Nexus_Executive_ML_Backend_Brief.pdf');
+const OUT_PUBLIC = path.join(ROOT, 'public', 'downloads', 'AMR_Nexus_Executive_ML_Backend_Brief.pdf');
 
 // Exact warm editorial palette shared with Landing, One Health & Safety pages
 const COLORS = {
@@ -504,7 +505,7 @@ function buildPdf() {
       doc.setTextColor(...COLORS.muted);
       doc.text('AMR NEXUS  |  EXECUTIVE TECHNICAL BRIEF (ML & BACKEND)', marginX + 8, 10.6);
       doc.setFont('helvetica', 'normal');
-      doc.text('December 28, 2026', pageW - marginX, 10.6, { align: 'right' });
+      doc.text('December 31, 2026', pageW - marginX, 10.6, { align: 'right' });
       doc.setDrawColor(...COLORS.border);
       doc.setLineWidth(0.25);
       doc.line(marginX, 13.2, pageW - marginX, 13.2);
@@ -524,8 +525,10 @@ function buildPdf() {
   const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
   fs.mkdirSync(path.dirname(OUT_DOCS), { recursive: true });
   fs.writeFileSync(OUT_DOCS, pdfBuffer);
+  fs.mkdirSync(path.dirname(OUT_PUBLIC), { recursive: true });
+  fs.writeFileSync(OUT_PUBLIC, pdfBuffer);
 
-  console.log(`Generated ${OUT_DOCS} (${pdfBuffer.length} bytes, ${totalPages} pages)`);
+  console.log(`Generated ${OUT_DOCS} and ${OUT_PUBLIC} (${pdfBuffer.length} bytes, ${totalPages} pages)`);
 }
 
 buildPdf();

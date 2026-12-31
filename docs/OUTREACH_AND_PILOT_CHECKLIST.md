@@ -4,27 +4,23 @@
 
 ---
 
-## 1. Outreach Draft — Dr. Samuel Wanjohi (AFROHUN Kenya)
+## 1. Internal Team Brief — Dr. Samuel Wanjohi (AFROHUN Kenya / Core Team)
 
-**Subject:** 20-minute review request — facility-level One Health AMR workflow (shadow-mode ready)
+**Updated Executive PDF:** `docs/AMR_Nexus_Executive_ML_Backend_Brief.pdf` (also downloadable at `/downloads/AMR_Nexus_Executive_ML_Backend_Brief.pdf`)  
+**Source Markdown:** `docs/EXECUTIVE_ML_AND_BACKEND_BRIEF.md` (Version 2.0, December 31, 2026)
 
-Dear Dr. Wanjohi,
+**Suggested Share Note (Internal Team Sync):**
 
-I am reaching out because of your work coordinating One Health leadership and AMR workforce training with AFROHUN Kenya across member universities.
+Hi Dr. Wanjohi,
 
-I have built **AMR Nexus**, a self-hosted, open-standards AMR surveillance and antimicrobial stewardship platform designed specifically to sit at the **hospital/facility layer** and feed existing national tools (WHONET, OHAMRS/DHIS2, and HL7 FHIR R4) rather than replace them.
+I have attached the updated **AMR Nexus Executive Technical Brief (v2.0)** reflecting our completed engineering, CI, live Docker PostgreSQL 16 + `xgboost-cpu` verification, and both NCBI surveillance runs (`v1` frozen runtime + `v2` no-year benchmark and honest out-of-fold calibration check).
 
-Key design safeguards already built and tested:
-- **Deterministic CLSI/EUCAST rules run first:** ML never overrides laboratory standards and remains strictly in **shadow mode** (`clinical_ready: false`) by default.
-- **Honest validation baseline:** Our public NCBI Pathogen Detection shadow model (`n = 13,345` isolates, 6 priority pathogens) only found **3 Kenyan isolates** with AST phenotypes, so we do **not** claim clinical readiness without local recalibration.
-- **Offline & Kenya DPA-aligned controls:** Encrypted offline queue (AES-GCM-256), server-enforced HMAC pseudonymization, small-cell (`n < 5`) suppression, append-only audit logs, MFA, and a self-service erasure workflow.
-- **Pre-registered pass gates before any clinical decision use:** `>= 100` paired real lab-AST cases, temporal `AUROC >= 0.75`, `ECE < 0.05`, abstention `< 25%`, and per-pathogen `AUROC >= 0.65`.
+Key highlights for our next pilot-planning call:
+- **Deterministic CLSI/EUCAST rules run first:** ML remains strictly in **shadow mode** (`clinical_ready: false`) until local Kenyan validation passes every gate (`>= 100` paired real lab-AST cases, temporal `AUROC >= 0.75`, `ECE < 0.05`, abstention `< 25%`, per-pathogen `AUROC >= 0.65`).
+- **Public NCBI metadata ceiling confirmed:** Only **3 Kenyan AST isolates** exist in NCBI, and `13,154 / 13,343` rows share duplicate 5-feature combinations — real bedside covariates from a Kenyan partner lab are the clear next unlock.
+- **Partner lab intake kit ready:** `ml/templates/kenyan_pilot_ast_intake_template.csv` + PII-checking validator (`ml/scripts/validate_kenyan_pilot_csv.py`) are ready for WHONET/LIS handoff once ODPC/DPA/IRB paperwork is in motion.
 
-I am **not** writing to pitch a software purchase today. I would greatly value **20 minutes** for your candid feedback on:
-1. Whether this fits One Health / AMR training and field surveillance workflows across AFROHUN-affiliated universities.
-2. Any **1–2 introductions** to a teaching-hospital microbiology lead or county AMR committee (e.g., UoN or Moi networks) who might evaluate a small, supervised **shadow-mode pilot**.
-
-I am happy to share a live sandbox link or walk through a 10-minute demo at a time that suits you.
+Let's align on which teaching-hospital microbiology lead or county AMR committee (e.g., UoN or Moi networks) we should bring into a supervised shadow-mode pilot first.
 
 Warm regards,  
 Lowell Owuor  
