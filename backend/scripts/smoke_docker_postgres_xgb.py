@@ -92,9 +92,12 @@ def main() -> int:
         "infection_origin": "hospital",
         "antibiotic_tested": "Ceftriaxone",
     }
-    pred = predict_ncbi_shadow(sample)
-    if pred is None or not pred.get("sha256_verified"):
+    pred = predict_ncbi_shadow(sample, enabled=True)
+    if pred is None or pred.get("status") != "ok" or not pred.get("sha256_verified"):
         report["xgboost_inference_smoke"] = "failed"
+        report["xgboost_status"] = None if pred is None else pred.get("status")
+        if isinstance(pred, dict) and pred.get("error"):
+            report["xgboost_error"] = str(pred["error"])
         print(json.dumps(report, indent=2))
         return 1
     report["xgboost_inference_smoke"] = "ok"
@@ -102,6 +105,8 @@ def main() -> int:
         "model_id": pred.get("model_id"),
         "clinical_ready": pred.get("clinical_ready"),
         "sha256_verified": pred.get("sha256_verified"),
+        "safe_json_encoder": pred.get("safe_json_encoder"),
+        "mdr_probability": pred.get("mdr_probability"),
     }
     print(json.dumps(report, indent=2))
     return 0

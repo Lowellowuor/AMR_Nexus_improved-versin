@@ -52,10 +52,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund --package-lock=false
 
       - name: Run frontend unit tests
         run: npm run test:frontend
@@ -88,10 +87,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Audit npm production dependencies
-        run: npm audit --omit=dev --audit-level=high || true
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --omit=dev --audit-level=high || true
+          else
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund && npm audit --omit=dev --audit-level=high || true
+            rm -f package-lock.json
+          fi
 
       - name: Build backend container image
         run: docker build -f backend/Dockerfile --build-arg INSTALL_POSTGRES=true -t amr-nexus-backend:ci .
@@ -120,20 +124,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - name: Install Postgres & XGBoost runtime dependencies
-        run: pip install -r backend/requirements-postgres.txt xgboost numpy
-
       - name: Start PostgreSQL container and run smoke verification
         env:
+          POSTGRES_DB: amr_nexus
+          POSTGRES_USER: amr_app
           POSTGRES_PASSWORD: ci_ephemeral_pg_password_not_for_prod_2026
           AMR_JWT_SECRET: ci_jwt_secret_0123456789abcdef0123456789abcdef
           AMR_PSEUDONYM_KEY: ci_pseudo_key_fedcba9876543210fedcba9876543210
         run: |
+          set -euo pipefail
           docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d postgres
           for i in $(seq 1 30); do
             if docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec -T postgres pg_isready -U amr_app -d amr_nexus; then
@@ -141,5 +140,9 @@ jobs:
             fi
             sleep 2
           done
-          python3 backend/scripts/smoke_docker_postgres_xgb.py --dry-run-compose
+          NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' amr-nexus-postgres)
+          docker run --rm --network "$NET" -v "$PWD":/app -w /app \
+            -e AMR_NCBI_SHADOW_MODE=true \
+            -e AMR_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}" \
+            python:3.13-slim sh -c "pip install --no-cache-dir -r backend/requirements-postgres.txt xgboost-cpu numpy && python3 backend/scripts/smoke_docker_postgres_xgb.py"
           docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v

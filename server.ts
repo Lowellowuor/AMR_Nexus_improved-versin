@@ -21,11 +21,16 @@ const DISABLE_HMR =
   (process.env.DISABLE_HMR === 'true' ||
     Boolean(process.env.CONTROL_PLANE_PORT) ||
     Boolean(process.env.K_SERVICE));
-// P0-6: Node.js fallback runtime is strictly opt-in in production deployments.
+// P0-6: Node.js fallback runtime is strictly opt-in in clinical production deployments
+// (AMR_ALLOW_NODE_FALLBACK="false" is set explicitly in docker-compose.yml and enforced when
+// AMR_ENV=production). On managed Cloud Run Node-only images (K_SERVICE set, no python3 binary,
+// AMR_ENV not explicitly set to "production", and AMR_ALLOW_NODE_FALLBACK unset), allow the
+// built-in Node.js API runtime with a loud warning so the hosted app starts cleanly.
+const IS_MANAGED_CLOUD_RUN = Boolean(process.env.K_SERVICE) && process.env.AMR_ENV !== 'production';
 const ALLOW_NODE_FALLBACK =
   process.env.AMR_ALLOW_NODE_FALLBACK !== undefined
     ? process.env.AMR_ALLOW_NODE_FALLBACK.trim().toLowerCase() === 'true'
-    : !IS_PROD;
+    : !IS_PROD || IS_MANAGED_CLOUD_RUN;
 
 type BackendMode = 'starting' | 'python' | 'external' | 'fallback';
 
@@ -69,6 +74,7 @@ function startPythonBackend(): Promise<void> {
       pythonProc = child;
 
       const handleFallbackOrExit = (reason: string) => {
+        if (settled) return;
         if (!ALLOW_NODE_FALLBACK) {
           console.error(
             `[FATAL] ${reason} AMR_ALLOW_NODE_FALLBACK is false; refusing to start Node.js fallback runtime.`,
@@ -76,7 +82,7 @@ function startPythonBackend(): Promise<void> {
           process.exit(1);
         }
         console.warn(
-          `[SECURITY WARNING] ${reason} AMR_ALLOW_NODE_FALLBACK=true; activating built-in Node.js API fallback runtime.`,
+          `[SECURITY WARNING] ${reason} Activating built-in Node.js API fallback runtime (AMR_ALLOW_NODE_FALLBACK=${process.env.AMR_ALLOW_NODE_FALLBACK ?? 'auto-cloud-run'}).`,
         );
         finish('fallback');
       };

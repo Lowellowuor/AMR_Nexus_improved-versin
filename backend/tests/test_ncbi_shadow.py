@@ -137,6 +137,45 @@ class NcbiShadowModeTests(unittest.TestCase):
         self.assertFalse(status["clinical_ready"])
         self.assertIn(status["status"], {"ready", "dependencies_missing"})
 
+    def test_native_booster_proba_helper_without_sklearn(self) -> None:
+        from backend.ml.ncbi_shadow import _predict_positive_proba
+
+        class _FakeNpArray:
+            def __init__(self, data: object) -> None:
+                self._data = data
+                self.ndim = 2 if isinstance(data, list) and data and isinstance(data[0], list) else 1
+                self.shape = (len(data), len(data[0])) if self.ndim == 2 else (len(data),)
+
+            def reshape(self, _n: int) -> list[float]:
+                return list(self._data) if self.ndim == 1 else [v for row in self._data for v in row]
+
+            def __getitem__(self, key: tuple[int, int]) -> float:
+                r, c = key
+                return float(self._data[r][c])
+
+        class _FakeNp:
+            float32 = float
+
+            @staticmethod
+            def asarray(val: object, dtype: object = None) -> _FakeNpArray:
+                return _FakeNpArray(val)
+
+        class _FakeXgb:
+            @staticmethod
+            def DMatrix(arr: object) -> object:
+                return arr
+
+        class _BinaryBooster:
+            def predict(self, _dmat: object) -> list[float]:
+                return [0.779]
+
+        class _SoftprobBooster:
+            def predict(self, _dmat: object) -> list[list[float]]:
+                return [[0.221, 0.779]]
+
+        self.assertAlmostEqual(_predict_positive_proba(_FakeXgb, _FakeNp, _BinaryBooster(), [[0.0] * 27]), 0.779)
+        self.assertAlmostEqual(_predict_positive_proba(_FakeXgb, _FakeNp, _SoftprobBooster(), [[0.0] * 27]), 0.779)
+
 
 if __name__ == "__main__":
     unittest.main()

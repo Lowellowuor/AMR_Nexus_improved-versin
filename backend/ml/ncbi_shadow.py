@@ -311,7 +311,7 @@ def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
         pre_bundle = joblib.load(artifacts_dir / PREPROCESSOR_FILENAME)
 
     mdr_file = str(card.get("artifact_file") or "amr_ncbi_mdr_portable.ubj")
-    mdr_model = xgb.XGBClassifier()
+    mdr_model = xgb.Booster()
     mdr_model.load_model(str(artifacts_dir / mdr_file))
 
     wisca_models: dict[str, Any] = {}
@@ -319,7 +319,7 @@ def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
         drug = str(item.get("antibiotic") or item.get("drug") or "")
         art = str(item.get("artifact") or item.get("artifact_file") or "")
         if drug and art:
-            wm = xgb.XGBClassifier()
+            wm = xgb.Booster()
             wm.load_model(str(artifacts_dir / art))
             wisca_models[drug] = wm
 
@@ -331,6 +331,18 @@ def _load_bundle(artifacts_dir: Path, card: dict[str, Any]) -> dict[str, Any]:
     }
     _SHADOW_CACHE_KEY = key
     return _SHADOW_CACHE
+
+
+def _predict_positive_proba(xgb: Any, np: Any, model: Any, x_mat: Any) -> float:
+    """Return class-1 probability using native Booster/DMatrix (no scikit-learn required)."""
+    if hasattr(model, "predict_proba"):
+        return float(model.predict_proba(x_mat)[0, 1])
+    arr = np.asarray(x_mat, dtype=np.float32)
+    dmat = xgb.DMatrix(arr)
+    preds = np.asarray(model.predict(dmat), dtype=float)
+    if preds.ndim == 2 and preds.shape[1] >= 2:
+        return float(preds[0, 1])
+    return float(preds.reshape(-1)[0])
 
 
 def _encode_features(pre_bundle: dict[str, Any], frame: Any, features: dict[str, Any]) -> Any:
@@ -430,8 +442,11 @@ def predict_ncbi_shadow(
 
             frame = pd.DataFrame([features])
 
+        import numpy as np  # type: ignore[import-not-found]
+        import xgboost as xgb  # type: ignore[import-not-found]
+
         x_shared = _encode_features(pre_bundle, frame, features)
-        p_mdr = float(bundle["mdr_model"].predict_proba(x_shared)[0, 1])
+        p_mdr = _predict_positive_proba(xgb, np, bundle["mdr_model"], x_shared)
 
         default_q90 = float(card.get("conformal_90", {}).get("q_90", 0.759))
         q_90 = float(
@@ -456,7 +471,7 @@ def predict_ncbi_shadow(
                 if pre_d is None:
                     continue
                 xd = pre_d.transform(frame)
-            p_s = float(model.predict_proba(xd)[0, 1])
+            p_s = _predict_positive_proba(xgb, np, model, xd)
             wisca_raw[drug] = round(p_s * 100.0, 1)
 
         wisca_safe, safety_flags = apply_wisca_safety_gates(features["taxgroup"], wisca_raw)
