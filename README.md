@@ -208,14 +208,14 @@ npm start
 
 AMR Nexus ships with **zero-external-dependency automated tests** for both tiers:
 
-- **Backend Integration, Security & Migration Suites (32 tests across 7 isolated `unittest` modules):**
+- **Backend Integration, Security & Migration Suites (41 tests across 7 isolated `unittest` modules):**
   - `backend/tests/test_api_and_clinical.py` (6): `/health`, `/ready`, `/auth/bootstrap-admin` lock, RBAC, CORS, CLSI M100 rules, idempotent `/predict`, antibiograms, guidance, WHONET dry-run, and ML DCA.
-  - `backend/tests/test_ncbi_shadow.py` (6): real 9/9 SHA-256 verification, `safe_json_encoder`, disabled default, WISCA safety gates, and Colab vocabulary guards.
-  - `backend/tests/test_security_phase1.py` (6): production JWT fail-fast, trusted-proxy XFF handling, `must_change_password` enforcement, 128-bit pseudonymization, strict WHONET/FHIR validation, soft-delete, and append-only audit triggers.
+  - `backend/tests/test_ncbi_shadow.py` (7): real 9/9 SHA-256 verification, `safe_json_encoder`, disabled default, WISCA safety gates, Colab vocabulary guards, and native `xgb.Booster()`/`DMatrix` probability helper (no `scikit-learn` needed).
+  - `backend/tests/test_security_phase1.py` (13): production JWT & `AMR_PSEUDONYM_KEY` fail-fast, `interop_admin` pseudonym gate, 503 fail-closed model guard, handler socket timeouts, extended rate limiting, DPA erasure, pagination bounds & async SMTP, trusted-proxy XFF handling, `must_change_password` enforcement, 128-bit pseudonymization, soft-delete, and append-only audit triggers.
   - `backend/tests/test_security_phase2.py` (3): RFC 6238 TOTP MFA + single-use recovery codes, 2-hour break-glass access + admin review, and webhook SSRF guard.
   - `backend/tests/test_security_phase3.py` (2): zero-pickle `safe_json` 27-column feature encoding and `409 CONFLICT_STALE_RECORD` optimistic concurrency checks.
   - `backend/tests/test_phase4_migration.py` (3): live SQLite vs PostgreSQL schema parity, SQLite-to-PostgreSQL export manifest & escaping, and isolated backup restore drill + trigger survival.
-  - `backend/tests/test_postgres_adapter.py` (6): quote-aware `?` to `%s` query translation, `PostgresRow` JSONB/timestamptz normalization, transaction rollback, `PG*` env-safe `pg_dump`, and `create_database_manager()` factory routing.
+  - `backend/tests/test_postgres_adapter.py` (7): quote-aware `?` to `%s` query translation, `PostgresRow` JSONB/timestamptz normalization, transaction rollback, `PG*` env-safe `pg_dump`, `psycopg_pool` reuse/lifecycle, and `create_database_manager()` factory routing.
   - Note: run each Python test file in its own `python3 -m unittest <file> -v` invocation so `backend.config.SETTINGS` stays isolated per suite.
 - **Frontend Unit Tests (`7` tests in `tests/frontend/`):** `clinicalRules.test.ts` (CLSI M100 rules, specimen-agent mismatches, Magiorakos MDR panel classification, decoupled REST endpoint definitions) and `rbacMatrix.test.ts` (8 role-permission rows, nav visibility, and route guard enforcement).
 
@@ -250,6 +250,29 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
   backend/services/clusters.py backend/services/interop.py backend/services/notifications.py \
   backend/services/standards.py backend/services/validation.py
 ```
+
+### Docker Verification (Windows CMD & Linux/macOS)
+
+The repo includes `.gitattributes` to enforce LF endings for JSON/text and binary handling for `.ubj`/`.joblib` artifacts so Windows clones keep valid SHA-256 checksums. Use `node:22-slim` (glibc) to match the locked `rolldown` binding in `package-lock.json`, and `xgboost-cpu` (native `xgb.Booster()`) so no `scikit-learn` or GPU wheel is needed.
+
+**Windows CMD (`cmd.exe`):**
+
+```cmd
+:: 1. Backend tests (41/41) + 9-artifact SHA-256 check
+docker run --rm -v "%cd%:/app" -w /app python:3.13-slim sh -c "set -e; for t in backend/tests/test_*.py; do python3 -m unittest $t -v; done; python3 ml/scripts/update_metrics_summary.py"
+
+:: 2. Frontend clean install, unit tests, typecheck & production build
+docker run --rm -v "%cd%:/app" -w /app -e NODE_OPTIONS=--max-old-space-size=1536 node:22-slim sh -c "set -e; npm ci; npm run test:frontend; npx tsc --noEmit; npx vite build"
+
+:: 3. Live PostgreSQL 16 + xgboost-cpu (.ubj) smoke test (port 5432 stays internal)
+docker run --rm python:3.13-slim python3 -c "import secrets; print('POSTGRES_DB=amr_nexus'); print('POSTGRES_USER=amr_app'); print('POSTGRES_PASSWORD=change_me_strong_pg_password_2026'); print('AMR_JWT_SECRET=' + secrets.token_hex(32)); print('AMR_PSEUDONYM_KEY=' + secrets.token_hex(32))" > .env
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d postgres
+for /f "delims=" %i in ('docker inspect -f "{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}" amr-nexus-postgres') do set NET=%i
+docker run --rm --network %NET% -v "%cd%:/app" -v amr_pip_cache:/root/.cache/pip -w /app -e AMR_DATABASE_URL=postgresql://amr_app:change_me_strong_pg_password_2026@postgres:5432/amr_nexus python:3.13-slim sh -c "pip install -r backend/requirements-postgres.txt xgboost-cpu numpy && python3 backend/scripts/smoke_docker_postgres_xgb.py"
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v
+```
+
+**Linux / macOS:** Replace `"%cd%:/app"` with `"$PWD:/app"` and `for /f ...` with `NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' amr-nexus-postgres)`.
 
 ---
 
@@ -344,6 +367,7 @@ python3 -m py_compile backend/config.py backend/security.py backend/db.py backen
 - [**Production Deployment, Backups & Security (`docs/DEPLOYMENT_AND_SECURITY.md`)**](docs/DEPLOYMENT_AND_SECURITY.md)
 - [**Clinical Continuity, Retention & Compliance Runbook (`docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md`)**](docs/CLINICAL_CONTINUITY_AND_COMPLIANCE.md)
 - [**Kenyan Hospital Pilot Validation & Recalibration Protocol (`docs/PILOT_VALIDATION_AND_RECALIBRATION.md`)**](docs/PILOT_VALIDATION_AND_RECALIBRATION.md)
+- [**Shadow Pilot Outreach & Readiness Checklist (`docs/OUTREACH_AND_PILOT_CHECKLIST.md`)**](docs/OUTREACH_AND_PILOT_CHECKLIST.md)
 - [**Public Unauthenticated Contract (`docs/ASSUMED_API_CONTRACT.md`)**](docs/ASSUMED_API_CONTRACT.md)
 - [**Executive Technical Brief: ML & Backend (`docs/EXECUTIVE_ML_AND_BACKEND_BRIEF.md`)**](docs/EXECUTIVE_ML_AND_BACKEND_BRIEF.md)
 - [**NCBI Portable ML Baseline Report (`docs/reports/ML_BASELINE_REPORT_NCBI_V1.md`)**](docs/reports/ML_BASELINE_REPORT_NCBI_V1.md)

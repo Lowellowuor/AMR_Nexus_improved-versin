@@ -1,0 +1,66 @@
+# AMR Nexus — Shadow Pilot Outreach & Readiness Checklist
+
+> **Framing:** Always present AMR Nexus accurately as **Pre-Pilot / Shadow-Mode Ready** (`clinical_ready: false` for ML outputs). Position it as a **facility-level workflow that feeds existing WHONET, OHAMRS, and KHIS/DHIS2 infrastructure**, never as a replacement for Ministry of Health systems.
+
+---
+
+## 1. Outreach Draft — Dr. Samuel Wanjohi (AFROHUN Kenya)
+
+**Subject:** 20-minute review request — facility-level One Health AMR workflow (shadow-mode ready)
+
+Dear Dr. Wanjohi,
+
+I am reaching out because of your work coordinating One Health leadership and AMR workforce training with AFROHUN Kenya across member universities.
+
+I have built **AMR Nexus**, a self-hosted, open-standards AMR surveillance and antimicrobial stewardship platform designed specifically to sit at the **hospital/facility layer** and feed existing national tools (WHONET, OHAMRS/DHIS2, and HL7 FHIR R4) rather than replace them.
+
+Key design safeguards already built and tested:
+- **Deterministic CLSI/EUCAST rules run first:** ML never overrides laboratory standards and remains strictly in **shadow mode** (`clinical_ready: false`) by default.
+- **Honest validation baseline:** Our public NCBI Pathogen Detection shadow model (`n = 13,345` isolates, 6 priority pathogens) only found **3 Kenyan isolates** with AST phenotypes, so we do **not** claim clinical readiness without local recalibration.
+- **Offline & Kenya DPA-aligned controls:** Encrypted offline queue (AES-GCM-256), server-enforced HMAC pseudonymization, small-cell (`n < 5`) suppression, append-only audit logs, MFA, and a self-service erasure workflow.
+- **Pre-registered pass gates before any clinical decision use:** `>= 100` paired real lab-AST cases, temporal `AUROC >= 0.75`, `ECE < 0.05`, abstention `< 25%`, and per-pathogen `AUROC >= 0.65`.
+
+I am **not** writing to pitch a software purchase today. I would greatly value **20 minutes** for your candid feedback on:
+1. Whether this fits One Health / AMR training and field surveillance workflows across AFROHUN-affiliated universities.
+2. Any **1–2 introductions** to a teaching-hospital microbiology lead or county AMR committee (e.g., UoN or Moi networks) who might evaluate a small, supervised **shadow-mode pilot**.
+
+I am happy to share a live sandbox link or walk through a 10-minute demo at a time that suits you.
+
+Warm regards,  
+Lowell Owuor  
+Email: owuorlowell0@gmail.com
+
+---
+
+## 2. Shadow-Mode Pilot Readiness Checklist
+
+### Technical (Done / Verify Before Pilot Day 1)
+- [x] Security remediation P0 completed (fail-fast `AMR_PSEUDONYM_KEY`, `interop_admin` gate, `503` fail-closed ML guard, timeouts, TLS/CSP Nginx config, rate limiting, `psycopg_pool`, WAL archiving, backup scheduler, DPA erasure).
+- [x] Automated verification passing: backend `41/41`, frontend `7/7`, TypeScript `0` errors, Vite build warning-free (`pdfExport` lazy-split), 9/9 ML artifact SHA-256 verified.
+- [x] Live PostgreSQL 16 + `psycopg_pool` (22 public tables) and real `.ubj` XGBoost inference verified locally via Docker.
+- [ ] Sync latest `Dockerfile.frontend`, `package.json`, `package-lock.json`, and `README.md` to GitHub and confirm green `.github/workflows/ci.yml` run.
+- [ ] Confirm one final live Docker smoke test run with `xgboost-cpu` (no `scikit-learn` / `nvidia-nccl`).
+- [ ] Provision hospital TLS certificates in `./certs/` and set real `AMR_JWT_SECRET`, `AMR_PSEUDONYM_KEY`, `POSTGRES_PASSWORD`, `AMR_TRUSTED_PROXIES`, and `AMR_BACKUP_PASSPHRASE` / offsite target.
+
+### Governance & Regulatory (External — Start Early)
+- [ ] **ODPC registration** / Data Protection Impact Assessment (DPIA) review under Kenya Data Protection Act 2019.
+- [ ] Signed **Data Processing Agreement (DPA)** and scope memo with the host hospital/county.
+- [ ] **Ethics / IRB approval** (if pairing retrospective or prospective patient-level AST records for publication/validation).
+- [ ] Independent **penetration test** prior to moving beyond internal shadow evaluation.
+
+### Clinical & ML Validation (During Shadow Pilot)
+- [ ] Run `ml/scripts/retrain_ncbi_v2_pipeline.py` offline on extracted BigQuery CSV (removes `collection_year`, adds rolling-window isotonic calibration, bootstrap CIs, Mondrian conformal thresholds, and DCA).
+- [ ] Collect **`>= 100`–`500+` real paired Kenyan hospital AST cases**, capturing bedside covariates absent from NCBI (age, ward/ICU, hospital-onset `> 48h`, prior antibiotic exposure, comorbidities, local unit antibiogram).
+- [ ] Run `backend/scripts/validate_shadow_vs_lab.py` and keep ML strictly in shadow mode until **every** pre-set gate passes:
+  - `paired_count >= 100`
+  - `local_temporal_auroc >= 0.75`
+  - `ece < 0.05`
+  - `abstention_pct < 25.0%`
+  - `per_pathogen_auroc >= 0.65` for every reported species
+
+---
+
+## 3. Pitch Framing Cheat Sheet
+- **Do say:** *"Pre-pilot, shadow-mode ready facility workflow that feeds WHONET/OHAMRS/KHIS with rules-first AI and Kenya DPA-oriented audit controls."*
+- **Do not say:** *"AI replaces microbiology labs"*, *"nationally certified clinical AI"*, or any unverified accuracy/pass-rate claim before paired local lab-AST data exists.
+- **If asked about the ML baseline:** Disclose clearly that `amr-xgb-empiric-ke-v4.1` currently uses synthetic Kenyan priors (`real_confirmed_used: 0`) to prove the pipeline, while `amr-ncbi-xgb-portable-v1` is trained on `13,345` public NCBI isolates (`CV AUROC 0.842`, temporal holdout `0.705`, only `3` Kenyan isolates).
