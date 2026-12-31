@@ -38,8 +38,9 @@ Email: owuorlowell0@gmail.com
 - [x] Security remediation P0 completed (fail-fast `AMR_PSEUDONYM_KEY`, `interop_admin` gate, `503` fail-closed ML guard, timeouts, TLS/CSP Nginx config, rate limiting, `psycopg_pool`, WAL archiving, backup scheduler, DPA erasure).
 - [x] Automated verification passing: backend `41/41`, frontend `7/7`, TypeScript `0` errors, Vite build warning-free (`pdfExport` lazy-split), 9/9 ML artifact SHA-256 verified.
 - [x] Live PostgreSQL 16 + `psycopg_pool` (22 public tables) and real `.ubj` XGBoost inference verified locally via Docker.
-- [ ] Sync latest `Dockerfile.frontend`, `package.json`, `package-lock.json`, and `README.md` to GitHub and confirm green `.github/workflows/ci.yml` run.
-- [ ] Confirm one final live Docker smoke test run with `xgboost-cpu` (no `scikit-learn` / `nvidia-nccl`).
+- [x] `Dockerfile.frontend`, `package.json`, `package-lock.json`, `.gitattributes`, and `README.md` synced to GitHub with green `.github/workflows/ci.yml` run (`trivy-action@v0.36.0`).
+- [x] Live Docker smoke test verified with `xgboost-cpu` + PostgreSQL 16 (zero `scikit-learn` / `nvidia-nccl`, 22 public tables, `ncbi_sha256_verified: true`, `mdr_probability: 0.779`).
+- [x] De-identified Kenyan pilot lab-AST / WHONET intake template and PII-checking validator ready (`ml/templates/kenyan_pilot_ast_intake_template.csv`, `ml/scripts/validate_kenyan_pilot_csv.py`).
 - [ ] Provision hospital TLS certificates in `./certs/` and set real `AMR_JWT_SECRET`, `AMR_PSEUDONYM_KEY`, `POSTGRES_PASSWORD`, `AMR_TRUSTED_PROXIES`, and `AMR_BACKUP_PASSPHRASE` / offsite target.
 
 ### Governance & Regulatory (External — Start Early)
@@ -49,8 +50,9 @@ Email: owuorlowell0@gmail.com
 - [ ] Independent **penetration test** prior to moving beyond internal shadow evaluation.
 
 ### Clinical & ML Validation (During Shadow Pilot)
-- [ ] Run `ml/scripts/retrain_ncbi_v2_pipeline.py` offline on extracted BigQuery CSV (removes `collection_year`, adds rolling-window isotonic calibration, bootstrap CIs, Mondrian conformal thresholds, and DCA).
-- [ ] Collect **`>= 100`–`500+` real paired Kenyan hospital AST cases**, capturing bedside covariates absent from NCBI (age, ward/ICU, hospital-onset `> 48h`, prior antibiotic exposure, comorbidities, local unit antibiogram).
+- [x] Run `ml/scripts/retrain_ncbi_v2_pipeline.py` offline on extracted BigQuery CSV (`13,343` rows; `ml/artifacts/ncbi_v2/` verified & pushed in `609674f`; temporal holdout AUROC `0.7539`, raw ECE `0.1277`; `v1` frozen `9/9`).
+- [ ] *(Optional)* Re-run the updated `retrain_ncbi_v2_pipeline.py` in Colab to record out-of-fold Platt / intercept-shift calibration vs. raw `v2`.
+- [ ] Collect **`>= 100`–`500+` real paired Kenyan hospital AST cases** using `ml/templates/kenyan_pilot_ast_intake_template.csv`, capturing bedside covariates absent from NCBI (age, ward/ICU, hospital-onset `> 48h`, prior antibiotic exposure, comorbidities, local unit antibiogram).
 - [ ] Run `backend/scripts/validate_shadow_vs_lab.py` and keep ML strictly in shadow mode until **every** pre-set gate passes:
   - `paired_count >= 100`
   - `local_temporal_auroc >= 0.75`
@@ -63,4 +65,4 @@ Email: owuorlowell0@gmail.com
 ## 3. Pitch Framing Cheat Sheet
 - **Do say:** *"Pre-pilot, shadow-mode ready facility workflow that feeds WHONET/OHAMRS/KHIS with rules-first AI and Kenya DPA-oriented audit controls."*
 - **Do not say:** *"AI replaces microbiology labs"*, *"nationally certified clinical AI"*, or any unverified accuracy/pass-rate claim before paired local lab-AST data exists.
-- **If asked about the ML baseline:** Disclose clearly that `amr-xgb-empiric-ke-v4.1` currently uses synthetic Kenyan priors (`real_confirmed_used: 0`) to prove the pipeline, while `amr-ncbi-xgb-portable-v1` is trained on `13,345` public NCBI isolates (`CV AUROC 0.842`, temporal holdout `0.705`, only `3` Kenyan isolates).
+- **If asked about the ML baseline:** Disclose clearly that `amr-xgb-empiric-ke-v4.1` currently uses synthetic Kenyan priors (`real_confirmed_used: 0`) to prove the pipeline; `amr-ncbi-xgb-portable-v1` is trained on `13,345` public NCBI isolates (`CV AUROC 0.842`, temporal holdout `0.705`, only `3` Kenyan isolates); and `amr-ncbi-xgb-portable-v2` (no `collection_year`, `n = 13,343`) reached temporal holdout `AUROC 0.7539` with raw `ECE 0.1277` (`13,154` exact 5-feature duplicates — still `clinical_ready: false`).

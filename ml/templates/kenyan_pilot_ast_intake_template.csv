@@ -1,0 +1,4 @@
+deidentified_sample_id,collection_dt,facility_code,taxgroup,sector,epi_type,spec_grp,host_grp,ward_type,age_years,sex,hospital_onset_gt48h,prior_abx_90d,prior_abx_days,indwelling_device,comorbidity_flag,s_ceftriaxone,s_ciprofloxacin,s_gentamicin,s_amikacin,s_meropenem,s_piperacillin_tazobactam,mdr_label,ast_standard,notes
+EXAMPLE_SYNTH_0001,2026-01-15,HOSP_DEMO_01,Klebsiella pneumoniae,Human,clinical,blood,human,icu,54,F,1,1,7,1,1,0,0,0,1,1,0,1,CLSI_2025,Synthetic placeholder row — delete before submitting real lab data
+EXAMPLE_SYNTH_0002,2026-01-18,HOSP_DEMO_01,E.coli and Shigella,Human,clinical,urine,human,opd,29,F,0,0,0,0,0,1,1,1,1,1,1,0,CLSI_2025,Synthetic placeholder row — delete before submitting real lab data
+EXAMPLE_SYNTH_0003,2026-01-22,HOSP_DEMO_01,Pseudomonas aeruginosa,Human,clinical,respiratory,human,inpatient_ward,67,M,1,1,5,1,1,,0,1,1,0,0,1,EUCAST_2025,Synthetic placeholder row — blank AST cell means drug not tested

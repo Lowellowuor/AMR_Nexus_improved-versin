@@ -1,8 +1,8 @@
 # AMR Nexus Security Audit Remediation Report (`REPORT.md`)
 
-**Date:** 2026-12-30  
+**Date:** 2026-12-31  
 **Scope:** P0 (Pilot Blockers), P1 (ML Governance & API), P2 (DECIDE-AI Transition)  
-**Frozen Integrity Check:** All 9 `ml/artifacts/ncbi_v1/` binary artifacts and SHA-256 checksums are untouched and validated (`ml/scripts/update_metrics_summary.py` passed).
+**Frozen Integrity Check:** All 9 `ml/artifacts/ncbi_v1/` binary artifacts and SHA-256 checksums are untouched and validated (`ml/scripts/update_metrics_summary.py` passed). All 3 `ml/artifacts/ncbi_v2/` artifacts are archived and SHA-256 verified (commit `609674f`).
 
 ## Summary Table
 
@@ -14,17 +14,17 @@
 | P0-4 | DONE | `backend/main.py`, `nginx.frontend.conf`, `backend/tests/test_security_phase1.py` | `test_p0_4_handler_socket_timeout_configured` (PASS) | `AmrRequestHandler.timeout = 15s`, `BoundedThreadingHTTPServer` (`max=64`), Nginx `client_body_timeout`/`client_header_timeout`/`send_timeout` (`15s`) + `limit_req_zone`. |
 | P0-5 | DONE | `nginx.frontend.conf`, `docker-compose.yml`, `vite.config.ts` | `npx vite build` (PASS), manual config inspection | TLS 1.2/1.3, HTTP->HTTPS 301, HSTS, CSP, `nosniff`, `DENY`, `Referrer-Policy`, `AMR_TRUSTED_PROXIES` default `172.16.0.0/12,127.0.0.1/32`, `devOptions.enabled: mode === 'development'`. |
 | P0-6 | DONE | `server.ts`, `docker-compose.yml` | Child-process exit check (`exit_status: 1`) | `AMR_ALLOW_NODE_FALLBACK` defaults `false` in prod; exits non-zero on Python exit/failure rather than activating `serverFallback.ts`. |
-| P0-7 | DONE | `.github/workflows/ci.yml`, `.github/dependabot.yml` | Local mirror of every CI command PASS | Runs 7 backend test modules individually, `test:frontend`, `tsc --noEmit`, `vite build`, checksum verify, `pip-audit`, `npm audit`, Trivy scan. (`yamllint` unavailable locally.) |
+| P0-7 | DONE | `.github/workflows/ci.yml`, `.github/dependabot.yml`, `Dockerfile.frontend`, `package-lock.json` | GitHub Actions CI **GREEN** on `main` (`trivy-action@v0.36.0`) | Runs 7 backend test modules individually, `test:frontend`, `tsc --noEmit`, `vite build`, checksum verify, `pip-audit`, `npm audit`, Trivy scan, and live Docker smoke test. |
 | P0-8 | DONE | `backend/main.py`, `backend/tests/test_security_phase1.py` | `test_p0_8_extended_rate_limits_return_429` (PASS) | Per-IP and per-user `429 RATE_LIMITED` + `Retry-After` on MFA, password change, break-glass, predictions, and outcome routes. |
-| P0-9 | DONE | `backend/db_postgres.py`, `backend/requirements-postgres.txt`, `backend/scripts/scheduled_backup.sh`, `docker-compose.postgres.yml`, `backend/tests/test_postgres_adapter.py` | `test_pool_reuse_and_lifecycle` (PASS) | `psycopg_pool.ConnectionPool` (`min=2`, `max=16` vs 64 threads = 4:1 ratio), WAL archiving, encrypted backup + offsite sync sidecar. |
-| P0-10 | PARTIAL | `backend/scripts/smoke_docker_postgres_xgb.py`, `backend/scripts/validate_shadow_vs_lab.py`, `.github/workflows/ci.yml` | `--check-only` PASS (9/9 SHA-256), `validate_shadow_vs_lab.py` PASS | Scripts written and wired into CI. Live Docker Postgres + `xgboost` execution is **BLOCKED** in this container (`docker`, `psycopg_pool`, `xgboost`, `numpy` not installed here). |
-| P1-1 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Pipeline implemented (excludes `collection_year`, writes to `ncbi_v2/`). Execution requires `pandas`/`numpy`/`scikit-learn`/`xgboost` and extracted BigQuery CSV. |
-| P1-2 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Rolling-window isotonic recalibration + AUPRC implemented; awaiting offline execution on BigQuery CSV. |
-| P1-3 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Bootstrap 95% CIs (`n=1000`) implemented; awaiting offline execution on BigQuery CSV. |
-| P1-4 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Mondrian per-pathogen conformal `q_90` + low-coverage flags implemented; awaiting offline execution. |
-| P1-5 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Per-pathogen isotonic recalibration implemented; awaiting offline execution. |
-| P1-6 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Decision-curve net benefit at `0.2..0.6` thresholds implemented; awaiting offline execution. |
-| P1-7 | BLOCKED | `ml/scripts/retrain_ncbi_v2_pipeline.py` | `py_compile` PASS | Deduplication + `GroupKFold` leakage guard implemented; awaiting offline execution. |
+| P0-9 | DONE | `backend/db_postgres.py`, `backend/requirements-postgres.txt`, `backend/scripts/scheduled_backup.sh`, `docker-compose.postgres.yml`, `backend/tests/test_postgres_adapter.py` | `test_pool_reuse_and_lifecycle` (PASS), live Postgres 16 (`22` public tables) | `psycopg_pool.ConnectionPool` (`min=2`, `max=16` vs 64 threads = 4:1 ratio), WAL archiving, encrypted backup + offsite sync sidecar. |
+| P0-10 | DONE | `backend/ml/ncbi_shadow.py`, `backend/scripts/smoke_docker_postgres_xgb.py`, `backend/scripts/validate_shadow_vs_lab.py`, `.github/workflows/ci.yml` | Live Docker Postgres 16 + `xgboost-cpu` **PASS** (`ncbi_sha256_verified: true`, `mdr_probability: 0.779`) | Native `xgb.Booster` + `xgb.DMatrix` removes runtime `scikit-learn`/`scipy` dependency; verified locally and in CI. |
+| P1-1 | DONE | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `ml/artifacts/ncbi_v2/` | Colab run verified (`609674f`), SHA-256 **PASS** | Excludes `collection_year` (`26` OHE features); temporal holdout AUROC rose `0.705 -> 0.7539`, CV AUROC `0.815` (`[0.8067, 0.8232]`). |
+| P1-2 | PARTIAL | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `docs/reports/ML_BASELINE_REPORT_NCBI_V2.md` | Colab `v2` run + `py_compile` PASS on fixed script | Initial isotonic recalibration degraded temporal ECE (`0.1277 -> 0.1985`); script updated with leak-free within-pathogen intercept-shift & L2 Platt scaling (pending optional re-run). |
+| P1-3 | DONE | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `ml/artifacts/ncbi_v2/amr_ncbi_model_card_v2.json` | Colab run (`n=1000` bootstrap) | Bootstrap 95% CIs recorded for overall CV and all 6 pathogens. |
+| P1-4 | DONE | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `ml/artifacts/ncbi_v2/amr_ncbi_preprocessor_v2.json` | Colab run verified | All 6 pathogens hit `90.28%–90.86%` Mondrian conformal coverage (`below_target_flag: false`); 4/6 exceed `<25%` abstention gate. |
+| P1-5 | PARTIAL | `ml/scripts/retrain_ncbi_v2_pipeline.py` | Colab `v2` run + `py_compile` PASS on fixed script | Original run reported in-sample `ece_isotonic: 0.0` (invalid; use `ece_raw`: `0.0027–0.0309`). Script fixed to evaluate `ece_platt_oof` / `ece_isotonic_oof` via out-of-fold `GroupKFold`. |
+| P1-6 | DONE | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `ml/artifacts/ncbi_v2/amr_ncbi_model_card_v2.json` | Colab run verified | Decision-curve net benefit recorded across thresholds `0.2..0.6` for all 6 pathogens. |
+| P1-7 | DONE | `ml/scripts/retrain_ncbi_v2_pipeline.py`, `ml/artifacts/ncbi_v2/amr_ncbi_model_card_v2.json` | Colab run verified | `drop_duplicates(subset=['biosample_acc'])` + `GroupKFold`; flagged `13,154 / 13,343` exact 5-feature duplicates (metadata ceiling). |
 | P1-8 | DONE | `docs/reports/ML_BASELINE_REPORT_NCBI_V1.md` | Verified against `backend/ml/model_artifact.json` | Documented `amr-xgb-empiric-ke-v4.1` with exact repo metrics (`real_confirmed_used: 0`, `synthetic_prior_weight: 1.0`, `n=480`, `AUROC=0.810`). |
 | P1-9 | DONE | `backend/main.py`, `backend/tests/test_security_phase1.py` | `test_p1_9_dpa_erasure_anonymizes_and_revokes_session` (PASS) | Irreversibly anonymizes user PII, revokes active tokens, wipes MFA, disables sign-in, emits `DPA_ERASURE_COMPLETED` with `erasure_id`. |
 | P1-10 | DONE | `backend/services/notifications.py`, `backend/main.py`, `backend/tests/test_security_phase1.py` | `test_p1_10_pagination_bounds_and_nonblocking_smtp` (PASS) | Async bounded SMTP queue (`maxsize=256`, exponential backoff + jitter); bounded `limit`/`offset` pagination on `/predictions`, `/cases`, `/audit/events`. |
@@ -40,12 +40,14 @@
 | P2-9 | DONE | `SECURITY.md`, `docs/KEY_ROTATION_AND_SBOM.md` | Manual review | Vulnerability disclosure policy, dual-key `AMR_PSEUDONYM_KEY`/`AMR_JWT_SECRET` re-keying strategy, and SBOM commands documented. |
 | P2-10 | DONE | `docs/KEY_ROTATION_AND_SBOM.md`, `docker-compose.postgres.yml` | Manual review | 7-year hot/warm/cold `audit_events` archival tiering, `RTO <= 4h` / `RPO <= 5m` targets, and quarterly restore drill documented. |
 
-## Verification Totals (Local Execution)
-- **Backend unit tests (7 isolated modules):** `40 / 40 PASS` (`test_api_and_clinical`: 6, `test_ncbi_shadow`: 6, `test_phase4_migration`: 3, `test_postgres_adapter`: 7, `test_security_phase1`: 13, `test_security_phase2`: 3, `test_security_phase3`: 2)
+## Verification Totals (Local Docker & CI Execution)
+- **Backend unit tests (7 isolated modules):** `41 / 41 PASS` (`test_api_and_clinical`: 6, `test_ncbi_shadow`: 7, `test_phase4_migration`: 3, `test_postgres_adapter`: 7, `test_security_phase1`: 13, `test_security_phase2`: 3, `test_security_phase3`: 2)
 - **Frontend unit tests (`npm run test:frontend`):** `7 / 7 PASS`
 - **TypeScript (`npx tsc --noEmit`):** PASS (0 errors)
-- **Vite build (`npx vite build`):** PASS (`dist/sw.js` generated with `devOptions.enabled: false`)
-- **Model integrity (`python3 ml/scripts/update_metrics_summary.py`):** PASS (9/9 binaries verified)
+- **Vite build (`npx vite build`):** PASS (`dist/sw.js` generated, 0 `>500 kB` chunk warnings after lazy `pdfExport.ts` split)
+- **Live Docker smoke test:** PASS (PostgreSQL 16 `22` public tables + `xgboost-cpu` native `Booster` inference)
+- **Model integrity (`python3 ml/scripts/update_metrics_summary.py`):** PASS (`9/9` frozen `ncbi_v1` binaries verified; `3/3` `ncbi_v2` artifacts SHA-256 verified)
+- **GitHub Actions CI:** **GREEN** on `main`
 
 ## TESTS MODIFIED
 - `backend/tests/test_api_and_clinical.py:323` — Changed `"patient_id_hash": "pt_ke_test_991"` to raw MRN `"KE-MRN-TEST-991"` because P0-2 now strictly rejects caller-supplied `pt_ke_`/`pt_hmac_` prefixes from non-`interop_admin` roles (including `admin`).
@@ -56,12 +58,12 @@
 - `psycopg_pool>=3.2,<4.0` — added to `backend/requirements-postgres.txt` (optional PostgreSQL runtime only; core SQLite server remains pure stdlib). No npm packages added.
 
 ## REMAINING RISKS
-1. **No Docker/XGBoost/Postgres runtime in this sandbox:** Live container smoke test (`backend/scripts/smoke_docker_postgres_xgb.py`) and NCBI v2 retraining (`ml/scripts/retrain_ncbi_v2_pipeline.py`) must be run in CI or an external Python 3.13 environment with the BigQuery AST dataset.
+1. **NCBI metadata ceiling & calibration drift:** `13,154 / 13,343` rows share duplicate 5-feature combinations, raw temporal ECE is `0.1277` (`>0.05`), and *A. baumannii* (`0.5656`) + *S. enterica* (`0.5808`) fall below the `0.65` per-pathogen gate. Local Kenyan bedside covariates (`>= 100` paired lab-AST cases via `ml/templates/kenyan_pilot_ast_intake_template.csv`) are required before clinical evaluation.
 2. **External regulatory & security sign-offs still pending:** ODPC registration, hospital DPAs, ERC approval, and independent penetration testing remain external prerequisites before live hospital pilot launch.
 3. **Existing SQLite databases:** Already-created SQLite files keep their original `users.role CHECK(...)` constraint until recreated or migrated; new databases and PostgreSQL init schema include `interop_admin`.
-4. **Module-level `SETTINGS`/`db_manager` singletons in backend tests:** Tests pass 40/40 when executed per module (as configured in `.github/workflows/ci.yml`), whereas single-process `unittest discover` still collides across test modules.
+4. **Module-level `SETTINGS`/`db_manager` singletons in backend tests:** Tests pass `41/41` when executed per module (as configured in `.github/workflows/ci.yml`), whereas single-process `unittest discover` still collides across test modules.
 5. **In-memory rate limiting:** `LoginRateLimiter` is process-local; multi-replica horizontal scaling will require moving limiter buckets to Redis alongside Nginx `limit_req_zone`.
 6. **Non-English localization & offline merge UX:** Swahili i18n and field-level offline conflict merge beyond `409 CONFLICT_STALE_RECORD` remain open for P2.
 
 ## BRIEF UPDATES NEEDED
-- Regenerate/re-issue the Executive Technical Brief PDF (outside this app) whenever ready to reflect: (a) P0-1/P0-2/P0-3/P0-4/P0-5/P0-6/P0-8/P0-9 completed fixes, (b) `amr-xgb-empiric-ke-v4.1` synthetic-prior engine disclosure (`real_confirmed_used: 0`), and (c) pending live Docker smoke test + pending NCBI v2 retraining metrics (do NOT cite projected ~0.75-0.79 AUROC until `retrain_ncbi_v2_pipeline.py` actually runs).
+- Regenerate/re-issue the Executive Technical Brief PDF (outside this app) whenever ready to reflect: (a) P0 completed fixes + green CI + live Docker PostgreSQL 16 / `xgboost-cpu` smoke test, (b) `amr-xgb-empiric-ke-v4.1` synthetic-prior disclosure (`real_confirmed_used: 0`), and (c) verified `ncbi_v2` metrics (`CV AUROC 0.815`, temporal holdout `AUROC 0.7539`, raw `ECE 0.1277`, `13,154` feature duplicates, `clinical_ready: false`).
