@@ -52,9 +52,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund --package-lock=false
+        run: npm ci
 
       - name: Run frontend unit tests
         run: npm run test:frontend
@@ -87,15 +88,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
 
       - name: Audit npm production dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm audit --omit=dev --audit-level=high || true
-          else
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund && npm audit --omit=dev --audit-level=high || true
-            rm -f package-lock.json
-          fi
+        run: npm audit --omit=dev --audit-level=high || true
 
       - name: Build backend container image
         run: docker build -f backend/Dockerfile --build-arg INSTALL_POSTGRES=true -t amr-nexus-backend:ci .

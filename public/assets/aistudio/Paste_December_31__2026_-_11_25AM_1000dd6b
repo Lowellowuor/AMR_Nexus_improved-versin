@@ -1,0 +1,434 @@
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v
+[+] down 4/4
+ ✔ Container amr-nexus-postgres                        Removed                                                                                          4.0s
+ ✔ Volume amr_nexus_improved-versin_amr_postgres_data  Removed                                                                                          0.2s
+ ✔ Volume amr_nexus_improved-versin_amr_pg_wal_archive Removed                                                                                          0.2s
+ ✔ Network amr_nexus_improved-versin_default           Removed                                                                                          0.3s
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git restore ml/artifacts/ncbi_v1/LATEST_METRICS.md
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git pull origin main
+remote: Enumerating objects: 35, done.
+remote: Counting objects: 100% (35/35), done.
+remote: Compressing objects: 100% (19/19), done.
+Unpacking objects: 100% (19/19), 72.19 KiB | 453.00 KiB/s, done.
+remote: Total 19 (delta 13), reused 0 (delta 0), pack-reused 0 (from 0)
+From https://github.com/Lowellowuor/AMR_Nexus_improved-versin
+ * branch            main       -> FETCH_HEAD
+   cb45f33..8bfea7e  main       -> origin/main
+Updating cb45f33..8bfea7e
+error: Your local changes to the following files would be overwritten by merge:
+        server.ts
+Please commit your changes or stash them before you merge.
+Aborting
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git restore server.ts
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git pull origin main
+From https://github.com/Lowellowuor/AMR_Nexus_improved-versin
+ * branch            main       -> FETCH_HEAD
+Updating cb45f33..8bfea7e
+Fast-forward
+ .gitattributes                               |  34 +++++++++++++++++++++++
+ .github/workflows/ci.yml                     |  29 +++++++++++---------
+ backend/ml/ncbi_shadow.py                    |  23 +++++++++++++---
+ backend/scripts/smoke_docker_postgres_xgb.py |   9 +++++--
+ backend/tests/test_ncbi_shadow.py            |  39 +++++++++++++++++++++++++++
+ package.json                                 |   3 ++-
+ public/assets/aistudio/image_b7282303.png    | Bin 0 -> 74252 bytes
+ server.ts                                    |  12 ++++++---
+ 8 files changed, 126 insertions(+), 23 deletions(-)
+ create mode 100644 .gitattributes
+ create mode 100644 public/assets/aistudio/image_b7282303.png
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>docker run --rm -v "%cd%:/app" -w /app python:3.13-slim sh -c "set -e; for t in backend/tests/test_*.py; do echo === Running $t ===; python3 -m unittest $t -v; done; python3 ml/scripts/update_metrics_summary.py"
+=== Running backend/tests/test_api_and_clinical.py ===
+{"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+{"ts": "2026-12-31T08:17:09.506407Z", "level": "info", "event": "admin_bootstrapped", "request_id": "1e6498f98f07", "email": "lead.admin@amrnexus.ke"}
+test_antibiogram_guidance_interop_reports_and_ml_endpoints (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_antibiogram_guidance_interop_reports_and_ml_endpoints) ... ok
+test_clsi_intrinsic_rule_and_idempotent_predict (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_clsi_intrinsic_rule_and_idempotent_predict) ... ok
+test_cors_preflight_allowlist_and_rejection (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_cors_preflight_allowlist_and_rejection) ... ok
+test_health_readiness_and_bootstrap_lock (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_health_readiness_and_bootstrap_lock) ... ok
+test_rbac_blocks_viewer_writes_and_admin_endpoints (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_rbac_blocks_viewer_writes_and_admin_endpoints) ... ok
+test_xgboost_model_card_treeshap_and_leakage_isolation (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_xgboost_model_card_treeshap_and_leakage_isolation) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.154s
+
+OK
+=== Running backend/tests/test_ncbi_shadow.py ===
+{"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+test_checksum_mismatch_blocks_loading (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_checksum_mismatch_blocks_loading) ... ok
+test_colab_vocabulary_mapping_and_schema_guard (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_colab_vocabulary_mapping_and_schema_guard) ... ok
+test_disabled_by_default_returns_none (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_disabled_by_default_returns_none) ... ok
+test_feature_mapping_and_wisca_safety_gates (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_feature_mapping_and_wisca_safety_gates) ... ok
+test_missing_artifacts_degrades_gracefully (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_missing_artifacts_degrades_gracefully) ... ok
+test_native_booster_proba_helper_without_sklearn (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_native_booster_proba_helper_without_sklearn) ... ok
+test_real_artifacts_checksums_verified (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_real_artifacts_checksums_verified) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.496s
+
+OK
+=== Running backend/tests/test_phase4_migration.py ===
+test_backup_restore_drill_verifies_integrity_and_triggers (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_backup_restore_drill_verifies_integrity_and_triggers) ... ok
+test_postgres_schema_parity_with_live_sqlite (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_postgres_schema_parity_with_live_sqlite) ... ok
+test_sqlite_to_postgres_export_and_manifest (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_sqlite_to_postgres_export_and_manifest) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.369s
+
+OK
+=== Running backend/tests/test_postgres_adapter.py ===
+test_config_and_factory_validation (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_config_and_factory_validation) ... ok
+test_connection_wrapper_translates_begin_and_ignores_pragma (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_connection_wrapper_translates_begin_and_ignores_pragma) ... ok
+test_manager_initialize_and_transaction_rollback (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_manager_initialize_and_transaction_rollback) ... ok
+test_pg_dump_uses_env_not_argv_for_password (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_pg_dump_uses_env_not_argv_for_password) ... ok
+test_pool_reuse_and_lifecycle (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_pool_reuse_and_lifecycle) ... ok
+test_postgres_row_normalizes_jsonb_and_timestamptz (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_postgres_row_normalizes_jsonb_and_timestamptz) ... ok
+test_quote_aware_qmark_translation (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_quote_aware_qmark_translation) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.025s
+
+OK
+=== Running backend/tests/test_security_phase1.py ===
+{"ts": "2026-12-31T08:17:16.394172Z", "level": "info", "event": "admin_bootstrapped", "request_id": "0cd5c453e407", "email": "sec.admin@amrnexus.ke"}
+test_audit_events_are_append_only (backend.tests.test_security_phase1.Phase1SecurityTests.test_audit_events_are_append_only) ... ok
+test_must_change_password_enforced_server_side (backend.tests.test_security_phase1.Phase1SecurityTests.test_must_change_password_enforced_server_side) ... ok
+test_p0_1_production_requires_distinct_pseudonym_key (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_1_production_requires_distinct_pseudonym_key) ... {"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+ok
+test_p0_2_pseudonym_bypass_rejected_unless_interop_admin (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_2_pseudonym_bypass_rejected_unless_interop_admin) ... ok
+test_p0_3_missing_model_artifact_returns_503_no_autotraining (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_3_missing_model_artifact_returns_503_no_autotraining) ... Model artifact missing at /tmp/amr_sec_p1_b5ay95d_/nonexistent_artifact.json; failing closed (no auto-training on serving path).
+{"ts": "2026-12-31T08:17:17.891303Z", "level": "error", "event": "model_unavailable", "request_id": "bc073811960e", "method": "GET", "path": "/health", "error": "ML model artifact is unavailable. Run offline training CLI (python3 -m backend.ml.train_model) before serving."}
+ok
+test_p0_4_handler_socket_timeout_configured (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_4_handler_socket_timeout_configured) ... ok
+test_p0_8_extended_rate_limits_return_429 (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_8_extended_rate_limits_return_429) ... ok
+test_p1_10_pagination_bounds_and_nonblocking_smtp (backend.tests.test_security_phase1.Phase1SecurityTests.test_p1_10_pagination_bounds_and_nonblocking_smtp) ... ok
+test_p1_9_dpa_erasure_anonymizes_and_revokes_session (backend.tests.test_security_phase1.Phase1SecurityTests.test_p1_9_dpa_erasure_anonymizes_and_revokes_session) ... ok
+test_production_requires_jwt_secret (backend.tests.test_security_phase1.Phase1SecurityTests.test_production_requires_jwt_secret) ... ok
+test_pseudonym_id_128bit_and_interop_rejects_missing_identity_or_county (backend.tests.test_security_phase1.Phase1SecurityTests.test_pseudonym_id_128bit_and_interop_rejects_missing_identity_or_county) ... ok
+test_soft_delete_preserves_row_and_hides_from_reads (backend.tests.test_security_phase1.Phase1SecurityTests.test_soft_delete_preserves_row_and_hides_from_reads) ... ok
+test_untrusted_xff_ignored_in_audit_log (backend.tests.test_security_phase1.Phase1SecurityTests.test_untrusted_xff_ignored_in_audit_log) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.323s
+
+OK
+=== Running backend/tests/test_security_phase2.py ===
+{"ts": "2026-12-31T08:17:19.939433Z", "level": "info", "event": "admin_bootstrapped", "request_id": "f7ba46d7cb43", "email": "p2.admin@amrnexus.ke"}
+test_emergency_break_glass_grant_audit_and_review (backend.tests.test_security_phase2.Phase2SecurityTests.test_emergency_break_glass_grant_audit_and_review) ... ok
+test_totp_mfa_lifecycle_and_single_use_recovery_code (backend.tests.test_security_phase2.Phase2SecurityTests.test_totp_mfa_lifecycle_and_single_use_recovery_code) ... ok
+test_webhook_ssrf_guard (backend.tests.test_security_phase2.Phase2SecurityTests.test_webhook_ssrf_guard) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.342s
+
+OK
+=== Running backend/tests/test_security_phase3.py ===
+{"ts": "2026-12-31T08:17:23.978147Z", "level": "info", "event": "admin_bootstrapped", "request_id": "c0e83c183549", "email": "p3.admin@amrnexus.ke"}
+test_outcome_optimistic_concurrency_and_soft_delete (backend.tests.test_security_phase3.TestPhase3OptimisticConcurrency.test_outcome_optimistic_concurrency_and_soft_delete) ... ok
+test_safe_json_27_column_encoding_and_nan_median_fallback (backend.tests.test_security_phase3.TestPhase3SafeEncoder.test_safe_json_27_column_encoding_and_nan_median_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.682s
+
+OK
+Validated notebook, model card, and 9 binaries. Wrote ml/artifacts/ncbi_v1/LATEST_METRICS.md
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>docker run --rm -v "%cd%:/app" -w /app -e NODE_OPTIONS=--max-old-space-size=1536 node:22-alpine sh -c "set -e; npm install --no-audit --no-fund --package-lock=false; npm run test:frontend; npx tsc --noEmit; npx vite build"
+
+changed 2 packages in 22s
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+> react-example@0.0.0 test:frontend
+> tsx --test tests/frontend/*.test.ts
+
+TAP version 13
+# Subtest: previewClsiRules flags intrinsic resistance when K. pneumoniae is marked Susceptible to Ampicillin
+ok 1 - previewClsiRules flags intrinsic resistance when K. pneumoniae is marked Susceptible to Ampicillin
+  ---
+  duration_ms: 3.007126
+  type: 'test'
+  ...
+# Subtest: previewClsiRules flags specimen-agent mismatch for Nitrofurantoin on Blood specimens
+ok 2 - previewClsiRules flags specimen-agent mismatch for Nitrofurantoin on Blood specimens
+  ---
+  duration_ms: 0.526975
+  type: 'test'
+  ...
+# Subtest: evaluateClientAstPanel classifies MDR when 3+ distinct antibiotic classes are non-susceptible
+ok 3 - evaluateClientAstPanel classifies MDR when 3+ distinct antibiotic classes are non-susceptible
+  ---
+  duration_ms: 1.163165
+  type: 'test'
+  ...
+# Subtest: API_ENDPOINTS keeps clean relative REST paths decoupled from host URLs
+ok 4 - API_ENDPOINTS keeps clean relative REST paths decoupled from host URLs
+  ---
+  duration_ms: 0.277939
+  type: 'test'
+  ...
+# Subtest: CAPABILITY_ACCESS_MATRIX defines all 8 role-permission rows accurately
+ok 5 - CAPABILITY_ACCESS_MATRIX defines all 8 role-permission rows accurately
+  ---
+  duration_ms: 3.524699
+  type: 'test'
+  ...
+# Subtest: NAV_ITEMS role sets enforce module visibility per role matrix
+ok 6 - NAV_ITEMS role sets enforce module visibility per role matrix
+  ---
+  duration_ms: 0.42866
+  type: 'test'
+  ...
+# Subtest: App.tsx enforces ANALYST_AND_ADMIN on /data-quality route
+ok 7 - App.tsx enforces ANALYST_AND_ADMIN on /data-quality route
+  ---
+  duration_ms: 4.833685
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3230.976391
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:83:40). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2733 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                                            0.57 kB
+dist/index.html                                                      3.16 kB │ gzip:   0.96 kB
+dist/assets/bento_clinical_collab_1797950710322-DJWZ5l0Z.jpg       399.61 kB
+dist/assets/subpage_safety_governance_1797951681628-CJyED6Zx.jpg   428.83 kB
+dist/assets/subpage_access_onboarding_1797951682887-BKyJYy6_.jpg   452.58 kB
+dist/assets/subpage_capabilities_lab_1797951679920-Cyx4NP6M.jpg    467.50 kB
+dist/assets/subpage_onehealth_tricycle_1797951682417-CrTk2TMV.jpg  555.97 kB
+dist/assets/KenyaSurveillanceMap-vh-t_kPv.css                       15.09 kB │ gzip:   6.36 kB
+dist/assets/index-hKDwF0uA.css                                      58.58 kB │ gzip:  11.61 kB
+dist/assets/plus-CBp3Rb2U.js                                         0.14 kB │ gzip:   0.14 kB
+dist/assets/arrow-left-BhDSgspB.js                                   0.15 kB │ gzip:   0.15 kB
+dist/assets/arrow-right-CQNz8GDJ.js                                  0.15 kB │ gzip:   0.15 kB
+dist/assets/lock-BXkV6NqP.js                                         0.19 kB │ gzip:   0.18 kB
+dist/assets/kenya-CummHUbZ.js                                        0.21 kB │ gzip:   0.16 kB
+dist/assets/circle-play-yvrOI_yN.js                                  0.24 kB │ gzip:   0.20 kB
+dist/assets/shield-CUpK9-IT.js                                       0.26 kB │ gzip:   0.21 kB
+dist/assets/send-C6e_jOdZ.js                                         0.28 kB │ gzip:   0.22 kB
+dist/assets/printer-Dd-26FeZ.js                                      0.30 kB │ gzip:   0.22 kB
+dist/assets/LineChart-Bj52FPY_.js                                    0.31 kB │ gzip:   0.24 kB
+dist/assets/trash-2-B4cN9089.js                                      0.31 kB │ gzip:   0.20 kB
+dist/assets/ComposedChart-oejeO4_V.js                                0.31 kB │ gzip:   0.24 kB
+dist/assets/stethoscope-Bf1js9W8.js                                  0.33 kB │ gzip:   0.23 kB
+dist/assets/sliders-horizontal-BZsYrep-.js                           0.41 kB │ gzip:   0.23 kB
+dist/assets/sparkles-Q9C8lwZX.js                                     0.48 kB │ gzip:   0.27 kB
+dist/assets/tooltipContext-2E3SjLG-.js                               0.50 kB │ gzip:   0.27 kB
+dist/assets/NotFoundPage-BusVnKk4.js                                 1.33 kB │ gzip:   0.67 kB
+dist/assets/PublicSubpageHeader-BZOhiBHP.js                          1.61 kB │ gzip:   0.81 kB
+dist/assets/ActivityPage-B54Qyl6H.js                                 1.74 kB │ gzip:   0.82 kB
+dist/assets/useMutation-BvlAyJev.js                                  2.30 kB │ gzip:   0.95 kB
+dist/assets/WelcomeFooter-CuuJRlvU.js                                2.31 kB │ gzip:   0.96 kB
+dist/assets/Symbols-DquoIgtc.js                                      3.35 kB │ gzip:   1.49 kB
+dist/assets/ModellingPage-Bs8NjvPZ.js                                3.39 kB │ gzip:   1.49 kB
+dist/assets/roles-CywIUAFk.js                                        4.18 kB │ gzip:   1.52 kB
+dist/assets/ForceChangePasswordPage-BoT-x_2p.js                      4.29 kB │ gzip:   1.50 kB
+dist/assets/ReferenceLine-C6uYVkSa.js                                4.40 kB │ gzip:   1.81 kB
+dist/assets/PrivacyPage-l9DX3DqL.js                                  4.94 kB │ gzip:   1.86 kB
+dist/assets/CasesPage-y-bzlvgt.js                                    4.97 kB │ gzip:   2.11 kB
+dist/assets/RegionDetailDrawer-DXCGVPq2.js                           5.51 kB │ gzip:   1.63 kB
+dist/assets/workbox-window.prod.es5-XocebZZQ.js                      5.64 kB │ gzip:   2.20 kB
+dist/assets/RoleRoutingPage-Dq2mal3f.js                              6.00 kB │ gzip:   2.15 kB
+dist/assets/RootCausesPage-B44oXuHL.js                               6.29 kB │ gzip:   2.17 kB
+dist/assets/AdminAuditPage-Dr5zJbS8.js                               7.68 kB │ gzip:   2.48 kB
+dist/assets/clsiRules-DdQG1Fjv.js                                    7.83 kB │ gzip:   2.48 kB
+dist/assets/OneHealthPage-DtA-dYGn.js                                7.90 kB │ gzip:   2.60 kB
+dist/assets/HotspotsPage-BGqvLJDg.js                                 8.44 kB │ gzip:   3.02 kB
+dist/assets/EwsForecastPage-CzInU581.js                              8.60 kB │ gzip:   3.16 kB
+dist/assets/ActionsPage-By_N7E2Y.js                                  9.49 kB │ gzip:   2.88 kB
+dist/assets/ReportsPage-D-c1K6-w.js                                  9.70 kB │ gzip:   3.42 kB
+dist/assets/AdminUsersPage-CGZZlPWA.js                               9.94 kB │ gzip:   2.98 kB
+dist/assets/PathogenExplorerPage-DTCaEBz0.js                         9.96 kB │ gzip:   3.10 kB
+dist/assets/AdminGlassPage-d9xsz4VF.js                              10.15 kB │ gzip:   2.88 kB
+dist/assets/AmuResistancePage-CZeOyEx_.js                           10.62 kB │ gzip:   3.31 kB
+dist/assets/DataQualityPage-skoFX0kY.js                             10.71 kB │ gzip:   3.39 kB
+dist/assets/Legend-BmyYxtmc.js                                      12.08 kB │ gzip:   4.15 kB
+dist/assets/ScatterChart-BhhdrsU7.js                                14.16 kB │ gzip:   5.11 kB
+dist/assets/GuidancePage-DYwBEzeb.js                                14.72 kB │ gzip:   3.73 kB
+dist/assets/Area-DyJWipD7.js                                        14.82 kB │ gzip:   5.32 kB
+dist/assets/ComparePage-CrI5TUaW.js                                 16.13 kB │ gzip:   4.01 kB
+dist/assets/CaseDetailPage-Dyi6eoTi.js                              16.75 kB │ gzip:   4.92 kB
+dist/assets/AntibiogramPage-CuS_FSWx.js                             17.07 kB │ gzip:   4.36 kB
+dist/assets/LabQueuePage-CHMNlv2I.js                                17.68 kB │ gzip:   5.11 kB
+dist/assets/AlertsPage-DGBcJyxJ.js                                  18.16 kB │ gzip:   5.19 kB
+dist/assets/HistoryPage-B3YJ1-YQ.js                                 18.56 kB │ gzip:   5.43 kB
+dist/assets/SettingsPage-CGfkjJ9w.js                                18.71 kB │ gzip:   4.61 kB
+dist/assets/Line-CNfBqgBn.js                                        19.69 kB │ gzip:   6.04 kB
+dist/assets/LoginPage-BeVghK6E.js                                   20.60 kB │ gzip:   5.26 kB
+dist/assets/WelcomePage-ILHehGth.js                                 21.48 kB │ gzip:   6.51 kB
+dist/assets/BulkImportPage-BXaXw_dQ.js                              21.75 kB │ gzip:   6.22 kB
+dist/assets/BarChart-54evINqn.js                                    25.83 kB │ gzip:   8.66 kB
+dist/assets/DashboardRoutePage-Ds1sC1k1.js                          29.05 kB │ gzip:   6.68 kB
+dist/assets/ModelCardPage-BsceFomE.js                               29.18 kB │ gzip:   6.53 kB
+dist/assets/WelcomeSubpages-BWjyy50s.js                             30.66 kB │ gzip:   7.46 kB
+dist/assets/SamplingSitesPage-UisuGyvo.js                           32.03 kB │ gzip:   8.34 kB
+dist/assets/purify.es-tjoRqKlB.js                                   32.05 kB │ gzip:  12.81 kB
+dist/assets/PredictPage-D9pMp6DT.js                                 50.22 kB │ gzip:  11.79 kB
+dist/assets/AnalyticsPage-Ditj3bdC.js                               59.73 kB │ gzip:  13.85 kB
+dist/assets/schemas-DhBUJq5_.js                                    118.68 kB │ gzip:  35.93 kB
+dist/assets/index.es-D6-VO79r.js                                   160.37 kB │ gzip:  52.37 kB
+dist/assets/KenyaSurveillanceMap-CgGd436h.js                       171.75 kB │ gzip:  50.32 kB
+dist/assets/chartTheme-BbmJlKCd.js                                 392.55 kB │ gzip: 111.41 kB
+dist/assets/index-CwudMiWx.js                                      415.79 kB │ gzip: 129.54 kB
+dist/assets/pdfExport-9TAL1KOA.js                                  598.71 kB │ gzip: 175.88 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 23.83s
+
+PWA v2.0.0
+mode      generateSW
+precache  96 entries (4636.56 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-efbd304a.js
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 68.9s, longer than the 23.8s build.
+Hooks like `closeBundle` run after the build ends.
+
+  total  %build  calls    avg    max  callback
+  52.5s    100%      1  52.5s  52.5s  plugin vite-plugin-pwa:build · closeBundle
+   9.8s     41%      2   4.9s   9.8s  plugin @tailwindcss/vite:generate:build · transform
+   3.6s     15%      1   3.6s   3.6s  plugin vite:prepare-out-dir · renderStart
+      -       -      5      -      -  plugin vite:asset · load
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git restore ml/artifacts/ncbi_v1/LATEST_METRICS.md
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>git pull origin main
+remote: Enumerating objects: 11, done.
+remote: Counting objects: 100% (11/11), done.
+remote: Compressing objects: 100% (6/6), done.
+remote: Total 6 (delta 5), reused 0 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (6/6), 678 bytes | 11.00 KiB/s, done.
+From https://github.com/Lowellowuor/AMR_Nexus_improved-versin
+ * branch            main       -> FETCH_HEAD
+   8bfea7e..9aff502  main       -> origin/main
+Updating 8bfea7e..9aff502
+Fast-forward
+ src/lib/pdfExport.ts | 4 ++--
+ vite.config.ts       | 6 +++---
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>docker run --rm -v "%cd%:/app" -w /app python:3.13-slim sh -c "set -e; for t in backend/tests/test_*.py; do echo === Running $t ===; python3 -m unittest $t -v; done; python3 ml/scripts/update_metrics_summary.py"
+=== Running backend/tests/test_api_and_clinical.py ===
+{"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+{"ts": "2026-12-31T08:24:28.217658Z", "level": "info", "event": "admin_bootstrapped", "request_id": "fb3f8f58f255", "email": "lead.admin@amrnexus.ke"}
+test_antibiogram_guidance_interop_reports_and_ml_endpoints (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_antibiogram_guidance_interop_reports_and_ml_endpoints) ... ok
+test_clsi_intrinsic_rule_and_idempotent_predict (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_clsi_intrinsic_rule_and_idempotent_predict) ... ok
+test_cors_preflight_allowlist_and_rejection (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_cors_preflight_allowlist_and_rejection) ... ok
+test_health_readiness_and_bootstrap_lock (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_health_readiness_and_bootstrap_lock) ... ok
+test_rbac_blocks_viewer_writes_and_admin_endpoints (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_rbac_blocks_viewer_writes_and_admin_endpoints) ... ok
+test_xgboost_model_card_treeshap_and_leakage_isolation (backend.tests.test_api_and_clinical.AmrApiIntegrationTests.test_xgboost_model_card_treeshap_and_leakage_isolation) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.707s
+
+OK
+=== Running backend/tests/test_ncbi_shadow.py ===
+{"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+test_checksum_mismatch_blocks_loading (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_checksum_mismatch_blocks_loading) ... ok
+test_colab_vocabulary_mapping_and_schema_guard (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_colab_vocabulary_mapping_and_schema_guard) ... ok
+test_disabled_by_default_returns_none (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_disabled_by_default_returns_none) ... ok
+test_feature_mapping_and_wisca_safety_gates (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_feature_mapping_and_wisca_safety_gates) ... ok
+test_missing_artifacts_degrades_gracefully (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_missing_artifacts_degrades_gracefully) ... ok
+test_native_booster_proba_helper_without_sklearn (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_native_booster_proba_helper_without_sklearn) ... ok
+test_real_artifacts_checksums_verified (backend.tests.test_ncbi_shadow.NcbiShadowModeTests.test_real_artifacts_checksums_verified) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.294s
+
+OK
+=== Running backend/tests/test_phase4_migration.py ===
+test_backup_restore_drill_verifies_integrity_and_triggers (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_backup_restore_drill_verifies_integrity_and_triggers) ... ok
+test_postgres_schema_parity_with_live_sqlite (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_postgres_schema_parity_with_live_sqlite) ... ok
+test_sqlite_to_postgres_export_and_manifest (backend.tests.test_phase4_migration.Phase4MigrationReadinessTests.test_sqlite_to_postgres_export_and_manifest) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.281s
+
+OK
+=== Running backend/tests/test_postgres_adapter.py ===
+test_config_and_factory_validation (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_config_and_factory_validation) ... ok
+test_connection_wrapper_translates_begin_and_ignores_pragma (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_connection_wrapper_translates_begin_and_ignores_pragma) ... ok
+test_manager_initialize_and_transaction_rollback (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_manager_initialize_and_transaction_rollback) ... ok
+test_pg_dump_uses_env_not_argv_for_password (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_pg_dump_uses_env_not_argv_for_password) ... ok
+test_pool_reuse_and_lifecycle (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_pool_reuse_and_lifecycle) ... ok
+test_postgres_row_normalizes_jsonb_and_timestamptz (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_postgres_row_normalizes_jsonb_and_timestamptz) ... ok
+test_quote_aware_qmark_translation (backend.tests.test_postgres_adapter.PostgresAdapterTests.test_quote_aware_qmark_translation) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.032s
+
+OK
+=== Running backend/tests/test_security_phase1.py ===
+{"ts": "2026-12-31T08:24:33.168476Z", "level": "info", "event": "admin_bootstrapped", "request_id": "26c5c181d0bc", "email": "sec.admin@amrnexus.ke"}
+test_audit_events_are_append_only (backend.tests.test_security_phase1.Phase1SecurityTests.test_audit_events_are_append_only) ... ok
+test_must_change_password_enforced_server_side (backend.tests.test_security_phase1.Phase1SecurityTests.test_must_change_password_enforced_server_side) ... ok
+test_p0_1_production_requires_distinct_pseudonym_key (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_1_production_requires_distinct_pseudonym_key) ... {"level":"warning","event":"ephemeral_pseudonym_key","detail":"AMR_PSEUDONYM_KEY not set or <16 chars; generated ephemeral random key for non-production."}
+ok
+test_p0_2_pseudonym_bypass_rejected_unless_interop_admin (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_2_pseudonym_bypass_rejected_unless_interop_admin) ... ok
+test_p0_3_missing_model_artifact_returns_503_no_autotraining (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_3_missing_model_artifact_returns_503_no_autotraining) ... Model artifact missing at /tmp/amr_sec_p1_8ojd9syc/nonexistent_artifact.json; failing closed (no auto-training on serving path).
+{"ts": "2026-12-31T08:24:34.023998Z", "level": "error", "event": "model_unavailable", "request_id": "b0765e66a9cb", "method": "GET", "path": "/health", "error": "ML model artifact is unavailable. Run offline training CLI (python3 -m backend.ml.train_model) before serving."}
+ok
+test_p0_4_handler_socket_timeout_configured (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_4_handler_socket_timeout_configured) ... ok
+test_p0_8_extended_rate_limits_return_429 (backend.tests.test_security_phase1.Phase1SecurityTests.test_p0_8_extended_rate_limits_return_429) ... ok
+test_p1_10_pagination_bounds_and_nonblocking_smtp (backend.tests.test_security_phase1.Phase1SecurityTests.test_p1_10_pagination_bounds_and_nonblocking_smtp) ... ok
+test_p1_9_dpa_erasure_anonymizes_and_revokes_session (backend.tests.test_security_phase1.Phase1SecurityTests.test_p1_9_dpa_erasure_anonymizes_and_revokes_session) ... ok
+test_production_requires_jwt_secret (backend.tests.test_security_phase1.Phase1SecurityTests.test_production_requires_jwt_secret) ... ok
+test_pseudonym_id_128bit_and_interop_rejects_missing_identity_or_county (backend.tests.test_security_phase1.Phase1SecurityTests.test_pseudonym_id_128bit_and_interop_rejects_missing_identity_or_county) ... ok
+test_soft_delete_preserves_row_and_hides_from_reads (backend.tests.test_security_phase1.Phase1SecurityTests.test_soft_delete_preserves_row_and_hides_from_reads) ... ok
+test_untrusted_xff_ignored_in_audit_log (backend.tests.test_security_phase1.Phase1SecurityTests.test_untrusted_xff_ignored_in_audit_log) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 2.153s
+
+OK
+=== Running backend/tests/test_security_phase2.py ===
+{"ts": "2026-12-31T08:24:36.362327Z", "level": "info", "event": "admin_bootstrapped", "request_id": "6f9226bb8e64", "email": "p2.admin@amrnexus.ke"}
+test_emergency_break_glass_grant_audit_and_review (backend.tests.test_security_phase2.Phase2SecurityTests.test_emergency_break_glass_grant_audit_and_review) ... ok
+test_totp_mfa_lifecycle_and_single_use_recovery_code (backend.tests.test_security_phase2.Phase2SecurityTests.test_totp_mfa_lifecycle_and_single_use_recovery_code) ... ok
+test_webhook_ssrf_guard (backend.tests.test_security_phase2.Phase2SecurityTests.test_webhook_ssrf_guard) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.986s
+
+OK
+=== Running backend/tests/test_security_phase3.py ===
+{"ts": "2026-12-31T08:24:38.835964Z", "level": "info", "event": "admin_bootstrapped", "request_id": "4c3c344d47b1", "email": "p3.admin@amrnexus.ke"}
+test_outcome_optimistic_concurrency_and_soft_delete (backend.tests.test_security_phase3.TestPhase3OptimisticConcurrency.test_outcome_optimistic_concurrency_and_soft_delete) ... ok
+test_safe_json_27_column_encoding_and_nan_median_fallback (backend.tests.test_security_phase3.TestPhase3SafeEncoder.test_safe_json_27_column_encoding_and_nan_median_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.678s
+
+OK
+Validated notebook, model card, and 9 binaries. Wrote ml/artifacts/ncbi_v1/LATEST_METRICS.md
+
+C:\Users\Administrator\Documents\AMR_Nexus_improved-versin>
