@@ -74,10 +74,31 @@ However, **four honest limitations keep `v2` strictly non-clinical (`clinical_re
 
 ## 4. Pipeline Findings (`ml/scripts/retrain_ncbi_v2_pipeline.py`)
 
-Two calibration bugs in the `v2` run script were identified from this run and subsequently fixed in `ml/scripts/retrain_ncbi_v2_pipeline.py` (without modifying the archived `v2` artifacts in `ml/artifacts/ncbi_v2/`):
+Two calibration bugs in the initial `v2` run script were identified and fixed in `ml/scripts/retrain_ncbi_v2_pipeline.py` (without modifying the archived `v2` binary artifacts in `ml/artifacts/ncbi_v2/`). A clean rerun (`2026-12-31T16:48:43Z`) reproduced the **exact same SHA-256 hashes** for both `.ubj` (`271aeaa1…`) and preprocessor JSON (`98e99451…`) and yielded honest out-of-fold calibration numbers:
 
-1. **In-sample overfit `ece_isotonic: 0.0` (original run):** `IsotonicRegression` was fit on `(p_oof, p_y)` and evaluated on the exact same `p_oof` array, forcing `ece_isotonic` to `0.0` for all 6 pathogens. Treat `ece_isotonic` in the archived `v2` model card as invalid; use **`ece_raw`** (`0.0027–0.0309`). The updated script now evaluates both `ece_platt_oof` and `ece_isotonic_oof` via out-of-fold `GroupKFold`.
-2. **Temporal isotonic degraded calibration (original run):** Fitting isotonic regression on an in-sample global tail of the training window and applying it to a prevalence-shifted test window increased ECE (`0.1277 -> 0.1985`), increased Brier (`0.2119 -> 0.2367`), and lowered AUROC (`0.7539 -> 0.7449`). The updated script uses a **leak-free within-pathogen calibration split** (`cal_window_in_sample: false`) and compares **intercept-shift**, **L2-regularized Platt scaling**, and **isotonic regression** side by side.
+### Temporal Holdout Recalibration (`n_test = 2,671`, `n_cal = 2,136`, `cal_window_in_sample: false`)
+
+| Method | AUROC | AUPRC | Brier | ECE | Fit Parameters |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **Raw (no recalibration)** | **`0.7539`** | **`0.6244`** | **`0.2119`** | **`0.1277`** | — |
+| Intercept shift | `0.7528` | `0.6158` | `0.2253` | `0.1692` | `intercept_shift = -0.6036` |
+| Platt scaling (L2) | `0.7528` | `0.6158` | `0.2272` | `0.1776` | `slope = 1.1538`, `intercept = -0.5274` |
+| Isotonic regression | `0.7215` | `0.5703` | `0.2328` | `0.1803` | non-parametric |
+
+**Key takeaway:** The negative `intercept_shift (-0.6036)` reveals **non-stationary prevalence swing** between consecutive windows — the late-training calibration slice had *lower* MDR prevalence than earlier training, so every backward-looking calibrator pushed probabilities *down* right before MDR rose in the test window. **Raw probabilities won on every metric**, and Platt/intercept-shift were strictly safer than isotonic (preserving AUROC `0.7528` vs. isotonic's drop to `0.7215`). Real local calibration must be fit on the **target Kenyan hospital's recent cohort**, not historical NCBI slices.
+
+### Honest Out-of-Fold Per-Pathogen Calibration (`out_of_fold_groupkfold_5`)
+
+| Taxgroup | Brier (raw) | Brier (Platt OOF) | Brier (Iso OOF) | ECE (raw) | ECE (Platt OOF) | ECE (Iso OOF) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| *Acinetobacter baumannii* | `0.1104` | `0.1119` | `0.1124` | `0.0169` | `0.0192` | `0.0206` |
+| *E.coli and Shigella* | `0.1578` | `0.1575` | `0.1600` | `0.0168` | **`0.0127`** | `0.0260` |
+| *Klebsiella pneumoniae* | `0.1313` | `0.1318` | `0.1310` | `0.0290` | `0.0394` | **`0.0169`** |
+| *Pseudomonas aeruginosa* | `0.1852` | `0.1855` | `0.1935` | **`0.0309`** | `0.0451` | `0.0538` |
+| *Salmonella enterica* | `0.1509` | `0.1511` | `0.1512` | **`0.0027`** | `0.0030` | `0.0029` |
+| *Staphylococcus aureus* | `0.0730` | `0.0731` | `0.0728` | `0.0047` | `0.0116` | **`0.0009`** |
+
+*(Replaces the invalid in-sample `ece_isotonic: 0.0` reported in the archived initial `v2` model card.)*
 
 ---
 

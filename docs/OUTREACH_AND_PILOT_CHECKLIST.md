@@ -51,7 +51,7 @@ Email: owuorlowell0@gmail.com
 
 ### Clinical & ML Validation (During Shadow Pilot)
 - [x] Run `ml/scripts/retrain_ncbi_v2_pipeline.py` offline on extracted BigQuery CSV (`13,343` rows; `ml/artifacts/ncbi_v2/` verified & pushed in `609674f`; temporal holdout AUROC `0.7539`, raw ECE `0.1277`; `v1` frozen `9/9`).
-- [ ] *(Optional)* Re-run the updated `retrain_ncbi_v2_pipeline.py` in Colab to record out-of-fold Platt / intercept-shift calibration vs. raw `v2`.
+- [x] Re-run the updated `retrain_ncbi_v2_pipeline.py` in Colab (`2026-12-31T16:48Z`, exact SHA-256 match): raw (`AUROC 0.7539`, `ECE 0.1277`) beat intercept-shift (`0.1692`), Platt (`0.1776`), and isotonic (`0.1803`, `AUROC 0.7215`); honest OOF per-pathogen ECE logged (`0.0009–0.0538`).
 - [ ] Collect **`>= 100`–`500+` real paired Kenyan hospital AST cases** using `ml/templates/kenyan_pilot_ast_intake_template.csv`, capturing bedside covariates absent from NCBI (age, ward/ICU, hospital-onset `> 48h`, prior antibiotic exposure, comorbidities, local unit antibiogram).
 - [ ] Run `backend/scripts/validate_shadow_vs_lab.py` and keep ML strictly in shadow mode until **every** pre-set gate passes:
   - `paired_count >= 100`
